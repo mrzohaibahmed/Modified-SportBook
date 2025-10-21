@@ -1,0 +1,24 @@
+import mongoose from "mongoose";
+
+const groundSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true }, // Firebase UID
+  name: { type: String, required: true },
+  description: { type: String },
+  address: { type: String, required: true },
+  pricePerHour: { type: Number, required: true },
+  numberOfCourts: { type: Number, default: 1 },
+  sportType: { type: String, required: true },
+  images: { type: [String], default: [] },
+  rating: { type: Number, default: 0 },
+  isActive: { type: Boolean, default: true },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
+});
+
+// Update the updatedAt field before saving
+groundSchema.pre('save', function(next) {
+  this.updatedAt = new Date();
+  next();
+});
+
+export default mongoose.models.Ground || mongoose.model("Ground", groundSchema);
