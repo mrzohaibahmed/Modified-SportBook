@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
+import TimeBlock from "@/models/TimeBlock";
 
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
@@ -59,10 +60,31 @@ export async function POST(request) {
       return NextResponse.json({ message: "Ground not found" }, { status: 404 });
     }
 
-    // Prevent double booking for same ground/court/time
-    const clash = await Booking.findOne({ groundId, date, startTime, court });
-    if (clash) {
+    // Check for existing bookings for same ground/court/time
+    const existingBooking = await Booking.findOne({ 
+      groundId, 
+      date, 
+      startTime, 
+      court,
+      status: { $in: ["confirmed", "pending"] } // Only check active bookings
+    });
+    if (existingBooking) {
       return NextResponse.json({ message: "Selected slot is already booked" }, { status: 409 });
+    }
+
+    // Check for time blocks (owner-blocked slots)
+    const timeBlock = await TimeBlock.findOne({
+      groundId,
+      date,
+      startTime,
+      court,
+      isActive: true
+    });
+    if (timeBlock) {
+      return NextResponse.json({ 
+        message: "Selected slot is blocked by owner", 
+        reason: timeBlock.reason 
+      }, { status: 409 });
     }
 
     const booking = await Booking.create({

@@ -31,6 +31,7 @@ export default function BookingPage() {
   const [timeSlots, setTimeSlots] = useState([]);
   const [courts, setCourts] = useState([]);
   const [blockedSlots, setBlockedSlots] = useState([]);
+  const [dateBookings, setDateBookings] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedCourt, setSelectedCourt] = useState(null);
   const [currentStep, setCurrentStep] = useState("date");
@@ -71,8 +72,7 @@ export default function BookingPage() {
   }, [groundId])
 
   // Generate time slots and fetch blocked slots when date is selected
-  useEffect(() => {
-    const generateTimeSlotsAndFetchBlocks = async () => {
+  const generateTimeSlotsAndFetchBlocks = async () => {
       if (!selectedDate || !groundId) return;
 
       try {
@@ -85,7 +85,7 @@ export default function BookingPage() {
             id: `${hour}`,
             startTime,
             endTime,
-            isAvailable: true, // Will be updated based on bookings and blocks
+            isAvailable: true, // updated below
             isBlocked: false,
             blockReason: undefined,
           });
@@ -100,26 +100,36 @@ export default function BookingPage() {
         const bookingsRes = await fetch(`/api/bookings?groundId=${groundId}`);
         const bookings = bookingsRes.ok ? await bookingsRes.json() : [];
         const todayBookings = bookings.filter(b => b.date === selectedDate);
+        setDateBookings(todayBookings);
 
-        // Update time slots based on blocked slots and bookings
+        // Update time slots based on per-court availability
+        const numCourts = ground?.courts || 0;
         const updatedTimeSlots = allTimeSlots.map(slot => {
-          // Check if this time slot is blocked
-          const isBlocked = blockedSlots.some(block => 
-            block.startTime === slot.startTime && 
-            block.endTime === slot.endTime
+          // Blocks for this time
+          const blockedForTime = blockedSlots.filter(block =>
+            block.startTime === slot.startTime && block.endTime === slot.endTime
           );
-          
-          // Check if this time slot is booked
-          const isBooked = todayBookings.some(booking => 
-            booking.startTime === slot.startTime && 
-            booking.endTime === slot.endTime
+          const blockedCourts = new Set(blockedForTime.map(b => b.court));
+
+          // Bookings for this time
+          const bookedForTime = todayBookings.filter(b =>
+            b.startTime === slot.startTime && b.endTime === slot.endTime
           );
+          const bookedCourts = new Set(bookedForTime.map(b => b.court));
+
+          // Count free courts
+          let freeCourts = 0;
+          for (let c = 1; c <= numCourts; c++) {
+            if (!blockedCourts.has(c) && !bookedCourts.has(c)) freeCourts++;
+          }
+
+          const isAnyBlocked = blockedForTime.length > 0;
 
           return {
             ...slot,
-            isAvailable: !isBlocked && !isBooked,
-            isBlocked,
-            blockReason: isBlocked ? blockedSlots.find(b => b.startTime === slot.startTime)?.reason : undefined,
+            isAvailable: freeCourts > 0,
+            isBlocked: isAnyBlocked && freeCourts === 0,
+            blockReason: isAnyBlocked ? blockedForTime[0]?.reason : undefined,
           };
         });
 
@@ -146,8 +156,47 @@ export default function BookingPage() {
       }
     };
 
+  // Add refresh event listener
+  useEffect(() => {
+    const handleRefresh = () => {
+      if (selectedDate && groundId) {
+        // Re-trigger the time slot generation
+        generateTimeSlotsAndFetchBlocks();
+      }
+    };
+
+    window.addEventListener('refreshTimeSlots', handleRefresh);
+    return () => window.removeEventListener('refreshTimeSlots', handleRefresh);
+  }, [selectedDate, groundId]);
+
+  useEffect(() => {
     generateTimeSlotsAndFetchBlocks();
   }, [selectedDate, groundId]);
+
+  // When a slot is selected, compute available courts for that time (exclude blocked/booked)
+  useEffect(() => {
+    if (!selectedSlot || !ground) return;
+    const slot = timeSlots.find(s => s.id === selectedSlot);
+    if (!slot) return;
+
+    const blockedForTime = blockedSlots.filter(b => b.startTime === slot.startTime && b.endTime === slot.endTime);
+    const bookedForTime = dateBookings.filter(b => b.startTime === slot.startTime && b.endTime === slot.endTime);
+
+    const blockedCourts = new Set(blockedForTime.map(b => b.court));
+    const bookedCourts = new Set(bookedForTime.map(b => b.court));
+
+    const newCourts = Array.from({ length: ground.courts }, (_, i) => {
+      const id = i + 1;
+      const available = !blockedCourts.has(id) && !bookedCourts.has(id);
+      return { id, name: `Court ${id}`, isAvailable: available };
+    });
+    setCourts(newCourts);
+
+    // If currently selected court becomes unavailable, clear it
+    if (selectedCourt && !newCourts.find(c => c.id === selectedCourt && c.isAvailable)) {
+      setSelectedCourt(null);
+    }
+  }, [selectedSlot, timeSlots, blockedSlots, dateBookings, ground]);
 
   // Redirect if not logged in
   useEffect(() => {
@@ -196,8 +245,32 @@ export default function BookingPage() {
     setSelectedCourt(courtId);
   };
 
-  const handleProceedToForm = () => {
+  const checkSlotAvailability = async (slotId, courtId) => {
+    try {
+      const slot = timeSlots.find(s => s.id === slotId);
+      if (!slot) return false;
+
+      // Use the new availability API
+      const response = await fetch(`/api/availability?groundId=${ground.id}&date=${selectedDate}&startTime=${slot.startTime}&court=${courtId}`);
+      if (!response.ok) return false;
+      
+      const data = await response.json();
+      return data.isAvailable;
+    } catch (error) {
+      console.error('Error checking slot availability:', error);
+      return false;
+    }
+  };
+
+  const handleProceedToForm = async () => {
     if (selectedSlot && selectedCourt) {
+      // Check availability before proceeding
+      const isAvailable = await checkSlotAvailability(selectedSlot, selectedCourt);
+      if (!isAvailable) {
+        alert('This slot is no longer available. Please select a different time or court.');
+        setCurrentStep("slot");
+        return;
+      }
       setCurrentStep("form");
     }
   };
@@ -230,8 +303,21 @@ export default function BookingPage() {
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        alert(`Failed to create booking: ${errText}`);
+        const errorData = await response.json();
+        let errorMessage = errorData.message || 'Failed to create booking';
+        
+        // Handle specific error cases
+        if (response.status === 409) {
+          if (errorData.reason) {
+            errorMessage = `Slot is blocked by owner: ${errorData.reason}`;
+          } else {
+            errorMessage = 'This slot has been booked by another user. Please select a different time.';
+          }
+        }
+        
+        alert(errorMessage);
+        // Refresh the time slots to show updated availability
+        setCurrentStep("slot");
         return;
       }
 
@@ -358,6 +444,11 @@ export default function BookingPage() {
                 onSlotSelect={handleSlotSelect}
                 selectedSlot={selectedSlot}
                 selectedCourt={selectedCourt}
+                onRefresh={() => {
+                  // Trigger a refresh of time slots
+                  const event = new Event('refreshTimeSlots');
+                  window.dispatchEvent(event);
+                }}
               />
               {selectedSlot && selectedCourt && (
                 <div className="text-center">

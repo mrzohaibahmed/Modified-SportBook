@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -16,6 +16,29 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
     court: "1",
     reason: "",
   })
+  const [ground, setGround] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  // Fetch ground details to get court count
+  useEffect(() => {
+    const fetchGround = async () => {
+      try {
+        const response = await fetch(`/api/grounds?id=${groundId}`)
+        if (response.ok) {
+          const groundData = await response.json()
+          setGround(groundData)
+        }
+      } catch (error) {
+        console.error('Failed to fetch ground details:', error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    
+    if (groundId) {
+      fetchGround()
+    }
+  }, [groundId])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -109,15 +132,17 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
               <Select
                 value={blockData.court}
                 onValueChange={(value) => setBlockData({ ...blockData, court: value })}
+                disabled={isLoading}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select court" />
+                  <SelectValue placeholder={isLoading ? "Loading courts..." : "Select court"} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">Court 1</SelectItem>
-                  <SelectItem value="2">Court 2</SelectItem>
-                  <SelectItem value="3">Court 3</SelectItem>
-                  <SelectItem value="4">Court 4</SelectItem>
+                  {ground && Array.from({ length: ground.numberOfCourts }, (_, i) => (
+                    <SelectItem key={i + 1} value={(i + 1).toString()}>
+                      Court {i + 1}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

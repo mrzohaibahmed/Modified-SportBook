@@ -15,6 +15,7 @@ export function TimeSlotSelector({
   onSlotSelect,
   selectedSlot,
   selectedCourt,
+  onRefresh,
 }) {
   const [hoveredSlot, setHoveredSlot] = useState(null)
 
@@ -36,9 +37,21 @@ export function TimeSlotSelector({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-navy">
-            Available Time Slots - {new Date(selectedDate).toLocaleDateString()}
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-navy">
+              Available Time Slots - {new Date(selectedDate).toLocaleDateString()}
+            </CardTitle>
+            {onRefresh && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onRefresh}
+                className="text-orange border-orange hover:bg-orange hover:text-white"
+              >
+                🔄 Refresh
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {availableSlots.length === 0 ? (
@@ -73,12 +86,12 @@ export function TimeSlotSelector({
                   </div>
                   {slot.isBlocked && (
                     <Badge variant="destructive" className="text-xs mt-1">
-                      Blocked
+                      Blocked by Owner
                     </Badge>
                   )}
                   {!slot.isAvailable && !slot.isBlocked && (
                     <Badge variant="secondary" className="text-xs mt-1">
-                      Booked
+                      Fully Booked
                     </Badge>
                   )}
                   {hoveredSlot === slot.id &&
