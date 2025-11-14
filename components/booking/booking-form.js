@@ -11,8 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 export function BookingForm({
   groundName,
   selectedDate,
-  selectedSlot,
-  selectedCourt,
+  selectedSlots,
+  timeSlots,
+  courts,
   totalPrice,
   onSubmitBooking,
   onCancel,
@@ -53,21 +54,32 @@ export function BookingForm({
                 <span className="font-medium">Date:</span>
                 <p>{new Date(selectedDate).toLocaleDateString()}</p>
               </div>
-              <div>
-                <span className="font-medium">Time:</span>
-                <p>
-                  {selectedSlot.startTime} - {selectedSlot.endTime}
-                </p>
-              </div>
-              <div>
-                <span className="font-medium">Court:</span>
-                <p>Court {selectedCourt}</p>
-              </div>
+
+              {/* Updated multi-slot + multi-court summary */}
+              {selectedSlots && selectedSlots.length > 0 && (
+                <div className="md:col-span-2">
+                  <span className="font-medium">Selected Slots:</span>
+                  <div className="mt-2 space-y-1">
+                    {selectedSlots.map((slotKey) => {
+                      const [slotId, courtId] = slotKey.split("-")
+                      const slot = timeSlots?.find((s) => s.id === slotId)
+                      return (
+                        <p key={slotKey} className="text-gray-700">
+                          Court {courtId}: {slot?.startTime} - {slot?.endTime}
+                        </p>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+
             <div className="mt-4 pt-4 border-t border-gray-300">
               <div className="flex justify-between items-center">
                 <span className="font-semibold">Total Amount:</span>
-                <span className="text-2xl font-bold text-orange">${totalPrice}</span>
+                <span className="text-2xl font-bold text-orange">
+                  PKR {totalPrice.toLocaleString()}
+                </span>
               </div>
             </div>
           </CardContent>
@@ -81,7 +93,9 @@ export function BookingForm({
               <Input
                 id="playerName"
                 value={formData.playerName}
-                onChange={(e) => setFormData({ ...formData, playerName: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, playerName: e.target.value })
+                }
                 required
                 className="mt-1"
               />
@@ -92,7 +106,9 @@ export function BookingForm({
                 id="playerEmail"
                 type="email"
                 value={formData.playerEmail}
-                onChange={(e) => setFormData({ ...formData, playerEmail: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, playerEmail: e.target.value })
+                }
                 required
                 className="mt-1"
               />
@@ -105,7 +121,9 @@ export function BookingForm({
               id="playerPhone"
               type="tel"
               value={formData.playerPhone}
-              onChange={(e) => setFormData({ ...formData, playerPhone: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, playerPhone: e.target.value })
+              }
               required
               className="mt-1"
             />
@@ -116,7 +134,12 @@ export function BookingForm({
             <Textarea
               id="specialRequests"
               value={formData.specialRequests}
-              onChange={(e) => setFormData({ ...formData, specialRequests: e.target.value })}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  specialRequests: e.target.value,
+                })
+              }
               className="mt-1"
               rows={3}
               placeholder="Any special equipment needs, accessibility requirements, etc."
@@ -127,7 +150,9 @@ export function BookingForm({
             <Checkbox
               id="terms"
               checked={formData.agreedToTerms}
-              onCheckedChange={(checked) => setFormData({ ...formData, agreedToTerms: !!checked })}
+              onCheckedChange={(checked) =>
+                setFormData({ ...formData, agreedToTerms: !!checked })
+              }
             />
             <Label htmlFor="terms" className="text-sm">
               I agree to the{" "}
@@ -142,8 +167,12 @@ export function BookingForm({
           </div>
 
           <div className="flex gap-4 pt-6">
-            <Button type="submit" className="flex-1 bg-orange hover:bg-orange/90 text-white" size="lg">
-              Confirm Booking - ${totalPrice}
+            <Button
+              type="submit"
+              className="flex-1 bg-orange hover:bg-orange/90 text-white"
+              size="lg"
+            >
+              Confirm Booking - PKR {totalPrice.toLocaleString()}
             </Button>
             <Button
               type="button"

@@ -1,46 +1,106 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Label } from "@/components/ui/label"
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 
 export function TimeSlotSelector({
   selectedDate,
-  timeSlots,
-  courts,
-  pricePerHour,
+  timeSlots = [],
+  courts = [],
+  pricePerHour = 0,
   onSlotSelect,
-  selectedSlot,
-  selectedCourt,
+  selectedSlots = [],
+  selectedCourts = [],
   onRefresh,
+  isRefreshing = false,
 }) {
-  const [hoveredSlot, setHoveredSlot] = useState(null)
+  const [hoveredSlot, setHoveredSlot] = useState(null);
 
-  const availableSlots = timeSlots.filter((slot) => slot.isAvailable && !slot.isBlocked)
-  const availableCourts = courts.filter((court) => court.isAvailable)
+  const getWeatherIcon = (hour) => {
+    if (hour >= 0 && hour < 6) return "🌙"; // Night
+    if (hour >= 6 && hour < 9) return "🌄"; // Sunrise/Early morning
+    if (hour >= 9 && hour < 12) return "☀️"; // Sunny morning
+    if (hour >= 12 && hour < 17) return "☀️"; // Sunny afternoon
+    if (hour >= 17 && hour < 19) return "🌅"; // Sunset/Evening
+    if (hour >= 19 && hour < 21) return "🌆"; // Dusk
+    return "🌙"; // Night
+  };
 
-  const calculatePrice = () => {
-    if (!selectedSlot) return 0
-    const slot = timeSlots.find((s) => s.id === selectedSlot)
-    if (!slot) return 0
+  const formatTimeRange = (startTime, endTime) => {
+    const formatTime = (time) => {
+      const [hour] = time.split(":");
+      const hourNum = Number.parseInt(hour);
+      const ampm = hourNum >= 12 ? "pm" : "am";
+      const displayHour = hourNum % 12 || 12;
+      return `${displayHour}:00 ${ampm}`;
+    };
+    return `${formatTime(startTime)} - ${formatTime(endTime)}`;
+  };
 
-    const start = new Date(`2000-01-01 ${slot.startTime}`)
-    const end = new Date(`2000-01-01 ${slot.endTime}`)
-    const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60)
-    return hours * pricePerHour
-  }
+  const formatPKR = (amount) => {
+    try {
+      return `PKR ${Number(amount).toLocaleString()}`;
+    } catch {
+      return `PKR ${amount}`;
+    }
+  };
+
+  // Helper to compute per-slot-per-court availability
+  // We check if the specific court is blocked or booked
+  const isCellAvailable = (slot, court) => {
+    if (!slot || !court) return false;
+    
+    // Check if this specific court is blocked
+    if (slot.blockedCourts && slot.blockedCourts.includes(court.id)) {
+      return false;
+    }
+    
+    // Check if this specific court is booked
+    if (slot.bookedCourts && slot.bookedCourts.includes(court.id)) {
+      return false;
+    }
+    
+    // General availability check
+    if (!slot.isAvailable || !court.isAvailable) {
+      return false;
+    }
+    
+    return true;
+  };
+
+  // Total price for selected slots
+  const totalSelectedPrice = () => {
+    if (!selectedSlots || selectedSlots.length === 0) return 0;
+    let total = 0;
+    selectedSlots.forEach((slotKey) => {
+      const [slotId] = slotKey.split("-");
+      const slot = timeSlots.find((s) => s.id === slotId);
+      if (!slot) return;
+      const start = new Date(`2000-01-01 ${slot.startTime}`);
+      const end = new Date(`2000-01-01 ${slot.endTime}`);
+      const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+      total += hours * pricePerHour;
+    });
+    return total;
+  };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-navy">
-              Available Time Slots - {new Date(selectedDate).toLocaleDateString()}
-            </CardTitle>
+            <div>
+              <CardTitle className="text-navy">
+                Select Time Slots & Courts -{" "}
+                {selectedDate ? new Date(selectedDate).toLocaleDateString() : "No date"}
+              </CardTitle>
+              <p className="text-xs text-gray-500 mt-1">
+                {isRefreshing ? "🔄 Updating..." : "🔄 Auto-updates every 5 seconds"}
+              </p>
+            </div>
             {onRefresh && (
               <Button
                 variant="outline"
@@ -48,129 +108,155 @@ export function TimeSlotSelector({
                 onClick={onRefresh}
                 className="text-orange border-orange hover:bg-orange hover:text-white"
               >
-                🔄 Refresh
+                🔄 Refresh Now
               </Button>
             )}
           </div>
+          <p className="text-sm text-gray-600 mt-2">
+            Click on available cells to select/deselect. You can select multiple slots across different courts.
+          </p>
         </CardHeader>
+
         <CardContent>
-          {availableSlots.length === 0 ? (
+          {timeSlots.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
-              <p>No available time slots for this date.</p>
-              <p className="text-sm mt-2">Please select a different date.</p>
+              <p>No time slots available for this date.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {timeSlots.map((slot) => (
-                <Button
-                  key={slot.id}
-                  variant={selectedSlot === slot.id ? "default" : "outline"}
-                  className={`p-3 h-auto flex flex-col ${
-                    !slot.isAvailable || slot.isBlocked
-                      ? "opacity-50 cursor-not-allowed"
-                      : selectedSlot === slot.id
-                      ? "bg-orange hover:bg-orange/90 text-white"
-                      : "hover:bg-orange/10 hover:border-orange"
-                  }`}
-                  onClick={() =>
-                    slot.isAvailable &&
-                    !slot.isBlocked &&
-                    onSlotSelect(slot.id, selectedCourt || 1)
-                  }
-                  disabled={!slot.isAvailable || slot.isBlocked}
-                  onMouseEnter={() => setHoveredSlot(slot.id)}
-                  onMouseLeave={() => setHoveredSlot(null)}
-                >
-                  <div className="text-sm font-medium">
-                    {slot.startTime} - {slot.endTime}
-                  </div>
-                  {slot.isBlocked && (
-                    <Badge variant="destructive" className="text-xs mt-1">
-                      Blocked by Owner
-                    </Badge>
-                  )}
-                  {!slot.isAvailable && !slot.isBlocked && (
-                    <Badge variant="secondary" className="text-xs mt-1">
-                      Fully Booked
-                    </Badge>
-                  )}
-                  {hoveredSlot === slot.id &&
-                    slot.isBlocked &&
-                    slot.blockReason && (
-                      <div className="absolute z-10 bg-red-600 text-white text-xs p-2 rounded mt-8 max-w-xs shadow-lg">
-                        <div className="font-semibold">Blocked by Owner</div>
-                        <div>{slot.blockReason}</div>
-                      </div>
-                    )}
-                </Button>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-navy text-white">
+                    <th className="border border-gray-300 p-3 text-left font-semibold">Time</th>
+                    {courts.map((court) => (
+                      <th key={court.id} className="border border-gray-300 p-3 text-center font-semibold">
+                        {court.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {timeSlots.map((slot) => {
+                    const hour = Number.parseInt(slot.startTime.split(":")[0]);
+                    const weatherIcon = getWeatherIcon(hour);
+                    const formattedTime = formatTimeRange(slot.startTime, slot.endTime);
+
+                    return (
+                      <tr key={slot.id} className="hover:bg-muted-gray/30 transition-colors">
+                        <td className="border border-gray-300 p-3 font-medium text-navy whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">{weatherIcon}</span>
+                            <span>{formattedTime}</span>
+                          </div>
+                        </td>
+
+                        {courts.map((court) => {
+                          const slotKey = `${slot.id}-${court.id}`;
+                          const isSelected = selectedSlots.includes(slotKey);
+                          
+                          // Check if this specific court is blocked or booked
+                          const isBlocked = slot.blockedCourts && slot.blockedCourts.includes(court.id);
+                          const isBooked = slot.bookedCourts && slot.bookedCourts.includes(court.id);
+                          
+                          // Determine availability per cell using both slot and court availability
+                          const available = isCellAvailable(slot, court) && !isBlocked && !isBooked;
+                          
+                          const cellLabel = isSelected
+                            ? "✓ Selected"
+                            : isBlocked
+                            ? "Blocked"
+                            : isBooked
+                            ? "Booked"
+                            : available
+                            ? "Available"
+                            : "Unavailable";
+
+                          const btnClasses = isSelected
+                            ? "bg-orange text-white hover:bg-orange/90"
+                            : isBlocked
+                            ? "bg-red-100 text-red-700 cursor-not-allowed"
+                            : isBooked
+                            ? "bg-gray-300 text-gray-700 cursor-not-allowed"
+                            : available
+                            ? "bg-accent-green text-white hover:bg-accent-green/90"
+                            : "bg-gray-200 text-gray-500 cursor-not-allowed";
+
+                          return (
+                            <td key={court.id} className="border border-gray-300 p-2 text-center">
+                              <Button
+                                onClick={() => {
+                                  if (!available) return;
+                                  // toggle selection via parent callback
+                                  onSlotSelect(slot.id, court.id);
+                                }}
+                                disabled={!available}
+                                className={`w-full h-12 text-xs font-medium transition-all ${btnClasses}`}
+                                title={
+                                  isSelected 
+                                    ? "Click to deselect" 
+                                    : isBlocked 
+                                    ? `Blocked: ${slot.blockReason || "Not available"}` 
+                                    : isBooked 
+                                    ? "This slot is already booked by another user" 
+                                    : available 
+                                    ? "Click to select this time slot" 
+                                    : "Not available"
+                                }
+                                onMouseEnter={() => setHoveredSlot(slot.id)}
+                                onMouseLeave={() => setHoveredSlot(null)}
+                              >
+                                {cellLabel}
+                              </Button>
+
+                              {/* Show block reason on hover */}
+                              {hoveredSlot === slot.id && isBlocked && slot.blockReason && (
+                                <div className="mt-2 text-xs text-red-600">{slot.blockReason}</div>
+                              )}
+                              
+                              {/* Show booking info on hover */}
+                              {hoveredSlot === slot.id && isBooked && !isBlocked && (
+                                <div className="mt-2 text-xs text-gray-600">This slot has been booked</div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {selectedSlot && availableCourts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-navy">Select Court</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <RadioGroup
-              value={selectedCourt?.toString()}
-              onValueChange={(value) =>
-                onSlotSelect(selectedSlot, parseInt(value))
-              }
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {availableCourts.map((court) => (
-                  <div key={court.id} className="flex items-center space-x-2">
-                    <RadioGroupItem
-                      value={court.id.toString()}
-                      id={`court-${court.id}`}
-                    />
-                    <Label
-                      htmlFor={`court-${court.id}`}
-                      className="flex-1 cursor-pointer"
-                    >
-                      <Card className="p-4 hover:bg-muted-gray/50 transition-colors">
-                        <div className="flex items-center justify-between">
-                          <span className="font-medium">{court.name}</span>
-                          <Badge
-                            variant="outline"
-                            className="text-accent-green border-accent-green"
-                          >
-                            Available
-                          </Badge>
-                        </div>
-                      </Card>
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </RadioGroup>
-          </CardContent>
-        </Card>
-      )}
-
-      {selectedSlot && selectedCourt && (
-        <Card className="border-orange">
+      {/* Selection Summary */}
+      {selectedSlots.length > 0 && (
+        <Card className="border-orange bg-orange/5">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-navy">
-                  Booking Summary
-                </h3>
-                <p className="text-gray-600">
-                  {timeSlots.find((s) => s.id === selectedSlot)?.startTime} -{" "}
-                  {timeSlots.find((s) => s.id === selectedSlot)?.endTime} on{" "}
-                  {new Date(selectedDate).toLocaleDateString()}
+                <h3 className="text-lg font-semibold text-navy">Selection Summary</h3>
+                <p className="text-gray-600 mt-2">
+                  {selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""} selected
                 </p>
-                <p className="text-gray-600">Court {selectedCourt}</p>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold text-orange">
-                  ${calculatePrice()}
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {selectedSlots.map((slotKey) => {
+                    const [slotId, courtId] = slotKey.split("-");
+                    const slot = timeSlots.find((s) => s.id === slotId);
+                    return (
+                      <Badge key={slotKey} className="px-2 py-1">
+                        Court {courtId}: {slot?.startTime} - {slot?.endTime}
+                      </Badge>
+                    );
+                  })}
                 </div>
+              </div>
+
+              <div className="text-right">
+                <div className="text-3xl font-bold text-orange">{formatPKR(totalSelectedPrice())}</div>
                 <div className="text-sm text-gray-600">Total Price</div>
               </div>
             </div>
@@ -178,5 +264,5 @@ export function TimeSlotSelector({
         </Card>
       )}
     </div>
-  )
+  );
 }

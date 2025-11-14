@@ -10,41 +10,31 @@ export function BookingConfirmation({
   groundName,
   groundImage,
   selectedDate,
-  selectedSlot,
-  selectedCourt,
+  selectedSlots,
+  timeSlots,
+  courts,
   totalPrice,
   playerName,
   playerEmail,
 }) {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      {/* Success Message */}
+      {/* ✅ Success Message */}
       <Card className="border-accent-green">
         <CardContent className="p-8 text-center">
           <div className="text-accent-green mb-4">
-            <svg
-              className="w-16 h-16 mx-auto"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 13l4 4L19 7"
-              />
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
           <h2 className="text-2xl font-bold text-navy mb-2">Booking Confirmed!</h2>
           <p className="text-gray-600">
-            Your booking has been successfully confirmed. You will receive a confirmation
-            email shortly.
+            Your booking has been successfully confirmed. You will receive a confirmation email shortly.
           </p>
         </CardContent>
       </Card>
 
-      {/* Booking Details */}
+      {/* ✅ Booking Details */}
       <Card>
         <CardHeader className="bg-navy text-white rounded-t-lg">
           <div className="flex items-center justify-between">
@@ -64,31 +54,43 @@ export function BookingConfirmation({
               <p className="text-gray-600">Booking ID: #{bookingId}</p>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-orange">${totalPrice}</div>
+              <div className="text-2xl font-bold text-orange">PKR {totalPrice?.toLocaleString()}</div>
               <div className="text-sm text-gray-600">Total Paid</div>
             </div>
           </div>
 
+          {/* ✅ Schedule and Contact Info */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Schedule */}
             <div className="space-y-4">
               <div>
                 <h4 className="font-semibold text-navy mb-2">Schedule</h4>
-                <div className="space-y-1 text-sm">
+                <div className="space-y-2 text-sm">
                   <p>
                     <span className="font-medium">Date:</span>{" "}
                     {new Date(selectedDate).toLocaleDateString()}
                   </p>
-                  <p>
-                    <span className="font-medium">Time:</span> {selectedSlot.startTime} -{" "}
-                    {selectedSlot.endTime}
-                  </p>
-                  <p>
-                    <span className="font-medium">Court:</span> Court {selectedCourt}
-                  </p>
+                  <div>
+                    <span className="font-medium">Booked Slots:</span>
+                    <div className="mt-1 space-y-1">
+                      {selectedSlots?.map((slotKey) => {
+                        const [slotId, courtId] = slotKey.split("-")
+                        const slot = timeSlots?.find((s) => s.id === slotId)
+                        const court = courts?.find((c) => c.id.toString() === courtId)
+                        return (
+                          <p key={slotKey} className="text-gray-700">
+                            {court ? court.name : `Court ${courtId}`}:{" "}
+                            {slot ? `${slot.startTime} - ${slot.endTime}` : "Time Not Found"}
+                          </p>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* Contact Info */}
             <div className="space-y-4">
               <div>
                 <h4 className="font-semibold text-navy mb-2">Contact Information</h4>
@@ -104,6 +106,7 @@ export function BookingConfirmation({
             </div>
           </div>
 
+          {/* Important Info */}
           <div className="mt-6 p-4 bg-muted-gray rounded-lg">
             <h4 className="font-semibold text-navy mb-2">Important Information</h4>
             <ul className="text-sm text-gray-600 space-y-1">
@@ -116,7 +119,7 @@ export function BookingConfirmation({
         </CardContent>
       </Card>
 
-      {/* Action Buttons */}
+      {/* ✅ Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-4">
         <Link href="/player-dashboard" className="flex-1">
           <Button className="w-full bg-navy hover:bg-navy/90 text-white" size="lg">

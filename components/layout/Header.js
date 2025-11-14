@@ -11,32 +11,36 @@ export function Header({ user, onLogout }) {
 
   const handleLogout = async () => {
     try {
-      await onLogout()        // Call the logout function from context
-      router.push("/")        // ✅ Redirect to home page after sign-out
+      await onLogout() // Call the logout function from context
+      router.push("/") // Redirect to home page after sign-out
     } catch (error) {
       console.error("Logout failed:", error)
     }
   }
 
   return (
-    <header className="bg-navy text-white shadow-lg">
-      <div className="container mx-auto px-4">
+    <header className="bg-navy text-white shadow-lg site-header">
+      <div className="container mx-auto px-6 lg:px-10">
         <div className="flex items-center justify-between h-16">
-          <Link href="/" className="text-2xl font-bold text-orange">
+          <Link
+            href="/"
+            className="text-2xl font-bold text-orange logo-text"
+            aria-label="SportBook home"
+          >
             SportBook
           </Link>
 
           <nav className="hidden md:flex items-center space-x-6">
-            <Link href="/" className="hover:text-orange transition-colors">
+            <Link href="/" className="nav-link hover:text-orange transition-colors">
               Home
             </Link>
-            <Link href="/grounds" className="hover:text-orange transition-colors">
+            <Link href="/grounds" className="nav-link hover:text-orange transition-colors">
               Grounds
             </Link>
-            <Link href="/about" className="hover:text-orange transition-colors">
+            <Link href="/about" className="nav-link hover:text-orange transition-colors">
               About
             </Link>
-            <Link href="/contact" className="hover:text-orange transition-colors">
+            <Link href="/contact" className="nav-link hover:text-orange transition-colors">
               Contact
             </Link>
 
@@ -44,7 +48,7 @@ export function Header({ user, onLogout }) {
               <div className="flex items-center space-x-4">
                 <Link
                   href={user.role === "owner" ? "/owner-dashboard" : "/player-dashboard"}
-                  className="hover:text-orange transition-colors"
+                  className="nav-link hover:text-orange transition-colors"
                 >
                   Dashboard
                 </Link>
@@ -89,23 +93,23 @@ export function Header({ user, onLogout }) {
         {isMenuOpen && (
           <div className="md:hidden py-4 border-t border-gray-700">
             <div className="flex flex-col space-y-2">
-              <Link href="/" className="hover:text-orange transition-colors py-2">
+              <Link href="/" className="nav-link hover:text-orange transition-colors py-2">
                 Home
               </Link>
-              <Link href="/grounds" className="hover:text-orange transition-colors py-2">
+              <Link href="/grounds" className="nav-link hover:text-orange transition-colors py-2">
                 Grounds
               </Link>
-              <Link href="/about" className="hover:text-orange transition-colors py-2">
+              <Link href="/about" className="nav-link hover:text-orange transition-colors py-2">
                 About
               </Link>
-              <Link href="/contact" className="hover:text-orange transition-colors py-2">
+              <Link href="/contact" className="nav-link hover:text-orange transition-colors py-2">
                 Contact
               </Link>
               {user ? (
                 <>
                   <Link
                     href={user.role === "owner" ? "/owner-dashboard" : "/player-dashboard"}
-                    className="hover:text-orange transition-colors py-2"
+                    className="nav-link hover:text-orange transition-colors py-2"
                   >
                     Dashboard
                   </Link>

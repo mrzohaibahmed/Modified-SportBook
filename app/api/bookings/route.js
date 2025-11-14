@@ -60,12 +60,11 @@ export async function POST(request) {
       return NextResponse.json({ message: "Ground not found" }, { status: 404 });
     }
 
-    // Check for existing bookings for same ground/court/time
+    // Check for existing bookings in slots array
     const existingBooking = await Booking.findOne({ 
       groundId, 
       date, 
-      startTime, 
-      court,
+      "slots": { $elemMatch: { startTime, court } },
       status: { $in: ["confirmed", "pending"] } // Only check active bookings
     });
     if (existingBooking) {
@@ -94,9 +93,7 @@ export async function POST(request) {
       groundName: groundName || ground.name,
       groundImage: groundImage || ground.images?.[0],
       date,
-      startTime,
-      endTime,
-      court,
+      slots: [{ startTime, endTime, court }],
       totalPrice,
       status: "confirmed",
     });

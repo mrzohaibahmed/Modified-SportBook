@@ -66,21 +66,27 @@ export default function PlayerDashboard() {
         const res = await fetch(`/api/bookings?playerId=${user.uid}`)
         if (res.ok) {
           const data = await res.json()
-          // Transform to UI shape
-          const transformed = data.map(b => ({
-            id: b._id,
-            groundId: b.groundId,
-            groundName: b.groundName,
-            groundImage: b.groundImage,
-            date: b.date,
-            startTime: b.startTime,
-            endTime: b.endTime,
-            court: b.court,
-            status: b.status,
-            totalPrice: b.totalPrice,
-            canReview: b.status === 'completed',
-          }))
-          setBookings(transformed)
+          // Transform to UI shape - group slots by booking
+          const bookingsMap = new Map();
+          data.forEach(b => {
+            // Handle legacy format or new format with slots
+            const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
+            
+            bookingsMap.set(b._id, {
+              id: b._id,
+              groundId: b.groundId,
+              groundName: b.groundName,
+              groundImage: b.groundImage,
+              date: b.date,
+              slots: slots,
+              status: b.status,
+              totalPrice: b.totalPrice,
+              canReview: b.status === 'completed',
+              slotCount: slots.length,
+            });
+          });
+          
+          setBookings(Array.from(bookingsMap.values()))
         }
       } catch (e) {
         console.error('Failed to load bookings', e)

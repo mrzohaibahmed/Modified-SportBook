@@ -21,15 +21,15 @@ export async function GET(request) {
       );
     }
 
-    // Check for existing bookings
+    // Check for existing bookings in slots array
     const existingBooking = await Booking.findOne({
       groundId,
       date,
-      startTime,
-      court: parseInt(court),
+      "slots": { $elemMatch: { startTime, court: parseInt(court) } },
       status: { $in: ["confirmed", "pending"] }
     });
 
+    // Check for time blocks
     // Check for time blocks
     const timeBlock = await TimeBlock.findOne({
       groundId,

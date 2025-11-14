@@ -86,33 +86,49 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                           </div>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600 mb-4">
-                        <div>
-                          <span className="font-medium">Date:</span>
-                          <p>{new Date(booking.date).toLocaleDateString()}</p>
-                        </div>
-                        <div>
-                          <span className="font-medium">Time:</span>
-                          <p>
-                            {booking.startTime} - {booking.endTime}
+                      <div className="text-sm text-gray-600 mb-3">
+                        <span className="font-medium">Date:</span> {new Date(booking.date).toLocaleDateString()}
+                      </div>
+                      
+                      {/* Display all slots if booking has multiple slots */}
+                      {booking.slotCount > 1 ? (
+                        <div className="mb-3">
+                          <p className="font-medium text-sm text-gray-700 mb-2">
+                            {booking.slotCount} Time Slots:
                           </p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {booking.slots?.map((slot, idx) => (
+                              <div key={idx} className="text-xs bg-gray-50 p-2 rounded">
+                                <span className="font-medium">Slot {idx + 1}:</span> {slot.startTime} - {slot.endTime} 
+                                <span className="ml-2">Court {slot.court}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div>
-                          <span className="font-medium">Court:</span>
-                          <p>Court {booking.court}</p>
+                      ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm mb-4">
+                          <div>
+                            <span className="font-medium">Time:</span>
+                            <p>{booking.slots?.[0]?.startTime || booking.startTime} - {booking.slots?.[0]?.endTime || booking.endTime}</p>
+                          </div>
+                          <div>
+                            <span className="font-medium">Court:</span>
+                            <p>Court {booking.slots?.[0]?.court || booking.court}</p>
+                          </div>
                         </div>
-                        <div className="flex gap-2">
-                          {booking.status === "confirmed" && (
-                            <Button
-                              onClick={() => onCancelBooking(booking.id)}
-                              variant="outline"
-                              size="sm"
-                              className="text-red-600 border-red-600 hover:bg-red-600 hover:text-white"
-                            >
-                              Cancel
-                            </Button>
-                          )}
-                        </div>
+                      )}
+                      
+                      <div className="flex gap-2">
+                        {booking.status === "confirmed" && (
+                          <Button
+                            onClick={() => onCancelBooking(booking.id)}
+                            variant="outline"
+                            size="sm"
+                            className="text-red-600 border-red-600 hover:bg-red-600 hover:text-white"
+                          >
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -180,39 +196,55 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                           </div>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600 mb-4">
-                        <div>
-                          <span className="font-medium">Date:</span>
-                          <p>{new Date(booking.date).toLocaleDateString()}</p>
-                        </div>
-                        <div>
-                          <span className="font-medium">Time:</span>
-                          <p>
-                            {booking.startTime} - {booking.endTime}
+                      <div className="text-sm text-gray-600 mb-3">
+                        <span className="font-medium">Date:</span> {new Date(booking.date).toLocaleDateString()}
+                      </div>
+                      
+                      {/* Display all slots if booking has multiple slots */}
+                      {booking.slotCount > 1 ? (
+                        <div className="mb-3">
+                          <p className="font-medium text-sm text-gray-700 mb-2">
+                            {booking.slotCount} Time Slots:
                           </p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {booking.slots?.map((slot, idx) => (
+                              <div key={idx} className="text-xs bg-gray-50 p-2 rounded">
+                                <span className="font-medium">Slot {idx + 1}:</span> {slot.startTime} - {slot.endTime} 
+                                <span className="ml-2">Court {slot.court}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div>
-                          <span className="font-medium">Court:</span>
-                          <p>Court {booking.court}</p>
+                      ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm mb-4">
+                          <div>
+                            <span className="font-medium">Time:</span>
+                            <p>{booking.slots?.[0]?.startTime || booking.startTime} - {booking.slots?.[0]?.endTime || booking.endTime}</p>
+                          </div>
+                          <div>
+                            <span className="font-medium">Court:</span>
+                            <p>Court {booking.slots?.[0]?.court || booking.court}</p>
+                          </div>
                         </div>
-                        <div className="flex gap-2">
-                          {booking.status === "completed" &&
-                            booking.canReview && (
-                              <Button
-                                onClick={() =>
-                                  onLeaveReview(
-                                    booking.groundId,
-                                    booking.groundName
-                                  )
-                                }
-                                variant="outline"
-                                size="sm"
-                                className="text-accent-blue border-accent-blue hover:bg-accent-blue hover:text-white"
-                              >
-                                Leave Review
-                              </Button>
-                            )}
-                        </div>
+                      )}
+                      
+                      <div className="flex gap-2">
+                        {booking.status === "completed" &&
+                          booking.canReview && (
+                            <Button
+                              onClick={() =>
+                                onLeaveReview(
+                                  booking.groundId,
+                                  booking.groundName
+                                )
+                              }
+                              variant="outline"
+                              size="sm"
+                              className="text-accent-blue border-accent-blue hover:bg-accent-blue hover:text-white"
+                            >
+                              Leave Review
+                            </Button>
+                          )}
                       </div>
                     </div>
                   </div>

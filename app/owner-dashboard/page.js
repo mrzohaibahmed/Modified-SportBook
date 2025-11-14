@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "../../contexts/auth-context"
 import { Header } from "@/components/layout/header"
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { AddGroundForm } from "@/components/owner/add-ground-form"
 import { GroundCard } from "@/components/owner/ground-card"
-import { BlockTimeModal } from "@/components/owner/block-time-modal"
+import { BlockTimeInterface } from "@/components/owner/block-time-interface"
 import { BookingsModal } from "@/components/owner/bookings-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
 
@@ -24,18 +24,19 @@ export default function OwnerDashboard() {
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [editingGround, setEditingGround] = useState(null)
 
+  // Ref for smooth scrolling to Add Ground form
+  const formRef = useRef(null)
+
   // Fetch grounds from database
   useEffect(() => {
     const fetchGrounds = async () => {
-      if (!user?.uid) return;
-      
+      if (!user?.uid) return
+
       try {
-        const response = await fetch(`/api/grounds?ownerId=${user.uid}`);
+        const response = await fetch(`/api/grounds?ownerId=${user.uid}`)
         if (response.ok) {
-          const groundsData = await response.json();
-          console.log('Raw grounds data from API:', groundsData); // Debug log
-          // Transform database fields to match interface
-          const transformedGrounds = groundsData.map(ground => ({
+          const groundsData = await response.json()
+          const transformedGrounds = groundsData.map((ground) => ({
             id: ground._id,
             name: ground.name,
             description: ground.description,
@@ -45,49 +46,78 @@ export default function OwnerDashboard() {
             courts: ground.numberOfCourts,
             images: ground.images,
             rating: ground.rating || 0,
-            isActive: ground.isActive
-          }));
-          console.log('Transformed grounds data:', transformedGrounds); // Debug log
-          setGrounds(transformedGrounds);
+            isActive: ground.isActive,
+          }))
+          setGrounds(transformedGrounds)
         } else {
-          console.error('Failed to fetch grounds');
+          console.error("Failed to fetch grounds")
         }
       } catch (error) {
-        console.error('Error fetching grounds:', error);
+        console.error("Error fetching grounds:", error)
       }
-    };
+    }
 
-    fetchGrounds();
+    fetchGrounds()
   }, [user?.uid])
 
-  // Mock bookings for now (will be replaced with real booking system later)
+  // Fetch bookings for owner
   useEffect(() => {
-    const mockBookings = [
-      {
-        id: "1",
-        playerName: "John Smith",
-        playerEmail: "john@example.com",
-        date: "2024-01-15",
-        startTime: "10:00",
-        endTime: "11:00",
-        court: 1,
-        status: "confirmed",
-        totalPrice: 25,
-      },
-      {
-        id: "2",
-        playerName: "Sarah Johnson",
-        playerEmail: "sarah@example.com",
-        date: "2024-01-15",
-        startTime: "14:00",
-        endTime: "16:00",
-        court: 2,
-        status: "confirmed",
-        totalPrice: 50,
-      },
-    ]
-    setBookings(mockBookings)
-  }, [])
+    const fetchOwnerBookings = async () => {
+      if (!user?.uid) return
+      try {
+        const res = await fetch(`/api/bookings?ownerId=${user.uid}`)
+        if (res.ok) {
+          const data = await res.json()
+          // Transform to show all slots within each booking
+          const transformedBookings = [];
+          data.forEach((b) => {
+            // If booking has old structure (single slot), convert it
+            if (!b.slots || b.slots.length === 0) {
+              // Legacy booking format
+              transformedBookings.push({
+                id: b._id,
+                playerName: b.playerId,
+                playerEmail: "",
+                date: b.date,
+                startTime: b.startTime,
+                endTime: b.endTime,
+                court: b.court,
+                status: b.status,
+                totalPrice: b.totalPrice,
+                groundId: b.groundId,
+                groundName: b.groundName,
+                slotCount: 1,
+              });
+            } else {
+              // New format with multiple slots - create one entry per slot
+              b.slots.forEach((slot, index) => {
+                transformedBookings.push({
+                  id: `${b._id}-${index}`,
+                  bookingId: b._id,
+                  playerName: b.playerId,
+                  playerEmail: "",
+                  date: b.date,
+                  startTime: slot.startTime,
+                  endTime: slot.endTime,
+                  court: slot.court,
+                  status: b.status,
+                  totalPrice: b.totalPrice / b.slots.length, // Split price per slot
+                  groundId: b.groundId,
+                  groundName: b.groundName,
+                  slotCount: b.slots.length,
+                  isGrouped: true,
+                });
+              });
+            }
+          });
+          setBookings(transformedBookings)
+        }
+      } catch (e) {
+        console.error("Failed to load owner bookings", e)
+      }
+    }
+    fetchOwnerBookings()
+  }, [user?.uid])
 
   useEffect(() => {
     if (user && user.role !== "owner") {
@@ -103,10 +133,10 @@ export default function OwnerDashboard() {
     try {
       if (editingGround) {
         // Update existing ground
-        const response = await fetch('/api/grounds', {
-          method: 'PUT',
+        const response = await fetch("/api/grounds", {
+          method: "PUT",
           headers: {
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
           },
           body: JSON.stringify({
             id: editingGround.id,
@@ -119,10 +149,10 @@ export default function OwnerDashboard() {
             sportType: groundData.sportType,
             images: groundData.images || [],
           }),
-        });
+        })
 
         if (response.ok) {
-          const result = await response.json();
+          const result = await response.json()
           const updatedGround = {
             id: result.ground._id,
             name: result.ground.name,
@@ -133,25 +163,21 @@ export default function OwnerDashboard() {
             courts: result.ground.numberOfCourts,
             images: result.ground.images,
             rating: result.ground.rating || 0,
-            isActive: result.ground.isActive
-          };
-          
-          setGrounds(
-            grounds.map((g) =>
-              g.id === editingGround.id ? updatedGround : g
-            )
-          );
-          setEditingGround(null);
+            isActive: result.ground.isActive,
+          }
+
+          setGrounds(grounds.map((g) => (g.id === editingGround.id ? updatedGround : g)))
+          setEditingGround(null)
         } else {
-          console.error('Failed to update ground');
-          alert('Failed to update ground. Please try again.');
+          console.error("Failed to update ground")
+          alert("Failed to update ground. Please try again.")
         }
       } else {
         // Add new ground
-        const response = await fetch('/api/grounds', {
-          method: 'POST',
+        const response = await fetch("/api/grounds", {
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
           },
           body: JSON.stringify({
             ownerId: user.uid,
@@ -163,10 +189,10 @@ export default function OwnerDashboard() {
             sportType: groundData.sportType,
             images: groundData.images || [],
           }),
-        });
+        })
 
         if (response.ok) {
-          const result = await response.json();
+          const result = await response.json()
           const newGround = {
             id: result.ground._id,
             name: result.ground.name,
@@ -177,52 +203,53 @@ export default function OwnerDashboard() {
             courts: result.ground.numberOfCourts,
             images: result.ground.images,
             rating: result.ground.rating || 0,
-            isActive: result.ground.isActive
-          };
-          setGrounds([...grounds, newGround]);
+            isActive: result.ground.isActive,
+          }
+          setGrounds([...grounds, newGround])
         } else {
-          console.error('Failed to add ground');
-          alert('Failed to add ground. Please try again.');
+          console.error("Failed to add ground")
+          alert("Failed to add ground. Please try again.")
         }
       }
-      setShowAddForm(false);
+      setShowAddForm(false)
     } catch (error) {
-      console.error('Error saving ground:', error);
-      alert('An error occurred while saving the ground. Please try again.');
+      console.error("Error saving ground:", error)
+      alert("An error occurred while saving the ground. Please try again.")
     }
   }
 
   const handleEditGround = (ground) => {
     setEditingGround(ground)
     setShowAddForm(true)
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }, 0)
+    })
   }
 
   const handleDeleteGround = async (groundId) => {
-    console.log('Attempting to delete ground with ID:', groundId); // Debug log
     if (!groundId) {
-      console.error('Ground ID is undefined or null');
-      alert('Error: Ground ID is missing. Please try again.');
-      return;
+      alert("Error: Ground ID is missing. Please try again.")
+      return
     }
-    
+
     if (confirm("Are you sure you want to delete this ground?")) {
       try {
-        console.log('Making DELETE request to:', `/api/grounds?id=${groundId}`); // Debug log
         const response = await fetch(`/api/grounds?id=${groundId}`, {
-          method: 'DELETE',
-        });
+          method: "DELETE",
+        })
 
         if (response.ok) {
-          setGrounds(grounds.filter((g) => g.id !== groundId));
-          console.log('Ground deleted successfully');
+          setGrounds(grounds.filter((g) => g.id !== groundId))
         } else {
-          const errorData = await response.text();
-          console.error('Failed to delete ground:', response.status, errorData);
-          alert('Failed to delete ground. Please try again.');
+          const errorData = await response.text()
+          console.error("Failed to delete ground:", response.status, errorData)
+          alert("Failed to delete ground. Please try again.")
         }
       } catch (error) {
-        console.error('Error deleting ground:', error);
-        alert('An error occurred while deleting the ground. Please try again.');
+        console.error("Error deleting ground:", error)
+        alert("An error occurred while deleting the ground. Please try again.")
       }
     }
   }
@@ -239,15 +266,14 @@ export default function OwnerDashboard() {
   }
 
   const handleTimeBlock = (blockData) => {
+    const slotCount = blockData.slots?.length || 0
     alert(
-      `Time blocked successfully for ${blockData.date} from ${blockData.startTime} to ${blockData.endTime}`
+      `${slotCount} time slot${slotCount > 1 ? "s" : ""} blocked successfully for ${blockData.date}. Reason: ${blockData.reason}`
     )
   }
 
   const handleUpdateProfile = (updatedUser) => {
-    alert(
-      `Profile updated successfully! Name: ${updatedUser.name}, Email: ${updatedUser.email}`
-    )
+    alert(`Profile updated successfully! Name: ${updatedUser.name}, Email: ${updatedUser.email}`)
   }
 
   const handleCancelForm = () => {
@@ -258,34 +284,6 @@ export default function OwnerDashboard() {
   const selectedGround = selectedGroundForBookings
     ? grounds.find((g) => g.id === selectedGroundForBookings)
     : null
-
-  useEffect(() => {
-    const fetchOwnerBookings = async () => {
-      if (!user?.uid) return
-      try {
-        const res = await fetch(`/api/bookings?ownerId=${user.uid}`)
-        if (res.ok) {
-          const data = await res.json()
-          setBookings(data.map(b => ({
-            id: b._id,
-            playerName: b.playerId, // could be expanded by joining later
-            playerEmail: '', // placeholder unless we join
-            date: b.date,
-            startTime: b.startTime,
-            endTime: b.endTime,
-            court: b.court,
-            status: b.status,
-            totalPrice: b.totalPrice,
-            groundId: b.groundId,
-            groundName: b.groundName,
-          })))
-        }
-      } catch (e) {
-        console.error('Failed to load owner bookings', e)
-      }
-    }
-    fetchOwnerBookings()
-  }, [user?.uid])
 
   const groundBookings = selectedGroundForBookings
     ? bookings.filter((b) => b.groundId === selectedGroundForBookings)
@@ -299,12 +297,8 @@ export default function OwnerDashboard() {
           <div className="mb-8">
             <div className="flex justify-between items-center">
               <div>
-                <h1 className="text-3xl font-bold text-navy mb-2">
-                  {user.name}'s Dashboard
-                </h1>
-                <p className="text-gray-600">
-                  Manage your sports facilities and bookings
-                </p>
+                <h1 className="text-3xl font-bold text-navy mb-2">{user.name}'s Dashboard</h1>
+                <p className="text-gray-600">Manage your sports facilities and bookings</p>
               </div>
               <Button
                 onClick={() => setShowEditProfile(true)}
@@ -316,31 +310,15 @@ export default function OwnerDashboard() {
             </div>
           </div>
 
+          {/* Dashboard stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <Card>
               <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-orange mb-2">
-                  {grounds.length}
-                </div>
+                <div className="text-3xl font-bold text-orange mb-2">{grounds.length}</div>
                 <div className="text-sm text-gray-600">Total Grounds</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-blue mb-2">
-                  {bookings.length}
-                </div>
-                <div className="text-sm text-gray-600">Total Bookings</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-green mb-2">
-                  PKR {bookings.reduce((sum, b) => sum + b.totalPrice, 0)}
-                </div>
-                <div className="text-sm text-gray-600">Total Revenue</div>
-              </CardContent>
-            </Card>
+
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-purple mb-2">
@@ -349,40 +327,56 @@ export default function OwnerDashboard() {
                 <div className="text-sm text-gray-600">Total Courts</div>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardContent className="p-6 text-center">
+                <div className="text-3xl font-bold text-accent-blue mb-2">
+                  {new Set(bookings.map(b => b.bookingId || b.id).filter(Boolean)).size || bookings.filter(b => !b.isGrouped).length}
+                </div>
+                <div className="text-sm text-gray-600">Total Bookings</div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6 text-center">
+                <div className="text-3xl font-bold text-accent-green mb-2">
+                  PKR {bookings
+                    .filter((b, idx, arr) => {
+                      // For grouped bookings, only count once per unique bookingId
+                      if (b.isGrouped) {
+                        const firstIdx = arr.findIndex(x => x.bookingId === b.bookingId);
+                        return idx === firstIdx;
+                      }
+                      return true;
+                    })
+                    .reduce((sum, b) => sum + (b.slotCount ? (b.totalPrice * b.slotCount) : b.totalPrice), 0)}
+                </div>
+                <div className="text-sm text-gray-600">Total Revenue</div>
+              </CardContent>
+            </Card>
           </div>
 
+          {/* Add new ground */}
           <div className="mb-8">
-            <Button
-              onClick={() => setShowAddForm(true)}
-              className="bg-orange hover:bg-orange/90 text-white"
-              size="lg"
-            >
+            <Button onClick={() => setShowAddForm(true)} className="bg-orange hover:bg-orange/90 text-white" size="lg">
               + Add New Ground
             </Button>
           </div>
 
           {showAddForm && (
-            <div className="mb-8">
-              <AddGroundForm
-                onAddGround={handleAddGround}
-                onCancel={handleCancelForm}
-                initialData={editingGround}
-              />
+            <div ref={formRef} className="mb-8">
+              <AddGroundForm onAddGround={handleAddGround} onCancel={handleCancelForm} initialData={editingGround} />
             </div>
           )}
 
+          {/* My Grounds Section */}
           <div>
             <h2 className="text-2xl font-bold text-navy mb-6">My Grounds</h2>
             {grounds.length === 0 ? (
               <Card>
                 <CardContent className="p-12 text-center">
                   <div className="text-gray-500 mb-4">
-                    <svg
-                      className="w-16 h-16 mx-auto mb-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
+                    <svg className="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -391,16 +385,9 @@ export default function OwnerDashboard() {
                       />
                     </svg>
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-700 mb-2">
-                    No grounds added yet
-                  </h3>
-                  <p className="text-gray-500 mb-4">
-                    Start by adding your first sports facility
-                  </p>
-                  <Button
-                    onClick={() => setShowAddForm(true)}
-                    className="bg-orange hover:bg-orange/90 text-white"
-                  >
+                  <h3 className="text-xl font-semibold text-gray-700 mb-2">No grounds added yet</h3>
+                  <p className="text-gray-500 mb-4">Start by adding your first sports facility</p>
+                  <Button onClick={() => setShowAddForm(true)} className="bg-orange hover:bg-orange/90 text-white">
                     Add Your First Ground
                   </Button>
                 </CardContent>
@@ -434,26 +421,24 @@ export default function OwnerDashboard() {
       )}
 
       {selectedGroundForBlocking && (
-        <BlockTimeModal
-          groundId={selectedGroundForBlocking.id}
-          groundName={selectedGroundForBlocking.name}
-          ownerId={user.uid}
-          onBlock={handleTimeBlock}
-          onClose={() => setSelectedGroundForBlocking(null)}
-        />
-      )}
+  <BlockTimeInterface
+    groundId={selectedGroundForBlocking.id}
+    groundName={selectedGroundForBlocking.name}
+    ownerId={user.uid}
+    courts={Array.from(
+      { length: grounds.find((g) => g.id === selectedGroundForBlocking.id)?.courts || 0 },
+      (_, i) => ({ id: i + 1, name: `Court ${i + 1}` })
+    )}
+    onBlockSlots={handleTimeBlock}
+    onClose={() => setSelectedGroundForBlocking(null)}
+  />
+)}
+
+
 
       {showEditProfile && user && (
-        <EditProfileModal
-          user={user}
-          onUpdateProfile={handleUpdateProfile}
-          onClose={() => setShowEditProfile(false)}
-        />
+        <EditProfileModal user={user} onUpdateProfile={handleUpdateProfile} onClose={() => setShowEditProfile(false)} />
       )}
     </div>
   )
 }
-
-
-
-

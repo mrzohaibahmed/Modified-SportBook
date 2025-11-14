@@ -16,10 +16,11 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
     court: "1",
     reason: "",
   })
+
   const [ground, setGround] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  // Fetch ground details to get court count
+  // ✅ Fetch ground details to get total court count
   useEffect(() => {
     const fetchGround = async () => {
       try {
@@ -29,23 +30,22 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
           setGround(groundData)
         }
       } catch (error) {
-        console.error('Failed to fetch ground details:', error)
+        console.error("Failed to fetch ground details:", error)
       } finally {
         setIsLoading(false)
       }
     }
-    
-    if (groundId) {
-      fetchGround()
-    }
+
+    if (groundId) fetchGround()
   }, [groundId])
 
+  // ✅ Handle form submit
   const handleSubmit = async (e) => {
     e.preventDefault()
     try {
-      const response = await fetch('/api/timeblocks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/timeblocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           groundId,
           ownerId,
@@ -54,18 +54,18 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
           endTime: blockData.endTime,
           court: Number(blockData.court),
           reason: blockData.reason,
-        })
+        }),
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         alert(`Failed to block time: ${errorData.message}`)
         return
       }
-      
+
       const result = await response.json()
-      console.log('Time blocked successfully:', result)
-      
+      console.log("✅ Time blocked successfully:", result)
+
       onBlock({
         groundId,
         date: blockData.date,
@@ -74,10 +74,11 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
         court: Number(blockData.court),
         reason: blockData.reason,
       })
+
       onClose()
     } catch (err) {
-      console.error('Failed to block time', err)
-      alert('Failed to block time. Please try again.')
+      console.error("❌ Failed to block time:", err)
+      alert("Failed to block time. Please try again.")
     }
   }
 
@@ -87,8 +88,10 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
         <CardHeader className="bg-navy text-white rounded-t-lg">
           <CardTitle>Block Time - {groundName}</CardTitle>
         </CardHeader>
+
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Date */}
             <div>
               <Label htmlFor="date">Date</Label>
               <Input
@@ -102,6 +105,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
               />
             </div>
 
+            {/* Start and End Time */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="startTime">Start Time</Label>
@@ -127,6 +131,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
               </div>
             </div>
 
+            {/* Court Selection */}
             <div>
               <Label htmlFor="court">Court</Label>
               <Select
@@ -138,7 +143,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
                   <SelectValue placeholder={isLoading ? "Loading courts..." : "Select court"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {ground && Array.from({ length: ground.numberOfCourts }, (_, i) => (
+                  {ground && Array.from({ length: ground.numberOfCourts || 4 }, (_, i) => (
                     <SelectItem key={i + 1} value={(i + 1).toString()}>
                       Court {i + 1}
                     </SelectItem>
@@ -147,6 +152,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
               </Select>
             </div>
 
+            {/* Reason */}
             <div>
               <Label htmlFor="reason">Reason for Blocking</Label>
               <Textarea
@@ -160,6 +166,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
               />
             </div>
 
+            {/* Buttons */}
             <div className="flex gap-4 pt-4">
               <Button type="submit" className="flex-1 bg-orange hover:bg-orange/90 text-white">
                 Block Time

@@ -6,11 +6,17 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 
 export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [searchTerm, setSearchTerm] = useState("")
   const [sportFilter, setSportFilter] = useState("all")
   const [priceFilter, setPriceFilter] = useState("all")
+  const [locationTerm, setLocationTerm] = useState("")
+  const [selectedGround, setSelectedGround] = useState(null)
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false)
+
+  const formatPKR = (value) => `PKR ${value.toLocaleString("en-PK")}`
 
   const filteredGrounds = grounds.filter((ground) => {
     const matchesSearch =
@@ -22,8 +28,10 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
       (priceFilter === "low" && ground.price <= 2000) ||
       (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
       (priceFilter === "high" && ground.price > 3000)
+    const matchesLocation =
+      locationTerm.trim() === "" || ground.address.toLowerCase().includes(locationTerm.toLowerCase())
 
-    return matchesSearch && matchesSport && matchesPrice
+    return matchesSearch && matchesSport && matchesPrice && matchesLocation
   })
 
   return (
@@ -34,10 +42,10 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
           <CardTitle className="text-navy">Find Your Perfect Ground</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <Input
-                placeholder="Search grounds..."
+                placeholder="Search by ground name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full"
@@ -71,6 +79,14 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
                   <SelectItem value="high">Over PKR 3000</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <Input
+                placeholder="Search by location (area, street, city)..."
+                value={locationTerm}
+                onChange={(e) => setLocationTerm(e.target.value)}
+                className="w-full"
+              />
             </div>
           </div>
         </CardContent>
@@ -108,12 +124,24 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
             <CardContent>
               <p className="text-sm text-gray-600 mb-4 line-clamp-2">{ground.description}</p>
               <div className="flex items-center justify-between mb-4">
-                <span className="text-lg font-semibold text-orange">PKR {ground.price}/hour</span>
+                <span className="text-lg font-semibold text-orange">{formatPKR(ground.price)}/hour</span>
                 <span className="text-sm text-gray-600">{ground.courts} courts</span>
               </div>
-              <Button onClick={() => onBookGround(ground.id)} className="w-full bg-navy hover:bg-navy/90 text-white">
-                Book Now
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    setSelectedGround(ground)
+                    setIsGalleryOpen(true)
+                  }}
+                  variant="outline"
+                  className="flex-1 border-navy text-navy hover:bg-navy/10"
+                >
+                  View Ground
+                </Button>
+                <Button onClick={() => onBookGround(ground.id)} className="flex-1 bg-navy hover:bg-navy/90 text-white">
+                  Book Now
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -136,6 +164,15 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
             <p className="text-gray-500">Try adjusting your search filters</p>
           </CardContent>
         </Card>
+      )}
+
+      {selectedGround && (
+        <GroundGalleryModal
+          ground={selectedGround}
+          isOpen={isGalleryOpen}
+          onClose={() => setIsGalleryOpen(false)}
+          onBookNow={onBookGround}
+        />
       )}
     </div>
   )

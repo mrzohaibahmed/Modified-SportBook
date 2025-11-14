@@ -1,5 +1,12 @@
 import mongoose from "mongoose";
 
+// Subdocument for individual time slots
+const slotSchema = new mongoose.Schema({
+  startTime: { type: String, required: true }, // HH:mm
+  endTime: { type: String, required: true }, // HH:mm
+  court: { type: Number, required: true, min: 1 },
+}, { _id: false });
+
 const bookingSchema = new mongoose.Schema(
   {
     playerId: { type: String, required: true }, // Firebase UID of player
@@ -8,16 +15,15 @@ const bookingSchema = new mongoose.Schema(
     groundName: { type: String, required: true },
     groundImage: { type: String },
     date: { type: String, required: true }, // YYYY-MM-DD
-    startTime: { type: String, required: true }, // HH:mm
-    endTime: { type: String, required: true }, // HH:mm
-    court: { type: Number, required: true, min: 1 },
+    slots: { type: [slotSchema], required: true }, // Array of time slots
     status: { type: String, enum: ["pending", "confirmed", "completed", "cancelled"], default: "confirmed" },
     totalPrice: { type: Number, required: true },
   },
   { timestamps: true }
 );
 
-bookingSchema.index({ groundId: 1, date: 1, startTime: 1, court: 1 }, { unique: true });
+// Index for availability checking (one index per slot)
+bookingSchema.index({ groundId: 1, date: 1, "slots.startTime": 1, "slots.court": 1 });
 bookingSchema.index({ playerId: 1, date: -1 });
 bookingSchema.index({ ownerId: 1, date: -1 });
 
