@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuth } from "../../../contexts/auth-context";
 import { Header } from "@/components/layout/header";
@@ -15,15 +15,12 @@ import { BookingForm } from "@/components/booking/booking-form";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 
 export default function BookingPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const params = useParams();
   const groundId = params.groundId;
-
-  // Early returns before any hooks
-  if (!user) {
-    return null;
-  }
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const hasRedirected = useRef(false);
 
   const [ground, setGround] = useState(null);
   const [isLoadingGround, setIsLoadingGround] = useState(true);
@@ -279,12 +276,42 @@ export default function BookingPage() {
     setCourts(newCourts);
   }, [selectedSlots, timeSlots, blockedSlots, dateBookings, ground, currentStep]);
 
-  // Redirect if not logged in
+  // Redirect if not logged in or if user is a ground owner
   useEffect(() => {
-    if (!user) {
-      router.push("/login");
+    // Wait for auth to finish loading
+    if (authLoading) {
+      return;
     }
-  }, [user, router]);
+
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    
+    // Prevent ground owners from accessing booking page
+    // Check both user.role and localStorage as fallback
+    const userRole = user?.role || localStorage.getItem("userRole");
+    
+    if (userRole === "owner" && !hasRedirected.current) {
+      console.log("Ground owner detected, redirecting...");
+      hasRedirected.current = true;
+      setIsRedirecting(true);
+      // Show alert first
+      alert("Log in from user account to proceed booking");
+      // Use window.location.replace for a hard redirect that can't be cancelled
+      window.location.replace("/owner-dashboard");
+    }
+  }, [user, router, authLoading]);
+
+  // Early returns after hooks
+  if (authLoading || !user || isRedirecting) {
+    return null;
+  }
+
+  // Prevent ground owners from accessing booking page (double check)
+  if (user.role === "owner") {
+    return null;
+  }
 
   if (isLoadingGround) {
     return (
@@ -421,7 +448,10 @@ export default function BookingPage() {
         const errorData = await response.json().catch(() => ({}));
         let errorMessage = errorData.message || 'Failed to create booking';
 
-        if (response.status === 409) {
+        if (response.status === 403) {
+          // Ground owner trying to book
+          errorMessage = 'Log in from user account to proceed booking';
+        } else if (response.status === 409) {
           if (errorData.reason) {
             errorMessage = `Slot is blocked by owner: ${errorData.reason}`;
           } else {

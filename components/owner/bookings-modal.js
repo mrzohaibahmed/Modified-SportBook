@@ -127,7 +127,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                   <Card key={block._id} className="border-l-4 border-l-red-500">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
-                        <div className="space-y-2">
+                        <div className="space-y-2 flex-1">
                           <div className="flex items-center gap-3">
                             <h4 className="font-semibold text-navy">Blocked Slot</h4>
                             <Badge className="bg-red-600 text-white">
@@ -138,7 +138,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                             <div>
                               <span className="font-medium">Date:</span>
-                              <p>{new Date(block.date).toLocaleDateString()}</p>
+                              <p>{block.date ? new Date(block.date + 'T00:00:00').toLocaleDateString() : 'N/A'}</p>
                             </div>
                             <div>
                               <span className="font-medium">Time:</span>
@@ -156,6 +156,33 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                             </div>
                           </div>
                         </div>
+                        <Button
+                          onClick={async () => {
+                            const displayDate = block.date ? new Date(block.date + 'T00:00:00').toLocaleDateString() : block.date;
+                            if (confirm(`Are you sure you want to unblock this slot?\n\nCourt ${block.court} on ${displayDate} from ${block.startTime} to ${block.endTime}?`)) {
+                              try {
+                                const response = await fetch(`/api/timeblocks?id=${block._id}`, {
+                                  method: "DELETE",
+                                });
+                                if (response.ok) {
+                                  alert("Slot unblocked successfully! It is now available for booking.");
+                                  // Remove from local state
+                                  setTimeBlocks(timeBlocks.filter(b => b._id !== block._id));
+                                } else {
+                                  const errorData = await response.json().catch(() => ({}));
+                                  alert(errorData.message || "Failed to unblock slot. Please try again.");
+                                }
+                              } catch (error) {
+                                console.error("Error unblocking slot:", error);
+                                alert("An error occurred while unblocking the slot. Please try again.");
+                              }
+                            }
+                          }}
+                          variant="outline"
+                          className="ml-4 bg-accent-green text-white hover:bg-accent-green/90 border-accent-green"
+                        >
+                          Unblock
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>

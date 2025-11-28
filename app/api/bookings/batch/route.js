@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Ground from "@/models/Ground";
+import User from "@/models/User";
 
 // POST /api/bookings/batch - Create multiple bookings atomically
 export async function POST(request) {
@@ -27,6 +28,17 @@ export async function POST(request) {
         { message: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    // Verify user exists and has role "player" (not "owner")
+    const user = await User.findOne({ uid: playerId }).lean();
+    if (!user) {
+      return NextResponse.json({ message: "User not found. Please log in to make a booking." }, { status: 401 });
+    }
+    if (user.role !== "player") {
+      return NextResponse.json({ 
+        message: "Only player accounts can create bookings. Ground owners cannot make bookings." 
+      }, { status: 403 });
     }
 
     // Verify ground exists

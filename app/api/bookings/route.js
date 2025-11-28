@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
 import TimeBlock from "@/models/TimeBlock";
+import User from "@/models/User";
 
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
@@ -52,6 +53,17 @@ export async function POST(request) {
 
     if (!playerId || !ownerId || !groundId || !date || !startTime || !endTime || !court || !totalPrice) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+    }
+
+    // Verify user exists and has role "player" (not "owner")
+    const user = await User.findOne({ uid: playerId }).lean();
+    if (!user) {
+      return NextResponse.json({ message: "User not found. Please log in to make a booking." }, { status: 401 });
+    }
+    if (user.role !== "player") {
+      return NextResponse.json({ 
+        message: "Only player accounts can create bookings. Ground owners cannot make bookings." 
+      }, { status: 403 });
     }
 
     // Optional: ensure ground exists
