@@ -30,8 +30,8 @@ export default function GroundsPage() {
         const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : [];
         const favoriteIds = favoriteGrounds.map(f => f.id);
 
-        // Transform database fields to match interface
-        const transformedGrounds = groundsData.map(ground => ({
+        // Transform database fields to match interface (initially with base price)
+        const baseTransformed = groundsData.map(ground => ({
           id: ground._id,
           name: ground.name,
           description: ground.description,
@@ -43,7 +43,30 @@ export default function GroundsPage() {
           rating: ground.rating || 0,
           isFavorite: favoriteIds.includes(ground._id),
         }));
-        setGrounds(transformedGrounds);
+
+        // Try to enhance with dynamic pricing (for owners that enabled it)
+        const withDynamic = await Promise.all(
+          baseTransformed.map(async (g) => {
+            try {
+              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`);
+              if (!res.ok) return g;
+              const pricing = await res.json();
+              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
+                return { 
+                  ...g, 
+                  price: pricing.pricePerHour, 
+                  dynamic: true,
+                  basePrice: g.price,
+                };
+              }
+              return g;
+            } catch {
+              return g;
+            }
+          })
+        );
+
+        setGrounds(withDynamic);
       } catch (error) {
         console.error('Error fetching grounds:', error);
         // Fallback to mock data on error

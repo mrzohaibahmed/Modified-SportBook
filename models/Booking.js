@@ -18,6 +18,8 @@ const bookingSchema = new mongoose.Schema(
     slots: { type: [slotSchema], required: true }, // Array of time slots
     status: { type: String, enum: ["pending", "confirmed", "completed", "cancelled"], default: "confirmed" },
     totalPrice: { type: Number, required: true },
+    // Stripe payment intent id for idempotency and reconciliation
+    paymentIntentId: { type: String },
   },
   { timestamps: true }
 );
@@ -26,6 +28,7 @@ const bookingSchema = new mongoose.Schema(
 bookingSchema.index({ groundId: 1, date: 1, "slots.startTime": 1, "slots.court": 1 });
 bookingSchema.index({ playerId: 1, date: -1 });
 bookingSchema.index({ ownerId: 1, date: -1 });
+bookingSchema.index({ paymentIntentId: 1 }, { unique: true, sparse: true });
 
 export default mongoose.models.Booking || mongoose.model("Booking", bookingSchema);
 

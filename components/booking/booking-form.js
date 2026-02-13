@@ -38,7 +38,7 @@ export function BookingForm({
   return (
     <Card className="max-w-2xl mx-auto">
       <CardHeader className="bg-navy text-white rounded-t-lg">
-        <CardTitle className="text-2xl">Complete Your Booking</CardTitle>
+        <CardTitle className="text-2xl">Complete Your Booking &amp; Payment</CardTitle>
       </CardHeader>
       <CardContent className="p-6">
         {/* Booking Summary */}
@@ -78,7 +78,7 @@ export function BookingForm({
               <div className="flex justify-between items-center">
                 <span className="font-semibold">Total Amount:</span>
                 <span className="text-2xl font-bold text-orange">
-                  PKR {totalPrice.toLocaleString()}
+                  ${totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
@@ -172,7 +172,7 @@ export function BookingForm({
               className="flex-1 bg-orange hover:bg-orange/90 text-white"
               size="lg"
             >
-              Confirm Booking - PKR {totalPrice.toLocaleString()}
+              Proceed to Payment - ${totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Button>
             <Button
               type="button"

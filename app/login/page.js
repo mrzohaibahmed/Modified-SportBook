@@ -5,39 +5,43 @@ import { useAuth } from "../../contexts/auth-context"
 import { LoginForm } from "@/components/auth/login-form"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
+import { useEffect } from "react"
 
 export default function LoginPage() {
   const { login, user } = useAuth()
   const router = useRouter()
 
+  const getDashboardRouteForRole = (role) => {
+    if (role === "admin") return "/admin-dashboard"
+    if (role === "owner") return "/owner-dashboard"
+    return "/player-dashboard"
+  }
+
   const handleLogin = async (credentials) => {
     try {
-      // 1️⃣ Log in the user using Firebase Auth
-      const firebaseUser = await login(credentials)
+      // 1️⃣ Log in the user using Firebase Auth + MongoDB sync (via AuthContext)
+      // login() already:
+      // - signs in with Firebase
+      // - fetches role/details from MongoDB (/api/users/[uid])
+      // - updates AuthContext + localStorage
+      const loggedInUser = await login(credentials)
 
-      // 2️⃣ Fetch the user’s full record from MongoDB
-      const response = await fetch(`/api/users/${firebaseUser.uid}`)
-      if (!response.ok) throw new Error("Failed to fetch user data from database")
-
-      const userData = await response.json()
-
-      // 3️⃣ Store role and user info locally for quick access
-      localStorage.setItem("userRole", userData.role)
-      localStorage.setItem("sportbook_user", JSON.stringify(userData))
-
-      // 4️⃣ Redirect to appropriate dashboard
-      router.push(userData.role === "owner" ? "/owner-dashboard" : "/player-dashboard")
+      // 2️⃣ Redirect to appropriate dashboard (including admin)
+      router.push(getDashboardRouteForRole(loggedInUser.role))
     } catch (error) {
       console.error("Login failed:", error)
       alert("Login failed. Please try again.")
     }
   }
 
-  // 5️⃣ Redirect if already logged in
-  if (user) {
-    router.push(user.role === "owner" ? "/owner-dashboard" : "/player-dashboard")
-    return null
-  }
+  // 3️⃣ Redirect if already logged in (run in effect to avoid React warnings)
+  useEffect(() => {
+    if (user) {
+      router.push(getDashboardRouteForRole(user.role))
+    }
+  }, [user, router])
+
+  if (user) return null
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useAuth } from "@/contexts/auth-context" // ✅ Import Auth Context
+import { useAuth } from "@/contexts/auth-context" // Import Auth Context
 
 export function LoginForm({ onLogin }) {
   const [formData, setFormData] = useState({
@@ -13,7 +13,7 @@ export function LoginForm({ onLogin }) {
     password: "",
   })
   const [message, setMessage] = useState("") // For showing feedback
-  const { resetPassword } = useAuth() // ✅ Get resetPassword from AuthContext
+  const { resetPassword } = useAuth() // Get resetPassword from AuthContext
 
   const handleSubmit = (e) => {
     e.preventDefault()

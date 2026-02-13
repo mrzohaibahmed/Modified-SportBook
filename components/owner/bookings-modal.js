@@ -106,7 +106,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                             </div>
                             <div>
                               <span className="font-medium">Total:</span>
-                              <p className="text-orange font-semibold">PKR {booking.totalPrice}</p>
+                              <p className="text-orange font-semibold">${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                             </div>
                           </div>
                         </div>

@@ -21,7 +21,7 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
     setCurrentImageIndex((prev) => (prev === ground.images.length - 1 ? 0 : prev + 1))
   }
 
-  const formatPKR = (value) => `PKR ${value.toLocaleString("en-PK")}`
+  const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -86,7 +86,7 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
               </div>
               <div className="text-center">
                 <p className="text-gray-600 text-sm mb-1">Price per Hour</p>
-                <p className="text-2xl font-bold text-orange">{formatPKR(ground.price)}</p>
+                <p className="text-2xl font-bold text-orange">{formatUSD(ground.price)}</p>
               </div>
             </div>
 

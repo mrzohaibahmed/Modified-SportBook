@@ -54,7 +54,7 @@ export function BookingConfirmation({
               <p className="text-gray-600">Booking ID: #{bookingId}</p>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-orange">PKR {totalPrice?.toLocaleString()}</div>
+              <div className="text-2xl font-bold text-orange">${totalPrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
               <div className="text-sm text-gray-600">Total Paid</div>
             </div>
           </div>
@@ -110,7 +110,7 @@ export function BookingConfirmation({
           <div className="mt-6 p-4 bg-muted-gray rounded-lg">
             <h4 className="font-semibold text-navy mb-2">Important Information</h4>
             <ul className="text-sm text-gray-600 space-y-1">
-              <li>• Please arrive 10 minutes before your scheduled time</li>
+              <li>• Please reach the ground at least 30 minutes before your scheduled time</li>
               <li>• Bring valid ID and confirmation email</li>
               <li>• Cancellations must be made at least 2 hours in advance</li>
               <li>• Contact the facility directly for any changes or questions</li>

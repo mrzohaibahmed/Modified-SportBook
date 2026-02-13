@@ -74,7 +74,7 @@ export function FavoritesSection({ favoriteGrounds, onBookGround, onRemoveFavori
                 </p>
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-lg font-semibold text-orange">
-                    PKR {ground.price}/hour
+                    ${ground.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour
                   </span>
                   <span className="text-sm text-gray-600">{ground.courts} courts</span>
                 </div>

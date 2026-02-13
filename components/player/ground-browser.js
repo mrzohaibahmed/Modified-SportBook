@@ -16,7 +16,7 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [selectedGround, setSelectedGround] = useState(null)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
 
-  const formatPKR = (value) => `PKR ${value.toLocaleString("en-PK")}`
+  const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   const filteredGrounds = grounds.filter((ground) => {
     const matchesSearch =
@@ -74,9 +74,9 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Prices</SelectItem>
-                  <SelectItem value="low">Under PKR 2000</SelectItem>
-                  <SelectItem value="medium">PKR 2000 - 3000</SelectItem>
-                  <SelectItem value="high">Over PKR 3000</SelectItem>
+                  <SelectItem value="low">Under $20</SelectItem>
+                  <SelectItem value="medium">$20 - $30</SelectItem>
+                  <SelectItem value="high">Over $30</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -124,7 +124,16 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
             <CardContent>
               <p className="text-sm text-gray-600 mb-4 line-clamp-2">{ground.description}</p>
               <div className="flex items-center justify-between mb-4">
-                <span className="text-lg font-semibold text-orange">{formatPKR(ground.price)}/hour</span>
+                <div className="flex flex-col">
+                  <span className="text-lg font-semibold text-orange">
+                    {formatUSD(ground.price)}/hour
+                  </span>
+                  {ground.dynamic && (
+                    <span className="text-xs text-gray-500">
+                      Dynamic price (base {formatUSD(ground.basePrice)})
+                    </span>
+                  )}
+                </div>
                 <span className="text-sm text-gray-600">{ground.courts} courts</span>
               </div>
               <div className="flex gap-2">

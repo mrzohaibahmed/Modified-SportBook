@@ -56,6 +56,22 @@ export default function BookingPage() {
             images: g.images || ["/placeholder.svg"],
             rating: g.rating || 0,
           };
+
+          // Enhance with dynamic pricing if enabled for this owner
+          try {
+            const pricingRes = await fetch(`/api/pricing/ground?groundId=${g._id}`);
+            if (pricingRes.ok) {
+              const pricing = await pricingRes.json();
+              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
+                transformed.price = pricing.pricePerHour;
+                transformed.dynamic = true;
+                transformed.basePrice = g.pricePerHour;
+              }
+            }
+          } catch (e) {
+            console.error("Failed to load dynamic pricing for ground", e);
+          }
+
           setGround(transformed);
           const c = Array.from({ length: transformed.courts }, (_, i) => ({ id: i + 1, name: `Court ${i + 1}`, isAvailable: true }));
           setCourts(c);
@@ -404,7 +420,7 @@ export default function BookingPage() {
     setCurrentStep("form");
   };
 
-  // Booking submission for multiple selected slots
+  // Booking submission for multiple selected slots - now goes through Stripe Checkout
   const handleSubmitBooking = async (bookingData) => {
     try {
       if (!selectedSlots.length || !ground) return;
@@ -421,58 +437,38 @@ export default function BookingPage() {
         };
       });
 
-      const totalPrice = bookingItems.reduce((sum, item) => {
-        const start = new Date(`2000-01-01 ${item.startTime}`);
-        const end = new Date(`2000-01-01 ${item.endTime}`);
-        const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-        return sum + hours * item.pricePerHour;
-      }, 0);
-
-      const response = await fetch('/api/bookings/batch', {
+      const response = await fetch('/api/stripe/create-checkout-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           playerId: user.uid,
           ownerId: ground.ownerId || "",
           groundId: ground.id,
-          groundName: ground.name,
-          groundImage: ground.images?.[0],
           date: selectedDate,
           items: bookingItems,
-          totalPrice,
           meta: bookingData || {},
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        let errorMessage = errorData.message || 'Failed to create booking';
-
-        if (response.status === 403) {
-          // Ground owner trying to book
-          errorMessage = 'Log in from user account to proceed booking';
-        } else if (response.status === 409) {
-          if (errorData.reason) {
-            errorMessage = `Slot is blocked by owner: ${errorData.reason}`;
-          } else {
-            errorMessage = 'One or more slots have been booked by another user. Please refresh and try again.';
-          }
-        }
-
-        alert(errorMessage);
-        const event = new Event('refreshTimeSlots');
-        window.dispatchEvent(event);
-        setCurrentStep("slot");
+        const errorMsg = errorData.error || errorData.message || 'Failed to start payment. Please try again.';
+        const details = errorData.details ? `\n\nDetails: ${errorData.details}` : '';
+        console.error('❌ Stripe Checkout Error:', errorData);
+        alert(`${errorMsg}${details}\n\nCheck browser console for more details.`);
         return;
       }
 
       const payload = await response.json().catch(() => ({}));
-      const bookingReference = payload.bookingId || (payload.bookings && payload.bookings[0]?._id) || `BK${Date.now()}`;
-      setBookingId(bookingReference);
-      setCurrentStep("confirmation");
+      if (payload.url) {
+        // Redirect to Stripe Checkout
+        window.location.href = payload.url;
+      } else {
+        alert("Failed to start Stripe Checkout.");
+      }
     } catch (e) {
-      console.error('Create booking failed', e);
-      alert('Failed to create booking. Please try again.');
+      console.error('Stripe checkout failed', e);
+      alert('Failed to start payment. Please try again.');
     }
   };
 
@@ -492,12 +488,12 @@ export default function BookingPage() {
     return total;
   };
 
-  // Format currency to PKR
-  const formatPKR = (amount) => {
+  // Format currency to USD
+  const formatUSD = (amount) => {
     try {
-      return `PKR ${Number(amount).toLocaleString()}`;
+      return `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     } catch {
-      return `PKR ${amount}`;
+      return `$${amount}`;
     }
   };
 
@@ -527,8 +523,13 @@ export default function BookingPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-2xl font-bold text-orange">
-                        {formatPKR(ground.price)}/hour
+                        {formatUSD(ground.price)}/hour
                       </div>
+                      {ground.dynamic && (
+                        <div className="text-xs text-gray-500">
+                          Dynamic price (base {formatUSD(ground.basePrice)})
+                        </div>
+                      )}
                     </div>
                   </div>
                   <p className="text-gray-600 mb-2">{ground.description}</p>
@@ -620,7 +621,7 @@ export default function BookingPage() {
               {selectedSlots.length > 0 && (
                 <div className="text-center">
                   <Button onClick={handleProceedToForm} className="bg-orange hover:bg-orange/90 text-white" size="lg">
-                    Proceed to Booking Details ({selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""}) — {formatPKR(calculatePrice())}
+                    Proceed to Booking Details ({selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""}) — {formatUSD(calculatePrice())}
                   </Button>
                 </div>
               )}
@@ -640,20 +641,6 @@ export default function BookingPage() {
             />
           )}
 
-          {currentStep === "confirmation" && selectedSlots.length > 0 && bookingId && (
-            <BookingConfirmation
-              bookingId={bookingId}
-              groundName={ground.name}
-              groundImage={ground.images[0]}
-              selectedDate={selectedDate}
-              selectedSlots={selectedSlots}
-              timeSlots={timeSlots}
-              courts={courts}
-              totalPrice={calculatePrice()}
-              playerName={user.name}
-              playerEmail={user.email}
-            />
-          )}
         </div>
       </main>
       <Footer />

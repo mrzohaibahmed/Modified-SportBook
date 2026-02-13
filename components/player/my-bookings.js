@@ -82,7 +82,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                         </div>
                         <div className="text-right">
                           <div className="text-lg font-semibold text-orange">
-                            PKR {booking.totalPrice}
+                            ${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                         </div>
                       </div>
@@ -192,7 +192,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                         </div>
                         <div className="text-right">
                           <div className="text-lg font-semibold text-gray-600">
-                            PKR {booking.totalPrice}
+                            ${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                         </div>
                       </div>

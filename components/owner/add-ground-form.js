@@ -175,7 +175,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="price">Price per Hour (PKR)</Label>
+              <Label htmlFor="price">Price per Hour (USD)</Label>
               <Input
                 id="price"
                 type="number"

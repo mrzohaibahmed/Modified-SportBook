@@ -40,11 +40,11 @@ export function TimeSlotSelector({
     return `${formatTime(startTime)} - ${formatTime(endTime)}`;
   };
 
-  const formatPKR = (amount) => {
+  const formatUSD = (amount) => {
     try {
-      return `PKR ${Number(amount).toLocaleString()}`;
+      return `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     } catch {
-      return `PKR ${amount}`;
+      return `$${amount}`;
     }
   };
 
@@ -256,7 +256,7 @@ export function TimeSlotSelector({
               </div>
 
               <div className="text-right">
-                <div className="text-3xl font-bold text-orange">{formatPKR(totalSelectedPrice())}</div>
+                <div className="text-3xl font-bold text-orange">{formatUSD(totalSelectedPrice())}</div>
                 <div className="text-sm text-gray-600">Total Price</div>
               </div>
             </div>

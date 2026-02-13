@@ -1,0 +1,161 @@
+import { NextResponse } from "next/server";
+import Stripe from "stripe";
+import { connectToDatabase } from "@/lib/mongodb";
+import Ground from "@/models/Ground";
+import User from "@/models/User";
+
+const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+
+// POST /api/stripe/create-checkout-session
+export async function POST(request) {
+  try {
+    if (!stripe) {
+      return NextResponse.json(
+        { message: "Stripe is not configured. Set STRIPE_SECRET_KEY in .env.local" },
+        { status: 500 }
+      );
+    }
+
+    const body = await request.json();
+    const {
+      playerId,
+      ownerId,
+      groundId,
+      date,
+      items, // [{ startTime, endTime, court, pricePerHour }]
+      meta, // form data: playerName, playerEmail, etc.
+    } = body;
+
+    if (!playerId || !ownerId || !groundId || !date || !items || !Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+    }
+
+    await connectToDatabase();
+
+    const ground = await Ground.findById(groundId).lean();
+    if (!ground) {
+      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
+
+    console.log("🔍 Looking up owner:", { ownerId, groundOwnerId: ground.ownerId });
+    
+    const owner = await User.findOne({ uid: ownerId }).lean();
+    console.log("🔍 Owner found:", { 
+      found: !!owner, 
+      hasStripeAccountId: !!owner?.stripeAccountId,
+      stripeAccountId: owner?.stripeAccountId 
+    });
+    
+    if (!owner) {
+      return NextResponse.json(
+        { message: `Owner not found in database. OwnerId: ${ownerId}` },
+        { status: 400 }
+      );
+    }
+    
+    if (!owner.stripeAccountId) {
+      return NextResponse.json(
+        { 
+          message: "Owner does not have a connected Stripe account configured",
+          details: `Please ensure owner with uid "${ownerId}" has a stripeAccountId. For testing, you can manually set it in MongoDB to: acct_1StjLeIjNxvurPs3`
+        },
+        { status: 400 }
+      );
+    }
+
+    const currency = (process.env.STRIPE_CURRENCY || "usd").toLowerCase();
+
+    // Calculate total price on server
+    let totalPrice = 0;
+    for (const item of items) {
+      const start = new Date(`2000-01-01T${item.startTime}:00`);
+      const end = new Date(`2000-01-01T${item.endTime}:00`);
+      const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+      totalPrice += hours * item.pricePerHour;
+    }
+
+    const amount = Math.round(totalPrice * 100); // smallest currency unit
+    
+    // Stripe requires minimum $0.50 USD (50 cents)
+    if (amount < 50) {
+      return NextResponse.json(
+        { message: `Minimum payment amount is $0.50 USD. Your total is $${(amount / 100).toFixed(2)}` },
+        { status: 400 }
+      );
+    }
+    
+    const platformFee = Math.round(amount * 0.10); // 10% fee for admin
+
+    console.log("🔍 Creating Stripe Checkout Session:", {
+      currency,
+      amount,
+      platformFee,
+      ownerStripeAccountId: owner.stripeAccountId,
+      groundName: ground.name,
+    });
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency,
+            unit_amount: amount,
+            product_data: {
+              name: `Booking: ${ground.name}`,
+              description: `Date: ${date} • Slots: ${items.length}`,
+            },
+          },
+        },
+      ],
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/payment/cancel`,
+      customer_email: meta?.playerEmail || undefined,
+      payment_intent_data: {
+        application_fee_amount: platformFee,
+        transfer_data: {
+          destination: owner.stripeAccountId,
+        },
+        metadata: {
+          playerId,
+          ownerId,
+          groundId,
+          date,
+          items: JSON.stringify(items),
+          meta: JSON.stringify(meta || {}),
+        },
+      },
+      metadata: {
+        playerId,
+        ownerId,
+        groundId,
+        date,
+        items: JSON.stringify(items),
+        meta: JSON.stringify(meta || {}),
+      },
+    });
+
+    return NextResponse.json({ url: session.url }, { status: 200 });
+  } catch (error) {
+    console.error("❌ Error creating Stripe Checkout Session:", error);
+    console.error("❌ Full error details:", JSON.stringify(error, null, 2));
+    
+    // Return detailed error message to help debug
+    const errorMessage = error.message || "Unknown error";
+    const errorType = error.type || "StripeError";
+    
+    return NextResponse.json(
+      { 
+        message: "Failed to create checkout session", 
+        error: errorMessage,
+        errorType: errorType,
+        details: error.raw ? error.raw.message : undefined
+      },
+      { status: 500 }
+    );
+  }
+}
+

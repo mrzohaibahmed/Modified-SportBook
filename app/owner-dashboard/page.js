@@ -23,9 +23,119 @@ export default function OwnerDashboard() {
   const [bookings, setBookings] = useState([])
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [editingGround, setEditingGround] = useState(null)
+  const [stripeStatus, setStripeStatus] = useState(null)
+  const [stripeLoading, setStripeLoading] = useState(false)
+  const [dynamicPricingEnabled, setDynamicPricingEnabled] = useState(false)
 
   // Ref for smooth scrolling to Add Ground form
   const formRef = useRef(null)
+
+  // Fetch Stripe Connect status for owner
+  useEffect(() => {
+    const fetchStripeStatus = async () => {
+      if (!user?.uid) return
+      try {
+        const res = await fetch(`/api/stripe/connect/status?uid=${user.uid}`)
+        if (res.ok) {
+          const data = await res.json()
+          setStripeStatus(data)
+        }
+      } catch (e) {
+        console.error("Failed to load Stripe status", e)
+      }
+    }
+    fetchStripeStatus()
+  }, [user?.uid])
+
+  // Fetch owner's dynamic pricing setting
+  useEffect(() => {
+    const fetchOwnerSettings = async () => {
+      if (!user?.uid) return
+      try {
+        const res = await fetch(`/api/users/${user.uid}`)
+        if (res.ok) {
+          const data = await res.json()
+          setDynamicPricingEnabled(!!data.dynamicPricingEnabled)
+        }
+      } catch (e) {
+        console.error("Failed to load owner settings", e)
+      }
+    }
+    fetchOwnerSettings()
+  }, [user?.uid])
+
+  const handleStripeOnboarding = async () => {
+    if (!user?.uid) return
+    setStripeLoading(true)
+    try {
+      const res = await fetch("/api/stripe/connect/onboarding-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: user.uid }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.message || "Failed to start Stripe onboarding")
+        return
+      }
+      if (data.url) {
+        window.location.href = data.url
+      }
+    } catch (e) {
+      console.error("Stripe onboarding failed", e)
+      alert("Stripe onboarding failed. Check console.")
+    } finally {
+      setStripeLoading(false)
+    }
+  }
+
+  const handleOpenStripeDashboard = async () => {
+    if (!user?.uid) return
+    setStripeLoading(true)
+    try {
+      const res = await fetch("/api/stripe/connect/login-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: user.uid }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.message || "Failed to open Stripe dashboard")
+        return
+      }
+      if (data.url) {
+        window.open(data.url, "_blank", "noopener,noreferrer")
+      }
+    } catch (e) {
+      console.error("Stripe dashboard link failed", e)
+      alert("Failed to open Stripe dashboard. Check console.")
+    } finally {
+      setStripeLoading(false)
+    }
+  }
+
+  const handleToggleDynamicPricing = async () => {
+    if (!user?.uid) return
+    const next = !dynamicPricingEnabled
+    setDynamicPricingEnabled(next)
+    try {
+      const res = await fetch("/api/owners/dynamic-pricing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: user.uid, enabled: next }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.message || "Failed to update dynamic pricing")
+        // revert toggle on failure
+        setDynamicPricingEnabled(!next)
+      }
+    } catch (e) {
+      console.error("Failed to update dynamic pricing", e)
+      alert("Failed to update dynamic pricing. Check console.")
+      setDynamicPricingEnabled(!next)
+    }
+  }
 
   // Fetch grounds from database
   useEffect(() => {
@@ -298,17 +408,59 @@ export default function OwnerDashboard() {
             <div className="flex justify-between items-center">
               <div>
                 <h1 className="text-3xl font-bold text-navy mb-2">{user.name}'s Dashboard</h1>
-                <p className="text-gray-600">Manage your sports facilities and bookings</p>
+                <p className="text-gray-600">Manage your sports facilities, bookings and earnings</p>
               </div>
-              <Button
-                onClick={() => setShowEditProfile(true)}
-                variant="outline"
-                className="bg-transparent border-navy text-navy hover:bg-navy hover:text-white"
-              >
-                Edit Profile
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={handleOpenStripeDashboard}
+                  variant="outline"
+                  className="bg-transparent border-orange text-orange hover:bg-orange hover:text-white"
+                  disabled={stripeLoading || !stripeStatus?.hasAccount}
+                  title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
+                >
+                  Stripe Dashboard
+                </Button>
+                <Button
+                  onClick={handleToggleDynamicPricing}
+                  variant="outline"
+                  className={dynamicPricingEnabled 
+                    ? "bg-green-50 border-green-500 text-green-700 hover:bg-green-100" 
+                    : "bg-transparent border-gray-300 text-gray-700 hover:bg-gray-100"}
+                >
+                  {dynamicPricingEnabled ? "Dynamic Pricing: ON" : "Dynamic Pricing: OFF"}
+                </Button>
+                <Button
+                  onClick={() => setShowEditProfile(true)}
+                  variant="outline"
+                  className="bg-transparent border-navy text-navy hover:bg-navy hover:text-white"
+                >
+                  Edit Profile
+                </Button>
+              </div>
             </div>
           </div>
+
+          {/* Stripe onboarding banner */}
+          {stripeStatus?.hasAccount && (!stripeStatus?.charges_enabled || !stripeStatus?.payouts_enabled) && (
+            <Card className="mb-6 border-orange">
+              <CardContent className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-navy">Stripe setup required</div>
+                  <div className="text-sm text-gray-600">
+                    Your Stripe account is restricted until you complete onboarding. This is required by Stripe to enable
+                    payments and transfers.
+                  </div>
+                </div>
+                <Button
+                  onClick={handleStripeOnboarding}
+                  className="bg-orange hover:bg-orange/90 text-white"
+                  disabled={stripeLoading}
+                >
+                  Complete Stripe Setup
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Dashboard stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -340,7 +492,7 @@ export default function OwnerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-green mb-2">
-                  PKR {bookings
+                  ${bookings
                     .filter((b, idx, arr) => {
                       // For grouped bookings, only count once per unique bookingId
                       if (b.isGrouped) {
@@ -349,7 +501,8 @@ export default function OwnerDashboard() {
                       }
                       return true;
                     })
-                    .reduce((sum, b) => sum + (b.slotCount ? (b.totalPrice * b.slotCount) : b.totalPrice), 0)}
+                    .reduce((sum, b) => sum + (b.slotCount ? (b.totalPrice * b.slotCount) : b.totalPrice), 0)
+                    .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-sm text-gray-600">Total Revenue</div>
               </CardContent>

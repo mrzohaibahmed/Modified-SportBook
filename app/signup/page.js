@@ -7,39 +7,33 @@ import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
 
 export default function SignupPage() {
-  const { signup, user } = useAuth()
+  const { signup } = useAuth()
   const router = useRouter()
+
+  const getDashboardRouteForRole = (role) => {
+    if (role === "admin") return "/admin-dashboard"
+    if (role === "owner") return "/owner-dashboard"
+    return "/player-dashboard"
+  }
 
   const handleSignup = async (userData) => {
     try {
-      // 1️⃣ Create user in Firebase Authentication
-      const userCredential = await signup(userData)
-      const firebaseUser = userCredential.user
+      // 1️⃣ Create user in Firebase and send verification email
+      const result = await signup(userData)
 
-      // 2️⃣ Store user info in MongoDB through your API
-      await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          name: userData.name,
-          role: userData.role || "player", // default role
-        }),
-      })
-
-      // 3️⃣ Redirect based on selected role
-      router.push(userData.role === "owner" ? "/owner-dashboard" : "/player-dashboard")
+      // 2️⃣ If verification email was sent, redirect to login page
+      if (result?.verificationSent) {
+        alert(result.message || "Verification email sent! Please check your inbox and verify your email before logging in.")
+        router.push("/login")
+      } else {
+        // Fallback: if somehow verification wasn't required, proceed to dashboard
+        const role = result?.role || userData.role || "player"
+        router.push(getDashboardRouteForRole(role))
+      }
     } catch (error) {
       console.error("Signup failed:", error)
-      alert("Signup failed. Please try again.")
+      alert(error.message || "Signup failed. Please try again.")
     }
-  }
-
-  // 4️⃣ Redirect if already logged in
-  if (user) {
-    router.push(user.role === "owner" ? "/owner-dashboard" : "/player-dashboard")
-    return null
   }
 
   return (

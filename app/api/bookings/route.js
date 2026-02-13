@@ -4,6 +4,8 @@ import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
 import TimeBlock from "@/models/TimeBlock";
 import User from "@/models/User";
+import { sendBookingCancellationEmail } from "@/lib/email";
+import { sportyEmailWrapper, cancellationBodyHtml } from "@/lib/email-templates";
 
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
@@ -128,8 +130,48 @@ export async function PUT(request) {
     const { id, ...update } = body;
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
 
-    const updated = await Booking.findByIdAndUpdate(id, update, { new: true });
+    const updated = await Booking.findByIdAndUpdate(id, update, { new: true }).lean();
     if (!updated) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
+
+    // Send cancellation email when status is set to cancelled
+    if (update.status === "cancelled") {
+      const player = await User.findOne({ uid: updated.playerId }).lean();
+      const to = player?.email;
+      if (to) {
+        const bookingDate = new Date(updated.date).toLocaleDateString();
+        const slots = updated.slots || [];
+        const slotLines = slots.map((s) => `Court ${s.court}: ${s.startTime} - ${s.endTime}`).join("\n");
+        const slotsHtml = slots.map((s) => `Court ${s.court}: ${s.startTime} – ${s.endTime}`).join("<br/>");
+        const bodyHtml = cancellationBodyHtml({
+          groundName: updated.groundName,
+          bookingDate,
+          slotsFormatted: slotsHtml,
+        });
+        const html = sportyEmailWrapper({
+          title: "Booking Cancelled",
+          bodyHtml,
+          type: "cancellation",
+          showHeroImage: true,
+        });
+        const text = [
+          "Your booking has been cancelled.",
+          "",
+          `Ground: ${updated.groundName}`,
+          `Date: ${bookingDate}`,
+          "Slots:",
+          slotLines,
+          "",
+          "If you did not request this, please contact support.",
+        ].join("\n");
+        sendBookingCancellationEmail({
+          to,
+          subject: "Your SportsBook Booking Was Cancelled",
+          text,
+          html,
+        });
+      }
+    }
+
     return NextResponse.json({ message: "Booking updated", booking: updated }, { status: 200 });
   } catch (error) {
     console.error("❌ Error updating booking:", error);

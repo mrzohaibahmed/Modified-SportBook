@@ -145,13 +145,25 @@ export default function PlayerDashboard() {
     }
   }
 
-  const handleCancelBooking = (bookingId) => {
-    if (confirm("Are you sure you want to cancel this booking?")) {
-      setBookings(
-        bookings.map((booking) =>
-          booking.id === bookingId ? { ...booking, status: "cancelled" } : booking
-        )
+  const handleCancelBooking = async (bookingId) => {
+    if (!confirm("Are you sure you want to cancel this booking?")) return
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: bookingId, status: "cancelled" }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        alert(data.message || "Failed to cancel booking")
+        return
+      }
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: "cancelled" } : b))
       )
+    } catch (e) {
+      console.error("Cancel booking failed", e)
+      alert("Failed to cancel booking. Please try again.")
     }
   }
 
@@ -221,7 +233,7 @@ export default function PlayerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-purple mb-2">
-                  PKR {bookings.reduce((sum, b) => sum + b.totalPrice, 0)}
+                  ${bookings.reduce((sum, b) => sum + b.totalPrice, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-sm text-gray-600">Total Spent</div>
               </CardContent>
