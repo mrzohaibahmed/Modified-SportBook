@@ -30,47 +30,75 @@ async function fetchLahoreWeather() {
   }
 }
 
+
 function computeDynamicPrice(basePrice, weather, now = new Date()) {
-  let multiplier = 1;
+  let multiplier = 1.0;
   const hour = now.getHours();
   const day = now.getDay(); // 0 = Sunday, 6 = Saturday
   const isWeekend = day === 0 || day === 6;
+  const isWeekday = !isWeekend;
   const temp = weather.temp;
-  const main = (weather.main || "").toLowerCase();
+  const main = (weather.main || "").trim().toLowerCase();
 
   const factors = [];
 
-  // Weekend: higher demand
+  // ——— Price increase rules ———
+
+  // Rule 1: Weekend increase (Sat or Sun)
   if (isWeekend) {
-    multiplier += 0.2; // +20%
+    multiplier += 0.2;
     factors.push("Weekend +20%");
   }
 
-  // Off-peak hours (late night / very early morning): cheaper
-  if (hour >= 0 && hour < 6) {
-    multiplier += 0.2; // -20%
-    factors.push("Off-peak hours -20%");
+  // Rule 2: Evening peak (7:00 PM – 11:00 PM), every day
+  if (hour >= 19 && hour <= 22) {
+    multiplier += 0.25;
+    factors.push("Evening peak (7–11 PM) +25%");
   }
 
-  // Good playable weather (mild, clear/cloudy)
-  if ((main === "clear" || main === "clouds") && temp >= 18 && temp <= 32) {
-    multiplier += 0.1; // +10%
-    factors.push("Good weather +10%");
+  // Rule 3: Pleasant weather (Clear or Clouds, 18–32°C)
+  if (
+    (main === "clear" || main === "clouds") &&
+    temp >= 18 &&
+    temp <= 32
+  ) {
+    multiplier += 0.1;
+    factors.push("Pleasant weather +10%");
   }
 
-  // Very hot daytime (summer midday): increase
+  // Rule 4: Cloudy bonus (Clouds, temp < 30°C)
+  if (main === "clouds" && temp < 30) {
+    multiplier += 0.05;
+    factors.push("Cloudy bonus +5%");
+  }
+
+  // ——— Price decrease rules ———
+
+  // Rule 5: Extreme heat (≥35°C, 11:00 AM – 5:00 PM)
   if (temp >= 35 && hour >= 11 && hour <= 17) {
-    multiplier += 0.15; // +15%
-    factors.push("Hot daytime +15%");
+    multiplier -= 0.2;
+    factors.push("Extreme heat -20%");
   }
 
-  // If raining or stormy, slightly cheaper
+  // Rule 6: Very extreme heat (≥40°C, any time)
+  if (temp >= 40) {
+    multiplier -= 0.3;
+    factors.push("Very extreme heat -30%");
+  }
+
+  // Rule 7: Rain / Storm
   if (["rain", "drizzle", "thunderstorm"].includes(main)) {
-    multiplier -= 0.1; // -10%
-    factors.push("Rainy -10%");
+    multiplier -= 0.25;
+    factors.push("Rain/Storm -25%");
   }
 
-  // Clamp multiplier to reasonable range
+  // Rule 8: Late night discount (12:00 AM – 6:00 AM, weekdays only)
+  if (isWeekday && hour >= 0 && hour < 6) {
+    multiplier -= 0.2;
+    factors.push("Late night (weekday) -20%");
+  }
+
+  // Clamp: min 0.6 (max 40% off), max 1.8 (max 80% increase)
   multiplier = Math.max(0.6, Math.min(1.8, multiplier));
 
   const dynamicPrice = Math.round(basePrice * multiplier * 100) / 100;
