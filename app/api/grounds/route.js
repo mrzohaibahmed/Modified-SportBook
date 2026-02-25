@@ -435,6 +435,8 @@ export async function POST(request) {
       numberOfCourts,
       sportType,
       images,
+      // New grounds must be approved by admin before going live
+      isActive: false,
     });
 
     return NextResponse.json(

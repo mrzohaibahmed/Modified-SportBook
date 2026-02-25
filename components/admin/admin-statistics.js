@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -14,15 +15,30 @@ import {
 } from "lucide-react";
 
 export function AdminStatistics() {
-  // Mock data - replace with actual API calls
-  const stats = {
-    pendingGrounds: 12,
-    totalOwners: 45,
-    totalPlayers: 1250,
-    totalRevenue: 785000,
-    verifiedGrounds: 78,
-    totalBookings: 3420,
-  };
+  const [stats, setStats] = useState({
+    pendingGrounds: 0,
+    totalOwners: 0,
+    totalPlayers: 0,
+    totalRevenue: 0,
+    verifiedGrounds: 0,
+    totalBookings: 0,
+    newBookingsToday: 0,
+    activeUsersRecent: 0,
+  });
+
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const res = await fetch("/api/admin/overview");
+        if (!res.ok) return;
+        const data = await res.json();
+        setStats((prev) => ({ ...prev, ...data }));
+      } catch (e) {
+        console.error("Failed to load admin overview", e);
+      }
+    };
+    loadStats();
+  }, []);
 
   const formatPKR = (amount) => {
     return new Intl.NumberFormat("en-PK", {
@@ -30,7 +46,7 @@ export function AdminStatistics() {
       currency: "PKR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
-    }).format(amount);
+    }).format(amount || 0);
   };
 
   return (
@@ -144,7 +160,7 @@ export function AdminStatistics() {
               {formatPKR(stats.totalRevenue)}
             </div>
             <p className="text-sm text-gray-600 mt-3 font-medium">
-              System earnings
+              Gross booking volume
             </p>
           </CardContent>
         </Card>
@@ -163,7 +179,9 @@ export function AdminStatistics() {
               <span className="text-navy font-semibold">
                 New bookings today
               </span>
-              <span className="text-orange font-bold text-2xl">24</span>
+              <span className="text-orange font-bold text-2xl">
+                {stats.newBookingsToday}
+              </span>
             </div>
             <div className="flex justify-between items-center p-5 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
               <span className="text-navy font-semibold">
@@ -175,9 +193,11 @@ export function AdminStatistics() {
             </div>
             <div className="flex justify-between items-center p-5 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
               <span className="text-navy font-semibold">
-                Active users online
+                Active users (last 7 days)
               </span>
-              <span className="text-green-600 font-bold text-2xl">156</span>
+              <span className="text-green-600 font-bold text-2xl">
+                {stats.activeUsersRecent}
+              </span>
             </div>
           </div>
         </CardContent>
@@ -185,3 +205,4 @@ export function AdminStatistics() {
     </div>
   );
 }
+

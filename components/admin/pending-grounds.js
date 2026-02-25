@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -28,55 +28,56 @@ import { Eye, Check, X, AlertCircle } from "lucide-react";
 export function PendingGrounds() {
   const [selectedGround, setSelectedGround] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [pendingGrounds, setPendingGrounds] = useState([]);
 
-  // Mock data - replace with actual API calls
-  const pendingGrounds = [
-    {
-      id: "1",
-      name: "Elite Futsal Complex",
-      owner: "Ahmed Khan",
-      ownerEmail: "ahmed@email.com",
-      location: "Karachi, Sindh",
-      sportType: "Futsal",
-      courts: 3,
-      pricePerHour: 2500,
-      submittedDate: "2025-01-15",
-      images: ["image1.jpg", "image2.jpg"],
-    },
-    {
-      id: "2",
-      name: "Metropolitan Badminton Club",
-      owner: "Fatima Ali",
-      ownerEmail: "fatima@email.com",
-      location: "Lahore, Punjab",
-      sportType: "Badminton",
-      courts: 4,
-      pricePerHour: 1800,
-      submittedDate: "2025-01-18",
-      images: ["image3.jpg"],
-    },
-    {
-      id: "3",
-      name: "Green Field Cricket Academy",
-      owner: "Muhammad Hassan",
-      ownerEmail: "hassan@email.com",
-      location: "Islamabad, ICT",
-      sportType: "Cricket",
-      courts: 2,
-      pricePerHour: 3000,
-      submittedDate: "2025-01-20",
-      images: ["image4.jpg", "image5.jpg", "image6.jpg"],
-    },
-  ];
+  useEffect(() => {
+    const loadPending = async () => {
+      try {
+        const res = await fetch("/api/admin/grounds/pending");
+        if (!res.ok) return;
+        const data = await res.json();
+        setPendingGrounds(data.grounds || []);
+      } catch (e) {
+        console.error("Failed to load pending grounds", e);
+      }
+    };
+    loadPending();
+  }, []);
 
-  const handleApprove = (groundId) => {
-    console.log("Approved ground:", groundId);
-    // Add API call to approve ground
+  const handleApprove = async (groundId) => {
+    try {
+      const res = await fetch("/api/grounds", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: groundId, isActive: true }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || "Failed to approve ground");
+        return;
+      }
+      setPendingGrounds((prev) => prev.filter((g) => g.id !== groundId));
+    } catch (e) {
+      console.error("Failed to approve ground", e);
+      alert("Failed to approve ground. Check console for details.");
+    }
   };
 
-  const handleReject = (groundId) => {
-    console.log("Rejected ground:", groundId);
-    // Add API call to reject ground
+  const handleReject = async (groundId) => {
+    try {
+      const res = await fetch(`/api/grounds?id=${groundId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || "Failed to reject ground");
+        return;
+      }
+      setPendingGrounds((prev) => prev.filter((g) => g.id !== groundId));
+    } catch (e) {
+      console.error("Failed to reject ground", e);
+      alert("Failed to reject ground. Check console for details.");
+    }
   };
 
   const formatPKR = (amount) => {

@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { connectToDatabase } from "@/lib/mongodb";
+import Ground from "@/models/Ground";
+import User from "@/models/User";
+
+export async function GET() {
+  try {
+    await connectToDatabase();
+
+    const grounds = await Ground.find({ isActive: false }).lean();
+
+    if (grounds.length === 0) {
+      return NextResponse.json({ grounds: [] }, { status: 200 });
+    }
+
+    const ownerIds = Array.from(new Set(grounds.map((g) => g.ownerId)));
+    const owners = await User.find({ uid: { $in: ownerIds } }).lean();
+    const ownerByUid = new Map(owners.map((o) => [o.uid, o]));
+
+    const result = grounds.map((g) => {
+      const owner = ownerByUid.get(g.ownerId);
+      const created =
+        g.createdAt instanceof Date
+          ? g.createdAt.toISOString().split("T")[0]
+          : "";
+
+      return {
+        id: g._id.toString(),
+        name: g.name,
+        owner: owner?.name || "Owner",
+        ownerEmail: owner?.email || "",
+        location: g.address,
+        sportType: g.sportType,
+        courts: g.numberOfCourts ?? 1,
+        pricePerHour: g.pricePerHour,
+        submittedDate: created,
+        images: Array.isArray(g.images) ? g.images : [],
+      };
+    });
+
+    return NextResponse.json({ grounds: result }, { status: 200 });
+  } catch (error) {
+    console.error("❌ Error loading pending grounds:", error);
+    return NextResponse.json(
+      { message: "Failed to load pending grounds", error: error.message },
+      { status: 500 }
+    );
+  }
+}
+

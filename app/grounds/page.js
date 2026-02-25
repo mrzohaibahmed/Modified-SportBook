@@ -17,13 +17,15 @@ export default function GroundsPage() {
       if (!user?.uid) return;
       
       try {
-        // Fetch all grounds
+        // Fetch all grounds (only show active ones to players)
         const groundsRes = await fetch('/api/grounds');
         if (!groundsRes.ok) {
           console.error('Failed to fetch grounds');
           return;
         }
-        const groundsData = await groundsRes.json();
+        let groundsData = await groundsRes.json();
+        // Only show admin-approved grounds
+        groundsData = groundsData.filter((g) => g.isActive !== false);
         
         // Fetch user's favorites
         const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`);

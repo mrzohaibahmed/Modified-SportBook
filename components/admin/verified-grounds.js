@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -25,54 +25,23 @@ import {
  * @property {number} bookings
  */
 
-const mockVerifiedGrounds = [
-  {
-    id: "1",
-    name: "Champions Arena",
-    address: "Karachi, Pakistan",
-    owner: "Ali Ahmed",
-    ownerEmail: "ali@example.com",
-    courts: 4,
-    price: 5000,
-    verified: true,
-    verifiedDate: "2024-01-15",
-    images: ["/modern-futsal-court-with-orange-and-blue-lighting.jpg"],
-    sports: ["Football", "Futsal"],
-    bookings: 45,
-  },
-  {
-    id: "2",
-    name: "Sports Complex",
-    address: "Lahore, Pakistan",
-    owner: "Fatima Khan",
-    ownerEmail: "fatima@example.com",
-    courts: 6,
-    price: 4500,
-    verified: true,
-    verifiedDate: "2024-01-10",
-    images: ["/indoor-futsal-court.jpg"],
-    sports: ["Cricket", "Badminton"],
-    bookings: 62,
-  },
-  {
-    id: "3",
-    name: "Elite Sports Hub",
-    address: "Islamabad, Pakistan",
-    owner: "Hassan Malik",
-    ownerEmail: "hassan@example.com",
-    courts: 3,
-    price: 3500,
-    verified: true,
-    verifiedDate: "2024-01-08",
-    images: ["/professional-futsal-court-with-blue-and-orange-col.jpg"],
-    sports: ["Tennis", "Badminton"],
-    bookings: 38,
-  },
-];
-
 export function VerifiedGrounds() {
   const [selectedGround, setSelectedGround] = useState(null);
-  const [grounds] = useState(mockVerifiedGrounds);
+  const [grounds, setGrounds] = useState([]);
+
+  useEffect(() => {
+    const loadVerified = async () => {
+      try {
+        const res = await fetch("/api/admin/grounds/verified");
+        if (!res.ok) return;
+        const data = await res.json();
+        setGrounds(data.grounds || []);
+      } catch (e) {
+        console.error("Failed to load verified grounds", e);
+      }
+    };
+    loadVerified();
+  }, []);
 
   return (
     <div className="space-y-6">

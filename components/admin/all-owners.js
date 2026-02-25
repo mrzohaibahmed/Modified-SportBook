@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -23,39 +24,29 @@ import { Button } from "@/components/ui/button";
  */
 
 export function AllOwners() {
-  // Mock data - replace with actual API calls
-  const owners = [
-    {
-      id: "1",
-      name: "Ahmed Khan",
-      email: "ahmed@email.com",
-      phone: "+92-300-1234567",
-      registeredDate: "2024-06-15",
-      groundsCount: 3,
-      totalBookings: 245,
-      status: "active",
-    },
-    {
-      id: "2",
-      name: "Fatima Ali",
-      email: "fatima@email.com",
-      phone: "+92-321-9876543",
-      registeredDate: "2024-07-20",
-      groundsCount: 2,
-      totalBookings: 189,
-      status: "active",
-    },
-    {
-      id: "3",
-      name: "Muhammad Hassan",
-      email: "hassan@email.com",
-      phone: "+92-333-5555555",
-      registeredDate: "2024-05-10",
-      groundsCount: 5,
-      totalBookings: 412,
-      status: "active",
-    },
-  ];
+  const [owners, setOwners] = useState([]);
+  const [summary, setSummary] = useState({
+    totalOwners: 0,
+    activeOwners: 0,
+    totalGrounds: 0,
+    totalBookings: 0,
+  });
+
+  useEffect(() => {
+    const loadOwners = async () => {
+      try {
+        const res = await fetch("/api/admin/owners");
+        if (!res.ok) return;
+        const data = await res.json();
+        setOwners(data.owners || []);
+        setSummary(data.summary || summary);
+      } catch (e) {
+        console.error("Failed to load owners", e);
+      }
+    };
+    loadOwners();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div>
@@ -126,24 +117,26 @@ export function AllOwners() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Total Owners</p>
-              <p className="text-2xl font-bold text-navy">{owners.length}</p>
+              <p className="text-2xl font-bold text-navy">
+                {summary.totalOwners}
+              </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Active Owners</p>
               <p className="text-2xl font-bold text-accent-green">
-                {owners.filter((o) => o.status === "active").length}
+                {summary.activeOwners}
               </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Total Grounds</p>
               <p className="text-2xl font-bold text-accent-blue">
-                {owners.reduce((sum, o) => sum + o.groundsCount, 0)}
+                {summary.totalGrounds}
               </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Total Bookings</p>
               <p className="text-2xl font-bold text-orange">
-                {owners.reduce((sum, o) => sum + o.totalBookings, 0)}
+                {summary.totalBookings}
               </p>
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -24,53 +25,29 @@ import { Button } from "@/components/ui/button";
  */
 
 export function AllPlayers() {
-  // Mock data - replace with actual API calls
-  const players = [
-    {
-      id: "1",
-      name: "Ali Raza",
-      email: "ali@email.com",
-      phone: "+92-300-1111111",
-      registeredDate: "2024-03-10",
-      totalBookings: 24,
-      favoriteGrounds: 5,
-      status: "active",
-      lastBooking: "2025-01-20",
-    },
-    {
-      id: "2",
-      name: "Sara Khan",
-      email: "sara@email.com",
-      phone: "+92-321-2222222",
-      registeredDate: "2024-04-15",
-      totalBookings: 18,
-      favoriteGrounds: 3,
-      status: "active",
-      lastBooking: "2025-01-22",
-    },
-    {
-      id: "3",
-      name: "Hassan Ahmed",
-      email: "hassan.a@email.com",
-      phone: "+92-333-3333333",
-      registeredDate: "2024-02-20",
-      totalBookings: 42,
-      favoriteGrounds: 8,
-      status: "active",
-      lastBooking: "2025-01-23",
-    },
-    {
-      id: "4",
-      name: "Aisha Khan",
-      email: "aisha@email.com",
-      phone: "+92-314-4444444",
-      registeredDate: "2024-01-05",
-      totalBookings: 35,
-      favoriteGrounds: 6,
-      status: "active",
-      lastBooking: "2025-01-19",
-    },
-  ];
+  const [players, setPlayers] = useState([]);
+  const [summary, setSummary] = useState({
+    totalPlayers: 0,
+    activePlayers: 0,
+    totalBookings: 0,
+    avgBookingsPerPlayer: 0,
+  });
+
+  useEffect(() => {
+    const loadPlayers = async () => {
+      try {
+        const res = await fetch("/api/admin/players");
+        if (!res.ok) return;
+        const data = await res.json();
+        setPlayers(data.players || []);
+        setSummary(data.summary || summary);
+      } catch (e) {
+        console.error("Failed to load players", e);
+      }
+    };
+    loadPlayers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div>
@@ -145,27 +122,26 @@ export function AllPlayers() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Total Players</p>
-              <p className="text-2xl font-bold text-navy">{players.length}</p>
+              <p className="text-2xl font-bold text-navy">
+                {summary.totalPlayers}
+              </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Active Players</p>
               <p className="text-2xl font-bold text-accent-green">
-                {players.filter((p) => p.status === "active").length}
+                {summary.activePlayers}
               </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Total Bookings</p>
               <p className="text-2xl font-bold text-accent-blue">
-                {players.reduce((sum, p) => sum + p.totalBookings, 0)}
+                {summary.totalBookings}
               </p>
             </div>
             <div className="bg-muted-gray p-4 rounded-lg text-center">
               <p className="text-gray-600 text-sm">Avg Bookings/Player</p>
               <p className="text-2xl font-bold text-orange">
-                {Math.round(
-                  players.reduce((sum, p) => sum + p.totalBookings, 0) /
-                    players.length
-                )}
+                {summary.avgBookingsPerPlayer}
               </p>
             </div>
           </div>

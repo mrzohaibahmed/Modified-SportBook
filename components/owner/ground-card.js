@@ -24,7 +24,14 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
         </div>
 
         <CardHeader>
-          <CardTitle className="text-navy">{ground.name}</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-navy">{ground.name}</CardTitle>
+            {!ground.isActive && (
+              <Badge className="bg-yellow-100 text-yellow-800 border border-yellow-400">
+                Waiting for approval
+              </Badge>
+            )}
+          </div>
           <p className="text-sm text-gray-600 line-clamp-2">{ground.description}</p>
         </CardHeader>
 

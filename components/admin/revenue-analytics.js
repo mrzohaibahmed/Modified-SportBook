@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -17,72 +18,45 @@ import {
  * @property {number} bookings
  */
 
-const mockRevenueData = [
-  {
-    month: "January",
-    totalRevenue: 500000,
-    systemCommission: 50000,
-    ownerEarnings: 450000,
-    bookings: 125,
-  },
-  {
-    month: "February",
-    totalRevenue: 580000,
-    systemCommission: 58000,
-    ownerEarnings: 522000,
-    bookings: 145,
-  },
-  {
-    month: "March",
-    totalRevenue: 620000,
-    systemCommission: 62000,
-    ownerEarnings: 558000,
-    bookings: 155,
-  },
-  {
-    month: "April",
-    totalRevenue: 750000,
-    systemCommission: 75000,
-    ownerEarnings: 675000,
-    bookings: 188,
-  },
-  {
-    month: "May",
-    totalRevenue: 890000,
-    systemCommission: 89000,
-    ownerEarnings: 801000,
-    bookings: 223,
-  },
-  {
-    month: "June",
-    totalRevenue: 950000,
-    systemCommission: 95000,
-    ownerEarnings: 855000,
-    bookings: 238,
-  },
-];
-
 export function RevenueAnalytics() {
-  const totalRevenue = mockRevenueData.reduce(
-    (sum, item) => sum + item.totalRevenue,
-    0
-  );
-  const totalSystemCommission = mockRevenueData.reduce(
-    (sum, item) => sum + item.systemCommission,
-    0
-  );
-  const totalOwnerEarnings = mockRevenueData.reduce(
-    (sum, item) => sum + item.ownerEarnings,
-    0
-  );
-  const totalBookings = mockRevenueData.reduce(
-    (sum, item) => sum + item.bookings,
-    0
-  );
-  const avgBookingValue = Math.round(totalRevenue / totalBookings);
-  const commissionPercentage = Math.round(
-    (totalSystemCommission / totalRevenue) * 100
-  );
+  const [rows, setRows] = useState([]);
+  const [totals, setTotals] = useState({
+    totalRevenue: 0,
+    totalSystemCommission: 0,
+    totalOwnerEarnings: 0,
+    totalBookings: 0,
+  });
+  const [commissionRate, setCommissionRate] = useState(0.1);
+
+  useEffect(() => {
+    const loadRevenue = async () => {
+      try {
+        const res = await fetch("/api/admin/revenue");
+        if (!res.ok) return;
+        const data = await res.json();
+        setRows(data.monthly || []);
+        setTotals(data.totals || totals);
+        if (typeof data.commissionRate === "number") {
+          setCommissionRate(data.commissionRate);
+        }
+      } catch (e) {
+        console.error("Failed to load revenue analytics", e);
+      }
+    };
+    loadRevenue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const totalRevenue = totals.totalRevenue || 0;
+  const totalSystemCommission = totals.totalSystemCommission || 0;
+  const totalOwnerEarnings = totals.totalOwnerEarnings || 0;
+  const totalBookings = totals.totalBookings || 0;
+  const avgBookingValue =
+    totalBookings > 0 ? Math.round(totalRevenue / totalBookings) : 0;
+  const commissionPercentage =
+    totalRevenue > 0
+      ? Math.round((totalSystemCommission / totalRevenue) * 100)
+      : Math.round(commissionRate * 100);
 
   return (
     <div className="space-y-6">
@@ -159,7 +133,7 @@ export function RevenueAnalytics() {
         <CardHeader>
           <CardTitle>Monthly Revenue Breakdown</CardTitle>
           <CardDescription>
-            Revenue distribution for the last 6 months
+            Revenue distribution for the last {rows.length} months
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -172,10 +146,10 @@ export function RevenueAnalytics() {
                     Total Revenue
                   </th>
                   <th className="text-left py-3 px-4 font-semibold">
-                    System Commission (10%)
+                    System Commission ({Math.round(commissionRate * 100)}%)
                   </th>
                   <th className="text-left py-3 px-4 font-semibold">
-                    Owner Earnings (90%)
+                    Owner Earnings ({100 - Math.round(commissionRate * 100)}%)
                   </th>
                   <th className="text-left py-3 px-4 font-semibold">
                     Bookings
@@ -186,7 +160,7 @@ export function RevenueAnalytics() {
                 </tr>
               </thead>
               <tbody>
-                {mockRevenueData.map((data, index) => (
+                {rows.map((data, index) => (
                   <tr key={index} className="border-b hover:bg-gray-50">
                     <td className="py-3 px-4 font-medium">{data.month}</td>
                     <td className="py-3 px-4">
@@ -206,7 +180,10 @@ export function RevenueAnalytics() {
                     </td>
                     <td className="py-3 px-4">{data.bookings}</td>
                     <td className="py-3 px-4">
-                      PKR {Math.round(data.totalRevenue / data.bookings)}
+                      PKR{" "}
+                      {data.bookings > 0
+                        ? Math.round(data.totalRevenue / data.bookings)
+                        : 0}
                     </td>
                   </tr>
                 ))}
@@ -219,7 +196,7 @@ export function RevenueAnalytics() {
       <Card>
         <CardHeader>
           <CardTitle>Revenue Summary</CardTitle>
-          <CardDescription>6-month performance overview</CardDescription>
+          <CardDescription>Recent performance overview</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 md:grid-cols-2">
@@ -232,11 +209,15 @@ export function RevenueAnalytics() {
               </div>
               <div className="flex items-center justify-between pb-4 border-b">
                 <span className="text-gray-600">Commission Rate</span>
-                <span className="text-lg font-bold">10%</span>
+                <span className="text-lg font-bold">
+                  {Math.round(commissionRate * 100)}%
+                </span>
               </div>
               <div className="flex items-center justify-between pb-4">
                 <span className="text-gray-600">Owner Rate</span>
-                <span className="text-lg font-bold">90%</span>
+                <span className="text-lg font-bold">
+                  {100 - Math.round(commissionRate * 100)}%
+                </span>
               </div>
             </div>
             <div className="space-y-4">
@@ -267,3 +248,4 @@ export function RevenueAnalytics() {
     </div>
   );
 }
+
