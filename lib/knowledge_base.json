@@ -1,0 +1,50 @@
+{
+  "platform": {
+    "name": "SportsBook",
+    "description": "SportsBook is an indoor sports booking platform that helps players find, compare, and book high-quality indoor grounds and courts for games and training sessions.",
+    "features": [
+      "Browse verified indoor grounds by sport, price, and rating",
+      "See real-time availability and book multiple time slots in one go",
+      "Secure online payments with automatic booking confirmation emails",
+      "Player dashboard to manage upcoming and past bookings",
+      "Owner tools to manage grounds, pricing, and blocked time slots"
+    ]
+  },
+  "event_categories": [
+    "Futsal",
+    "Football",
+    "Cricket",
+    "Badminton",
+    "Tennis",
+    "Basketball",
+    "Table Tennis",
+    "Volleyball"
+  ],
+  "faq": [
+    {
+      "question": "How do I book a ground on SportsBook?",
+      "answer": "To book a ground, go to the Browse Grounds page, select a ground, choose your date and available time slots, then proceed to checkout to confirm your booking."
+    },
+    {
+      "question": "Can I book multiple time slots in one booking?",
+      "answer": "Yes. On the booking page you can select multiple time slots for the same date and court. The total price will update automatically before you pay."
+    },
+    {
+      "question": "How is the price calculated for a booking?",
+      "answer": "The price is usually calculated as price per hour multiplied by the total booked duration. Each ground shows its price per hour on the ground details page."
+    },
+    {
+      "question": "What is the cancellation policy for bookings?",
+      "answer": "Cancellation rules depend on the ground owner. In general, you can cancel from your player dashboard before the booking time. Some bookings may be non-refundable or partially refundable."
+    },
+    {
+      "question": "Do I need an account to make a booking?",
+      "answer": "Yes. You need a player account to make and manage bookings. This lets you access your booking history, receipts, and cancellation options."
+    },
+    {
+      "question": "How can I contact support about a booking issue?",
+      "answer": "You can use the Contact page or support form inside the app and select Booking Support. Provide your booking ID and we will help you resolve the issue."
+    }
+  ]
+}
+
