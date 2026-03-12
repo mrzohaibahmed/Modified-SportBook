@@ -7,76 +7,40 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { MapSelectorModal } from "@/components/map/MapSelectorModal"
+import { MapPin } from "lucide-react"
 
 export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
     address: "",
+    latitude: "",
+    longitude: "",
     price: "",
     sportType: "",
     courts: "1",
     images: [],
   })
 
-  const addressInputRef = useRef(null)
-  const [isMapLoaded, setIsMapLoaded] = useState(false)
+  const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const fileInputRef = useRef(null)
 
   useEffect(() => {
-  if (initialData) {
-    setFormData({
-      name: initialData.name || "",
-      description: initialData.description || "",
-      address: initialData.address || "",
-      price: initialData.price?.toString() || "",
-      sportType: initialData.sportType || "",
-      courts: initialData.courts?.toString() || "1",
-      images: initialData.images || [],
-    })
-  }
-}, [initialData])
-
-
-  useEffect(() => {
-    const loadGoogleMaps = () => {
-      if (window.google && window.google.maps) {
-        initializeAutocomplete()
-        return
-      }
-
-      const script = document.createElement("script")
-      script.src = `https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&libraries=places`
-      script.async = true
-      script.defer = true
-      script.onload = () => {
-        setIsMapLoaded(true)
-        initializeAutocomplete()
-      }
-      document.head.appendChild(script)
+    if (initialData) {
+      setFormData({
+        name: initialData.name || "",
+        description: initialData.description || "",
+        address: initialData.address || "",
+        latitude: initialData.latitude?.toString() || "",
+        longitude: initialData.longitude?.toString() || "",
+        price: initialData.price?.toString() || "",
+        sportType: initialData.sportType || "",
+        courts: initialData.courts?.toString() || "1",
+        images: initialData.images || [],
+      })
     }
-
-    const initializeAutocomplete = () => {
-      if (addressInputRef.current && window.google) {
-        const autocomplete = new window.google.maps.places.Autocomplete(addressInputRef.current, {
-          types: ["establishment", "geocode"],
-          componentRestrictions: { country: "pk" },
-        })
-
-        autocomplete.addListener("place_changed", () => {
-          const place = autocomplete.getPlace()
-          if (place.formatted_address) {
-            setFormData((prev) => ({
-              ...prev,
-              address: place.formatted_address,
-            }))
-          }
-        })
-      }
-    }
-
-    loadGoogleMaps()
-  }, [])
+  }, [initialData])
 
 
   // ✅ Form submission handler
@@ -93,8 +57,10 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     name: formData.name,
     description: formData.description,
     address: formData.address,
-    price: Number(formData.price), // Keep as 'price' for interface compatibility
-    courts: Number(formData.courts), // Keep as 'courts' for interface compatibility
+    latitude: formData.latitude ? Number(formData.latitude) : undefined,
+    longitude: formData.longitude ? Number(formData.longitude) : undefined,
+    price: Number(formData.price),
+    courts: Number(formData.courts),
     sportType: formData.sportType,
     images: formData.images.length > 0 ? formData.images : ["/placeholder.svg?key=default"],
   });
@@ -128,12 +94,13 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   }
 
   return (
-    <Card className="max-w-2xl mx-auto">
-      <CardHeader className="bg-navy text-white rounded-t-lg">
-        <CardTitle className="text-2xl">{initialData ? "Edit Ground" : "Add New Ground"}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <>
+      <Card className="max-w-2xl mx-auto">
+        <CardHeader className="bg-navy text-white rounded-t-lg">
+          <CardTitle className="text-2xl">{initialData ? "Edit Ground" : "Add New Ground"}</CardTitle>
+        </CardHeader>
+        <CardContent className="p-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label htmlFor="name">Ground Name</Label>
             <Input
@@ -159,18 +126,26 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
           <div>
             <Label htmlFor="address">Address</Label>
-            <Input
-              ref={addressInputRef}
-              id="address"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              required
-              className="mt-1"
-              placeholder="Start typing to search for address..."
-            />
-            <p className="text-sm text-gray-500 mt-1">
-              {isMapLoaded ? "Start typing to get address suggestions from Google Maps" : "Loading Google Maps..."}
-            </p>
+            <div className="mt-1 flex gap-2 items-stretch">
+              <div className="flex-1">
+                <Input
+                  value={formData.address}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                  placeholder="Select location from map (or type address)"
+                  className="w-full"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="bg-transparent"
+                onClick={() => setIsMapModalOpen(true)}
+                title="Pick from map"
+              >
+                <MapPin />
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -277,7 +252,28 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      <MapSelectorModal
+        isOpen={isMapModalOpen}
+        initialPosition={
+          formData.latitude && formData.longitude
+            ? { lat: Number(formData.latitude), lng: Number(formData.longitude) }
+            : undefined
+        }
+        onClose={() => setIsMapModalOpen(false)}
+        onSelectLocation={({ address, latitude, longitude }) =>
+          setFormData((prev) => ({
+            ...prev,
+            address: address || prev.address,
+            latitude: latitude?.toString() || prev.latitude,
+            longitude: longitude?.toString() || prev.longitude,
+          }))
+        }
+      />
+    </>
   )
 }
+
+

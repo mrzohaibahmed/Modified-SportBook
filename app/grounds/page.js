@@ -38,6 +38,8 @@ export default function GroundsPage() {
           name: ground.name,
           description: ground.description,
           address: ground.address,
+          latitude: ground.latitude,
+          longitude: ground.longitude,
           price: ground.pricePerHour,
           sportType: ground.sportType,
           courts: ground.numberOfCourts,

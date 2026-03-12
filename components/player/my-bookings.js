@@ -234,6 +234,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                             <Button
                               onClick={() =>
                                 onLeaveReview(
+                                  booking.id,
                                   booking.groundId,
                                   booking.groundName
                                 )

@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 
 export function BookingsModal({ groundId, groundName, bookings, onClose }) {
   const [timeBlocks, setTimeBlocks] = useState([])
+  const [reviews, setReviews] = useState([])
+  const [reviewsLoading, setReviewsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("bookings")
 
   // Fetch time blocks for this ground
@@ -26,6 +28,26 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
     if (groundId) {
       fetchTimeBlocks()
     }
+  }, [groundId])
+
+  // Fetch reviews when modal opens (so Feedback count is ready)
+  useEffect(() => {
+    const fetchReviews = async () => {
+      if (!groundId) return
+      setReviewsLoading(true)
+      try {
+        const res = await fetch(`/api/reviews?groundId=${groundId}`)
+        if (res.ok) {
+          const data = await res.json()
+          setReviews(data)
+        }
+      } catch (e) {
+        console.error("Failed to fetch reviews", e)
+      } finally {
+        setReviewsLoading(false)
+      }
+    }
+    fetchReviews()
   }, [groundId])
   const getStatusColor = (status) => {
     switch (status) {
@@ -50,7 +72,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
               ✕
             </Button>
           </div>
-          <div className="flex gap-2 mt-4">
+          <div className="flex gap-2 mt-4 flex-wrap">
             <Button
               variant={activeTab === "bookings" ? "default" : "outline"}
               size="sm"
@@ -66,6 +88,14 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
               className={activeTab === "blocks" ? "bg-orange hover:bg-orange/90" : "bg-transparent border-white text-white hover:bg-white/20"}
             >
               Blocked Slots ({timeBlocks.length})
+            </Button>
+            <Button
+              variant={activeTab === "feedback" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveTab("feedback")}
+              className={activeTab === "feedback" ? "bg-orange hover:bg-orange/90" : "bg-transparent border-white text-white hover:bg-white/20"}
+            >
+              Feedback ({reviewsLoading ? "…" : reviews.length})
             </Button>
           </div>
         </CardHeader>
@@ -111,6 +141,38 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                           </div>
                         </div>
                       </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )
+          ) : activeTab === "feedback" ? (
+            reviewsLoading ? (
+              <div className="text-center py-8 text-gray-500">
+                <p>Loading feedback...</p>
+              </div>
+            ) : reviews.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <p>No reviews yet for this ground.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((r) => (
+                  <Card key={r._id} className="border-l-4 border-l-yellow-400">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-semibold text-navy">{r.playerName || "Anonymous"}</span>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: r.rating }, (_, i) => (
+                            <span key={i} className="text-yellow-500 text-lg">★</span>
+                          ))}
+                          <span className="text-sm text-gray-600 ml-1">{r.rating}/5</span>
+                        </div>
+                      </div>
+                      {r.comment && <p className="text-sm text-gray-700 mb-2">{r.comment}</p>}
+                      <p className="text-xs text-gray-500">
+                        {new Date(r.createdAt).toLocaleDateString()}
+                      </p>
                     </CardContent>
                   </Card>
                 ))}

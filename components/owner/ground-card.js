@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 
-export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTime }) {
+export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTime, onViewReviews }) {
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
 
   return (
@@ -37,11 +37,24 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
 
         <CardContent>
           <div className="space-y-3">
-            {/* Price and court info */}
-            <div className="flex items-center justify-between">
-              <span className="text-lg font-semibold text-orange">
-                ${ground.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour
-              </span>
+            {/* Price and court info - show dynamic + base for owner when dynamic pricing is on */}
+            <div className="flex items-center justify-between flex-wrap gap-1">
+              <div className="flex flex-col">
+                {ground.isDynamic ? (
+                  <>
+                    <span className="text-lg font-semibold text-orange">
+                      Dynamic: ${ground.dynamicPrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      Base: ${ground.basePrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-lg font-semibold text-orange">
+                    ${ground.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour
+                  </span>
+                )}
+              </div>
               <span className="text-sm text-gray-600">
                 {ground.courts} courts
               </span>
@@ -61,7 +74,13 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
               View Ground
             </Button>
 
-            {/* View Bookings / Block Time */}
+            {ground.rating > 0 && (
+              <div className="flex items-center gap-1 text-sm text-gray-600">
+                <span className="text-yellow-500">★</span> {ground.rating.toFixed(1)} rating
+              </div>
+            )}
+
+            {/* View Bookings / Block Time / Reviews */}
             <div className="grid grid-cols-2 gap-2 pt-2">
               <Button
                 onClick={() => onViewBookings(ground.id)}
@@ -79,6 +98,16 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
               >
                 Block Time
               </Button>
+              {onViewReviews && (
+                <Button
+                  onClick={() => onViewReviews(ground.id)}
+                  variant="outline"
+                  size="sm"
+                  className="col-span-2 text-orange border-orange hover:bg-orange hover:text-white"
+                >
+                  View Reviews
+                </Button>
+              )}
             </div>
 
             {/* Edit / Delete */}

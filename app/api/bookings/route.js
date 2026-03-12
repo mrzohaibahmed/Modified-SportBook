@@ -106,6 +106,8 @@ export async function POST(request) {
       groundId,
       groundName: groundName || ground.name,
       groundImage: groundImage || ground.images?.[0],
+      groundLatitude: typeof ground.latitude === "number" ? ground.latitude : undefined,
+      groundLongitude: typeof ground.longitude === "number" ? ground.longitude : undefined,
       date,
       slots: [{ startTime, endTime, court }],
       totalPrice,

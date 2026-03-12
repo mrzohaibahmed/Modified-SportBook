@@ -267,3 +267,9 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Leaflet custom markers: ensure pin icons display correctly */
+.leaflet-marker-icon.custom-marker-icon {
+  background: transparent !important;
+  border: none !important;
+}

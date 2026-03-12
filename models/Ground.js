@@ -5,6 +5,8 @@ const groundSchema = new mongoose.Schema({
   name: { type: String, required: true },
   description: { type: String },
   address: { type: String, required: true },
+  latitude: { type: Number },
+  longitude: { type: Number },
   pricePerHour: { type: Number, required: true },
   numberOfCourts: { type: Number, default: 1 },
   sportType: { type: String, required: true },

@@ -14,6 +14,8 @@ const bookingSchema = new mongoose.Schema(
     groundId: { type: mongoose.Schema.Types.ObjectId, ref: "Ground", required: true },
     groundName: { type: String, required: true },
     groundImage: { type: String },
+    groundLatitude: { type: Number },
+    groundLongitude: { type: Number },
     date: { type: String, required: true }, // YYYY-MM-DD
     slots: { type: [slotSchema], required: true }, // Array of time slots
     status: { type: String, enum: ["pending", "confirmed", "completed", "cancelled"], default: "confirmed" },

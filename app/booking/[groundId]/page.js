@@ -50,6 +50,8 @@ export default function BookingPage() {
             name: g.name,
             description: g.description,
             address: g.address,
+            latitude: g.latitude,
+            longitude: g.longitude,
             price: g.pricePerHour,
             sportType: g.sportType,
             courts: g.numberOfCourts,
@@ -525,11 +527,6 @@ export default function BookingPage() {
                       <div className="text-2xl font-bold text-orange">
                         {formatUSD(ground.price)}/hour
                       </div>
-                      {ground.dynamic && (
-                        <div className="text-xs text-gray-500">
-                          Dynamic price (base {formatUSD(ground.basePrice)})
-                        </div>
-                      )}
                     </div>
                   </div>
                   <p className="text-gray-600 mb-2">{ground.description}</p>

@@ -93,6 +93,8 @@ export async function POST(request) {
         groundId,
         groundName: ground.name,
         groundImage: ground.images?.[0],
+        groundLatitude: typeof ground.latitude === "number" ? ground.latitude : undefined,
+        groundLongitude: typeof ground.longitude === "number" ? ground.longitude : undefined,
         date,
         slots: items.map((item) => ({
           startTime: item.startTime,
@@ -127,12 +129,18 @@ export async function POST(request) {
         .map((item) => `Court ${item.court}: ${item.startTime} – ${item.endTime}`)
         .join("<br/>");
 
+      const navigationUrl =
+        typeof ground.latitude === "number" && typeof ground.longitude === "number"
+          ? `https://www.google.com/maps/dir/?api=1&destination=${ground.latitude},${ground.longitude}`
+          : null;
+
       const bodyHtml = confirmationBodyHtml({
         playerName: meta.playerName || "Player",
         groundName: ground.name,
         bookingDate,
         slotsFormatted: slotsHtml,
         totalPaid: totalPrice.toFixed(2),
+        navigationUrl,
       });
       const html = sportyEmailWrapper({
         title: "Booking Confirmed",

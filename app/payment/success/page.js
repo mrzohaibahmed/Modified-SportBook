@@ -106,6 +106,8 @@ export default function PaymentSuccessPage() {
             bookingId={booking._id}
             groundName={booking.groundName}
             groundImage={booking.groundImage}
+            groundLatitude={booking.groundLatitude}
+            groundLongitude={booking.groundLongitude}
             selectedDate={booking.date}
             selectedSlots={booking.slots.map((slot, index) => `${index}-${slot.court}`)}
             timeSlots={booking.slots.map((slot, index) => ({

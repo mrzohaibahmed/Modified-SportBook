@@ -27,11 +27,10 @@ export default function PlayerDashboard() {
       if (!user?.uid) return;
       
       try {
-        // Fetch all grounds (only show active ones on player side)
+        // Fetch all grounds
         const groundsRes = await fetch('/api/grounds')
         if (!groundsRes.ok) return
-        let groundsData = await groundsRes.json()
-        groundsData = groundsData.filter((g) => g.isActive !== false)
+        const groundsData = await groundsRes.json()
         
         // Fetch user's favorites
         const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`)
@@ -44,6 +43,8 @@ export default function PlayerDashboard() {
           name: g.name,
           description: g.description,
           address: g.address,
+          latitude: g.latitude,
+          longitude: g.longitude,
           price: g.pricePerHour,
           sportType: g.sportType,
           courts: g.numberOfCourts,
@@ -64,37 +65,52 @@ export default function PlayerDashboard() {
     const fetchBookings = async () => {
       if (!user?.uid) return;
       try {
-        const res = await fetch(`/api/bookings?playerId=${user.uid}`)
-        if (res.ok) {
-          const data = await res.json()
-          // Transform to UI shape - group slots by booking
-          const bookingsMap = new Map();
-          data.forEach(b => {
-            // Handle legacy format or new format with slots
-            const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
-            
-            bookingsMap.set(b._id, {
-              id: b._id,
-              groundId: b.groundId,
-              groundName: b.groundName,
-              groundImage: b.groundImage,
-              date: b.date,
-              slots: slots,
-              status: b.status,
-              totalPrice: b.totalPrice,
-              canReview: b.status === 'completed',
-              slotCount: slots.length,
-            });
+        const [bookingsRes, reviewsRes] = await Promise.all([
+          fetch(`/api/bookings?playerId=${user.uid}`),
+          fetch(`/api/reviews?playerId=${user.uid}`),
+        ]);
+        const data = bookingsRes.ok ? await bookingsRes.json() : [];
+        const reviews = reviewsRes.ok ? await reviewsRes.json() : [];
+        const reviewedBookingIds = new Set(reviews.map((r) => String(r.bookingId)));
+
+        const isBookingEnded = (b) => {
+          const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
+          const lastSlot = slots[slots.length - 1];
+          const endDateTime = new Date(`${b.date}T${lastSlot.endTime}`);
+          return endDateTime < new Date();
+        };
+
+        const bookingsMap = new Map();
+        data.forEach((b) => {
+          const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
+          const canReview =
+            (b.status === "completed" || b.status === "confirmed") &&
+            isBookingEnded({ ...b, slots }) &&
+            !reviewedBookingIds.has(String(b._id));
+
+          bookingsMap.set(b._id, {
+            id: b._id,
+            groundId: b.groundId,
+            groundName: b.groundName,
+            groundImage: b.groundImage,
+            groundLatitude: b.groundLatitude,
+            groundLongitude: b.groundLongitude,
+            date: b.date,
+            slots,
+            status: b.status,
+            totalPrice: b.totalPrice,
+            canReview,
+            slotCount: slots.length,
           });
-          
-          setBookings(Array.from(bookingsMap.values()))
-        }
+        });
+
+        setBookings(Array.from(bookingsMap.values()));
       } catch (e) {
-        console.error('Failed to load bookings', e)
+        console.error("Failed to load bookings", e);
       }
-    }
-    fetchBookings()
-  }, [user?.uid])
+    };
+    fetchBookings();
+  }, [user?.uid]);
 
   // Redirect if not player
   useEffect(() => {
@@ -168,20 +184,38 @@ export default function PlayerDashboard() {
     }
   }
 
-  const handleLeaveReview = (groundId, groundName) => {
-    setReviewModal({ groundId, groundName })
+  const handleLeaveReview = (bookingId, groundId, groundName) => {
+    setReviewModal({ bookingId, groundId, groundName })
   }
 
-  const handleSubmitReview = (review) => {
-    alert(`Review submitted for ${review.groundId}: ${review.rating} stars - ${review.comment}`)
-
-    setBookings(
-      bookings.map((booking) =>
-        booking.groundId === review.groundId && booking.canReview
-          ? { ...booking, canReview: false }
-          : booking
+  const handleSubmitReview = async (review) => {
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          groundId: review.groundId,
+          bookingId: review.bookingId,
+          playerId: user.uid,
+          rating: review.rating,
+          comment: review.comment || "",
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.message || "Failed to submit review")
+        return
+      }
+      setBookings(
+        bookings.map((b) =>
+          b.id === review.bookingId ? { ...b, canReview: false } : b
+        )
       )
-    )
+      setReviewModal(null)
+    } catch (e) {
+      console.error("Submit review failed", e)
+      alert("Failed to submit review. Please try again.")
+    }
   }
 
   const handleUpdateProfile = (updatedUser) => {
@@ -277,6 +311,7 @@ export default function PlayerDashboard() {
         <ReviewModal
           groundId={reviewModal.groundId}
           groundName={reviewModal.groundName}
+          bookingId={reviewModal.bookingId}
           onSubmitReview={handleSubmitReview}
           onClose={() => setReviewModal(null)}
         />

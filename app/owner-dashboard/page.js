@@ -11,6 +11,7 @@ import { AddGroundForm } from "@/components/owner/add-ground-form"
 import { GroundCard } from "@/components/owner/ground-card"
 import { BlockTimeInterface } from "@/components/owner/block-time-interface"
 import { BookingsModal } from "@/components/owner/bookings-modal"
+import { ReviewsModal } from "@/components/owner/reviews-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
 
 export default function OwnerDashboard() {
@@ -19,6 +20,7 @@ export default function OwnerDashboard() {
   const [grounds, setGrounds] = useState([])
   const [showAddForm, setShowAddForm] = useState(false)
   const [selectedGroundForBookings, setSelectedGroundForBookings] = useState(null)
+  const [selectedGroundForReviews, setSelectedGroundForReviews] = useState(null)
   const [selectedGroundForBlocking, setSelectedGroundForBlocking] = useState(null)
   const [bookings, setBookings] = useState([])
   const [showEditProfile, setShowEditProfile] = useState(false)
@@ -137,31 +139,63 @@ export default function OwnerDashboard() {
     }
   }
 
-  // Fetch grounds from database
+  // Fetch grounds from database (with dynamic pricing when enabled)
   useEffect(() => {
     const fetchGrounds = async () => {
       if (!user?.uid) return
 
       try {
-        const response = await fetch(`/api/grounds?ownerId=${user.uid}`)
-        if (response.ok) {
-          const groundsData = await response.json()
-          const transformedGrounds = groundsData.map((ground) => ({
-            id: ground._id,
-            name: ground.name,
-            description: ground.description,
-            address: ground.address,
-            price: ground.pricePerHour,
-            sportType: ground.sportType,
-            courts: ground.numberOfCourts,
-            images: ground.images,
-            rating: ground.rating || 0,
-            isActive: ground.isActive,
-          }))
-          setGrounds(transformedGrounds)
-        } else {
+        const [groundsRes, ownerRes] = await Promise.all([
+          fetch(`/api/grounds?ownerId=${user.uid}`),
+          fetch(`/api/users/${user.uid}`),
+        ])
+        if (!groundsRes.ok) {
           console.error("Failed to fetch grounds")
+          return
         }
+        const groundsData = await groundsRes.json()
+        const ownerData = ownerRes.ok ? await ownerRes.json() : {}
+        const dynamicPricingOn = !!ownerData.dynamicPricingEnabled
+
+        const baseTransformed = groundsData.map((ground) => ({
+          id: ground._id,
+          name: ground.name,
+          description: ground.description,
+          address: ground.address,
+          price: ground.pricePerHour,
+          sportType: ground.sportType,
+          courts: ground.numberOfCourts,
+          images: ground.images,
+          rating: ground.rating || 0,
+          isActive: ground.isActive,
+        }))
+
+        if (!dynamicPricingOn) {
+          setGrounds(baseTransformed)
+          return
+        }
+
+        const withPricing = await Promise.all(
+          baseTransformed.map(async (g) => {
+            try {
+              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`)
+              if (!res.ok) return g
+              const pricing = await res.json()
+              if (pricing.isDynamic) {
+                return {
+                  ...g,
+                  dynamicPrice: pricing.pricePerHour,
+                  basePrice: pricing.basePrice,
+                  isDynamic: true,
+                }
+              }
+              return g
+            } catch {
+              return g
+            }
+          })
+        )
+        setGrounds(withPricing)
       } catch (error) {
         console.error("Error fetching grounds:", error)
       }
@@ -254,6 +288,8 @@ export default function OwnerDashboard() {
             name: groundData.name,
             description: groundData.description,
             address: groundData.address,
+            latitude: groundData.latitude,
+            longitude: groundData.longitude,
             pricePerHour: groundData.price,
             numberOfCourts: groundData.courts,
             sportType: groundData.sportType,
@@ -294,6 +330,8 @@ export default function OwnerDashboard() {
             name: groundData.name,
             description: groundData.description,
             address: groundData.address,
+            latitude: groundData.latitude,
+            longitude: groundData.longitude,
             pricePerHour: groundData.price,
             numberOfCourts: groundData.courts,
             sportType: groundData.sportType,
@@ -366,6 +404,10 @@ export default function OwnerDashboard() {
 
   const handleViewBookings = (groundId) => {
     setSelectedGroundForBookings(groundId)
+  }
+
+  const handleViewReviews = (groundId) => {
+    setSelectedGroundForReviews(groundId)
   }
 
   const handleBlockTime = (groundId) => {
@@ -570,6 +612,14 @@ export default function OwnerDashboard() {
           groundName={selectedGround.name}
           bookings={groundBookings}
           onClose={() => setSelectedGroundForBookings(null)}
+        />
+      )}
+
+      {selectedGroundForReviews && (
+        <ReviewsModal
+          groundId={selectedGroundForReviews}
+          groundName={grounds.find((g) => g.id === selectedGroundForReviews)?.name || "Ground"}
+          onClose={() => setSelectedGroundForReviews(null)}
         />
       )}
 

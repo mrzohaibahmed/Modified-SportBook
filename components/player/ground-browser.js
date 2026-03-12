@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
+import { NearbyGroundsMap } from "@/components/map/NearbyGroundsMap"
 
 export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [searchTerm, setSearchTerm] = useState("")
@@ -15,34 +16,47 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [locationTerm, setLocationTerm] = useState("")
   const [selectedGround, setSelectedGround] = useState(null)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
+  const [isNearbyMapOpen, setIsNearbyMapOpen] = useState(false)
 
   const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-  const filteredGrounds = grounds.filter((ground) => {
-    const matchesSearch =
-      ground.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ground.description.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesSport = sportFilter === "all" || ground.sportType === sportFilter
-    const matchesPrice =
-      priceFilter === "all" ||
-      (priceFilter === "low" && ground.price <= 2000) ||
-      (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
-      (priceFilter === "high" && ground.price > 3000)
-    const matchesLocation =
-      locationTerm.trim() === "" || ground.address.toLowerCase().includes(locationTerm.toLowerCase())
+  const filteredGrounds = grounds
+    .filter((ground) => {
+      const matchesSearch =
+        ground.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ground.description.toLowerCase().includes(searchTerm.toLowerCase())
+      const matchesSport = sportFilter === "all" || ground.sportType === sportFilter
+      const matchesPrice =
+        priceFilter === "all" ||
+        (priceFilter === "low" && ground.price <= 2000) ||
+        (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
+        (priceFilter === "high" && ground.price > 3000)
+      const matchesLocation =
+        locationTerm.trim() === "" || ground.address.toLowerCase().includes(locationTerm.toLowerCase())
 
-    return matchesSearch && matchesSport && matchesPrice && matchesLocation
-  })
+      return matchesSearch && matchesSport && matchesPrice && matchesLocation
+    })
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Filters */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-navy">Find Your Perfect Ground</CardTitle>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <CardTitle className="text-navy">Find Your Perfect Ground</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              className="bg-transparent border-gray-300 text-gray-700 hover:bg-gray-50"
+              onClick={() => setIsNearbyMapOpen(true)}
+            >
+              View Nearby Grounds
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <CardContent className="pt-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <Input
                 placeholder="Search by ground name..."
@@ -117,22 +131,17 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
             <CardHeader>
               <CardTitle className="text-navy">{ground.name}</CardTitle>
               <div className="flex items-center justify-between text-sm text-gray-600">
-                <span>📍 {ground.address.split(",")[0]}</span>
-                <span>⭐ {ground.rating}</span>
+                <span>📍 {ground.address?.split(",")[0] || ground.address}</span>
+                <span className="text-yellow-500">★ {(ground.rating || 0).toFixed(1)}</span>
               </div>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-gray-600 mb-4 line-clamp-2">{ground.description}</p>
               <div className="flex items-center justify-between mb-4">
-                <div className="flex flex-col">
+                <div>
                   <span className="text-lg font-semibold text-orange">
                     {formatUSD(ground.price)}/hour
                   </span>
-                  {ground.dynamic && (
-                    <span className="text-xs text-gray-500">
-                      Dynamic price (base {formatUSD(ground.basePrice)})
-                    </span>
-                  )}
                 </div>
                 <span className="text-sm text-gray-600">{ground.courts} courts</span>
               </div>
@@ -183,6 +192,13 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
           onBookNow={onBookGround}
         />
       )}
+
+      <NearbyGroundsMap
+        isOpen={isNearbyMapOpen}
+        grounds={filteredGrounds}
+        onClose={() => setIsNearbyMapOpen(false)}
+        onBookGround={onBookGround}
+      />
     </div>
   )
 }

@@ -9,6 +9,8 @@ export function BookingConfirmation({
   bookingId,
   groundName,
   groundImage,
+  groundLatitude,
+  groundLongitude,
   selectedDate,
   selectedSlots,
   timeSlots,
@@ -17,6 +19,14 @@ export function BookingConfirmation({
   playerName,
   playerEmail,
 }) {
+  const hasLocation =
+    typeof groundLatitude === "number" && !Number.isNaN(groundLatitude) &&
+    typeof groundLongitude === "number" && !Number.isNaN(groundLongitude);
+
+  const navigationUrl = hasLocation
+    ? `https://www.google.com/maps/dir/?api=1&destination=${groundLatitude},${groundLongitude}`
+    : null;
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       {/* ✅ Success Message */}
@@ -52,6 +62,18 @@ export function BookingConfirmation({
             <div className="flex-1">
               <h3 className="text-xl font-semibold text-navy">{groundName}</h3>
               <p className="text-gray-600">Booking ID: #{bookingId}</p>
+              {navigationUrl && (
+                <div className="mt-3">
+                  <a
+                    href={navigationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-accent-blue text-white text-xs font-medium hover:bg-accent-blue/90 transition-colors"
+                  >
+                    Navigate to Ground
+                  </a>
+                </div>
+              )}
             </div>
             <div className="text-right">
               <div className="text-2xl font-bold text-orange">${totalPrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -118,6 +140,7 @@ export function BookingConfirmation({
           </div>
         </CardContent>
       </Card>
+
 
       {/* ✅ Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-4">
