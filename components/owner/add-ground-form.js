@@ -173,6 +173,14 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                   <SelectItem value="2">2 Courts</SelectItem>
                   <SelectItem value="3">3 Courts</SelectItem>
                   <SelectItem value="4">4 Courts</SelectItem>
+                  <SelectItem value="5">5 Courts</SelectItem>
+                  <SelectItem value="6">6 Courts</SelectItem>
+                  <SelectItem value="7">7 Courts</SelectItem>
+                  <SelectItem value="8">8 Courts</SelectItem>
+                  <SelectItem value="9">9 Courts</SelectItem>
+                  <SelectItem value="10">10 Courts</SelectItem>
+                  <SelectItem value="11">11 Courts</SelectItem>
+                  <SelectItem value="12">12 Courts</SelectItem>
                 </SelectContent>
               </Select>
             </div>

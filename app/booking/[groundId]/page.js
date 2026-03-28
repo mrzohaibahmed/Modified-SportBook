@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { TimeSlotSelector } from "@/components/booking/time-slot-selector";
 import { BookingForm } from "@/components/booking/booking-form";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 
 export default function BookingPage() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -122,8 +123,13 @@ export default function BookingPage() {
         cache: force ? 'no-cache' : 'default',
       });
       const bookings = bookingsRes.ok ? await bookingsRes.json() : [];
-      const todayBookings = bookings.filter(b => b.date === selectedDate);
+      const todayBookings = bookings.filter(
+        (b) => b.date === selectedDate && b.status !== "cancelled"
+      );
       setDateBookings(todayBookings);
+
+      const firstBookableHour = getFirstBookableHourForDate(selectedDate);
+      const selectedIsToday = selectedDate === getLocalDateString();
 
       // Update time slots based on per-court availability
       const numCourts = ground?.courts || 0;
@@ -150,17 +156,22 @@ export default function BookingPage() {
           }
         });
 
-        // Count free courts
+        const slotHour = parseSlotStartHour(slot.startTime);
+        const isPastSlot = selectedIsToday && slotHour < firstBookableHour;
+
         let freeCourts = 0;
-        for (let c = 1; c <= numCourts; c++) {
-          if (!blockedCourts.has(c) && !bookedCourts.has(c)) freeCourts++;
+        if (!isPastSlot) {
+          for (let c = 1; c <= numCourts; c++) {
+            if (!blockedCourts.has(c) && !bookedCourts.has(c)) freeCourts++;
+          }
         }
 
         const isAnyBlocked = blockedForTime.length > 0;
 
         return {
           ...slot,
-          isAvailable: freeCourts > 0,
+          isPastSlot,
+          isAvailable: !isPastSlot && freeCourts > 0,
           isBlocked: isAnyBlocked && freeCourts === 0,
           blockReason: isAnyBlocked ? blockedForTime[0]?.reason : undefined,
           blockedCourts: Array.from(blockedCourts), // Store which courts are blocked

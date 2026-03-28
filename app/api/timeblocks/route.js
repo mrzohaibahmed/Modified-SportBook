@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import TimeBlock from "@/models/TimeBlock";
 import Ground from "@/models/Ground";
+import Booking from "@/models/Booking";
 
 // GET /api/timeblocks?groundId=<groundId>&date=<date>
 export async function GET(request) {
@@ -78,6 +79,23 @@ export async function POST(request) {
     if (existingBlock) {
       return NextResponse.json(
         { message: "Time slot is already blocked" },
+        { status: 409 }
+      );
+    }
+
+    const existingBooking = await Booking.findOne({
+      groundId,
+      date,
+      status: { $in: ["confirmed", "pending"] },
+      $or: [
+        { slots: { $elemMatch: { startTime, endTime, court } } },
+        { startTime, endTime, court },
+      ],
+    }).lean();
+
+    if (existingBooking) {
+      return NextResponse.json(
+        { message: "Cannot block a slot that is already booked" },
         { status: 409 }
       );
     }

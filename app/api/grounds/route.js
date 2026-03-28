@@ -371,6 +371,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
+import Booking from "@/models/Booking";
 
 // ✅ GET - Fetch all grounds or owner-specific grounds
 export async function GET(request) {
@@ -462,7 +463,7 @@ export async function PUT(request) {
     await connectToDatabase();
 
     const body = await request.json();
-    const { id, ...updateData } = body;
+    const { id, ownerId: bodyOwnerId, ...rest } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -471,17 +472,51 @@ export async function PUT(request) {
       );
     }
 
-    const updatedGround = await Ground.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
+    const existing = await Ground.findById(id);
+    if (!existing) {
+      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
 
-    if (!updatedGround) {
+    if (bodyOwnerId && bodyOwnerId !== existing.ownerId) {
       return NextResponse.json(
-        { message: "Ground not found" },
-        { status: 404 }
+        { message: "Unauthorized: cannot update another owner's ground" },
+        { status: 403 }
       );
     }
+
+    const patch = {};
+    const assignIfValid = (key, val, predicate) => {
+      if (val === undefined) return;
+      if (predicate(val)) patch[key] = val;
+    };
+
+    assignIfValid("name", rest.name, (v) => typeof v === "string" && v.trim().length > 0);
+    if (rest.description !== undefined) patch.description = rest.description;
+    assignIfValid("address", rest.address, (v) => typeof v === "string" && v.trim().length > 0);
+    if (typeof rest.latitude === "number" && Number.isFinite(rest.latitude)) patch.latitude = rest.latitude;
+    if (typeof rest.longitude === "number" && Number.isFinite(rest.longitude)) patch.longitude = rest.longitude;
+    if (typeof rest.pricePerHour === "number" && Number.isFinite(rest.pricePerHour) && rest.pricePerHour > 0) {
+      patch.pricePerHour = rest.pricePerHour;
+    }
+    const nCourts = Number(rest.numberOfCourts);
+    if (rest.numberOfCourts !== undefined && Number.isFinite(nCourts) && nCourts >= 1) {
+      patch.numberOfCourts = Math.floor(nCourts);
+    }
+    assignIfValid("sportType", rest.sportType, (v) => typeof v === "string" && v.trim().length > 0);
+    if (Array.isArray(rest.images)) patch.images = rest.images;
+
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json(
+        { message: "No valid fields to update", ground: existing },
+        { status: 200 }
+      );
+    }
+
+    const updatedGround = await Ground.findByIdAndUpdate(
+      id,
+      { $set: patch },
+      { new: true, runValidators: true }
+    );
 
     return NextResponse.json(
       { message: "Ground updated successfully", ground: updatedGround },
@@ -515,14 +550,27 @@ export async function DELETE(request) {
     }
 
     console.log("🔄 Attempting to delete ground with ID:", id);
+
+    const existingGround = await Ground.findById(id);
+    if (!existingGround) {
+      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
+
+    const bookingCount = await Booking.countDocuments({
+      groundId: id,
+      status: { $nin: ["cancelled"] },
+    });
+    if (bookingCount > 0) {
+      return NextResponse.json(
+        { message: "Cannot delete ground with active bookings" },
+        { status: 400 }
+      );
+    }
+
     const deletedGround = await Ground.findByIdAndDelete(id);
 
     if (!deletedGround) {
-      console.log("❌ Ground not found with ID:", id);
-      return NextResponse.json(
-        { message: "Ground not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
     }
 
     console.log("✅ Ground deleted successfully:", deletedGround._id);

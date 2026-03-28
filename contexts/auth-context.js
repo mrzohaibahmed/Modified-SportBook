@@ -505,6 +505,46 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
+  const updateUserName = async (name) => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) {
+      throw new Error("You must be signed in to update your profile.");
+    }
+    const trimmed = String(name).trim();
+    if (!trimmed) {
+      throw new Error("Name is required.");
+    }
+
+    await updateProfile(firebaseUser, { displayName: trimmed });
+
+    const res = await fetch(`/api/users/${firebaseUser.uid}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Failed to save your name.");
+    }
+
+    const mongoUser = await res.json();
+    const role =
+      mongoUser?.role ||
+      (typeof window !== "undefined" ? localStorage.getItem("userRole") : null) ||
+      "player";
+    const userData = {
+      uid: firebaseUser.uid,
+      name: mongoUser?.name || trimmed,
+      email: firebaseUser.email,
+      role,
+    };
+    setUser(userData);
+    localStorage.setItem("sportbook_user", JSON.stringify(userData));
+    localStorage.setItem("userRole", role);
+    return userData;
+  };
+
   return (
     <AuthContext.Provider
       value={{ 
@@ -514,6 +554,7 @@ export function AuthProvider({ children }) {
         logout, 
         resetPassword, 
         resendVerificationEmail,
+        updateUserName,
         isLoading 
       }}
     >

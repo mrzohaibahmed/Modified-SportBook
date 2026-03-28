@@ -6,6 +6,7 @@ import TimeBlock from "@/models/TimeBlock";
 import User from "@/models/User";
 import { sendBookingCancellationEmail } from "@/lib/email";
 import { sportyEmailWrapper, cancellationBodyHtml } from "@/lib/email-templates";
+import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
@@ -23,7 +24,23 @@ export async function GET(request) {
     if (ownerId) query.ownerId = ownerId;
     if (groundId) query.groundId = groundId;
 
-    const bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
+    let bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
+
+    if (ownerId && bookings.length > 0) {
+      const playerIds = [...new Set(bookings.map((b) => b.playerId).filter(Boolean))];
+      if (playerIds.length > 0) {
+        const players = await User.find({ uid: { $in: playerIds } })
+          .select("uid name email")
+          .lean();
+        const byUid = Object.fromEntries(players.map((p) => [p.uid, p]));
+        bookings = bookings.map((b) => ({
+          ...b,
+          playerName: byUid[b.playerId]?.name || b.playerName,
+          playerEmail: byUid[b.playerId]?.email ?? "",
+        }));
+      }
+    }
+
     return NextResponse.json(bookings, { status: 200 });
   } catch (error) {
     console.error("❌ Error fetching bookings:", error);
@@ -98,6 +115,12 @@ export async function POST(request) {
         message: "Selected slot is blocked by owner", 
         reason: timeBlock.reason 
       }, { status: 409 });
+    }
+
+    const now = new Date();
+    const sh = parseSlotStartHour(startTime);
+    if (date === getLocalDateString(now) && sh < getFirstBookableHourForDate(date, now)) {
+      return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });
     }
 
     const booking = await Booking.create({

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,8 +12,11 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
   const [selectedDate, setSelectedDate] = useState("")
   const [selectedSlots, setSelectedSlots] = useState([])
   const [blockReason, setBlockReason] = useState("")
+  const [slotMeta, setSlotMeta] = useState({})
+  const [refreshNonce, setRefreshNonce] = useState(0)
 
-  // Generate time slots from 12 AM to 11 PM
+  const courtsKey = useMemo(() => courts.map((c) => c.id).join(","), [courts])
+
   const generateTimeSlots = () => {
     const slots = []
     for (let hour = 0; hour < 24; hour++) {
@@ -23,8 +26,6 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
         id: `slot-${hour}`,
         startTime: `${startHour}:00`,
         endTime: `${endHour}:00`,
-        isAvailable: true,
-        isBlocked: false,
       })
     }
     return slots
@@ -42,8 +43,8 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
 
   const formatTimeRange = (startTime, endTime) => {
     const formatTime = (time) => {
-      const [hour] = time.split(":")
-      const hourNum = parseInt(hour)
+      const [h] = time.split(":")
+      const hourNum = parseInt(h, 10)
       const ampm = hourNum >= 12 ? "pm" : "am"
       const displayHour = hourNum % 12 || 12
       return `${displayHour}:00 ${ampm}`
@@ -53,17 +54,72 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
 
   const timeSlots = generateTimeSlots()
 
+  useEffect(() => {
+    if (!selectedDate || !groundId || !courts.length) {
+      setSlotMeta({})
+      return
+    }
+
+    const load = async () => {
+      try {
+        const [bookRes, blockRes] = await Promise.all([
+          fetch(`/api/bookings?groundId=${groundId}`),
+          fetch(`/api/timeblocks?groundId=${groundId}&date=${selectedDate}`),
+        ])
+        const bookings = bookRes.ok ? await bookRes.json() : []
+        const blocks = blockRes.ok ? await blockRes.json() : []
+
+        const dayBookings = bookings.filter((b) => b.date === selectedDate && b.status !== "cancelled")
+
+        const meta = {}
+        for (let hour = 0; hour < 24; hour++) {
+          const startTime = `${String(hour).padStart(2, "0")}:00`
+          const endTime = `${String(hour + 1).padStart(2, "0")}:00`
+          for (const court of courts) {
+            const key = `${hour}|${court.id}`
+            const block = blocks.find(
+              (bl) => bl.startTime === startTime && bl.endTime === endTime && bl.court === court.id
+            )
+            let booked = false
+            for (const b of dayBookings) {
+              const slotList =
+                b.slots && b.slots.length > 0
+                  ? b.slots
+                  : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }]
+              for (const s of slotList) {
+                if (s.startTime === startTime && s.endTime === endTime && s.court === court.id) {
+                  booked = true
+                  break
+                }
+              }
+              if (booked) break
+            }
+            meta[key] = { blocked: !!block, booked, blockReason: block?.reason }
+          }
+        }
+        setSlotMeta(meta)
+      } catch (e) {
+        console.error("Failed to load slot availability for blocking", e)
+        setSlotMeta({})
+      }
+    }
+
+    load()
+  }, [selectedDate, groundId, courtsKey, refreshNonce])
+
   const handleSlotSelect = (slotId, courtId) => {
+    const hour = Number.parseInt(slotId.replace("slot-", ""), 10)
+    const m = slotMeta[`${hour}|${courtId}`]
+    if (m?.booked || m?.blocked) return
+
     const slotKey = `${slotId}|${courtId}`
     setSelectedSlots((prev) =>
-      prev.includes(slotKey)
-        ? prev.filter((s) => s !== slotKey)
-        : [...prev, slotKey]
+      prev.includes(slotKey) ? prev.filter((s) => s !== slotKey) : [...prev, slotKey]
     )
   }
 
   const getTimeRangeFromSlotId = (slotId) => {
-    const hour = parseInt(slotId.replace("slot-", ""))
+    const hour = parseInt(slotId.replace("slot-", ""), 10)
     const startHour = String(hour).padStart(2, "0")
     const endHour = String(hour + 1).padStart(2, "0")
     return formatTimeRange(`${startHour}:00`, `${endHour}:00`)
@@ -84,21 +140,23 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
     }
 
     try {
-      // Process each selected slot and create time blocks
       let successCount = 0
       let errorCount = 0
 
       for (const slotKey of selectedSlots) {
         const [slotId, courtIdStr] = slotKey.split("|")
         const courtId = Number(courtIdStr)
-        
-        // Extract time from slotId (format: slot-{hour})
-        const hour = Number.parseInt(slotId.replace("slot-", ""))
+        const hour = Number.parseInt(slotId.replace("slot-", ""), 10)
         const startTime = `${hour.toString().padStart(2, "0")}:00`
         const endTime = `${(hour + 1).toString().padStart(2, "0")}:00`
 
+        const m = slotMeta[`${hour}|${courtId}`]
+        if (m?.booked || m?.blocked) {
+          errorCount++
+          continue
+        }
+
         try {
-          // Get ownerId from user session or pass it as prop
           const response = await fetch("/api/timeblocks", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -116,7 +174,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
           if (response.ok) {
             successCount++
           } else {
-            const errorData = await response.json()
+            const errorData = await response.json().catch(() => ({}))
             console.error(`Failed to block slot ${slotKey}:`, errorData.message)
             errorCount++
           }
@@ -137,11 +195,12 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
           }),
           reason: blockReason,
         })
-        // Reset form
         setSelectedSlots([])
         setBlockReason("")
+        setRefreshNonce((n) => n + 1)
       } else if (successCount > 0) {
         alert(`Partially successful: ${successCount} slot(s) blocked, ${errorCount} failed.`)
+        setRefreshNonce((n) => n + 1)
       } else {
         alert(`Failed to block slots. Please try again.`)
       }
@@ -157,12 +216,11 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
         <CardHeader className="bg-navy text-white rounded-t-lg">
           <CardTitle>Block Time Slots - {groundName}</CardTitle>
           <p className="text-sm text-gray-200 mt-2">
-            Select date, courts, and time slots to block. These will immediately become unavailable for booking.
+            Booked and blocked cells are shown and cannot be blocked again. Green cells can be blocked.
           </p>
         </CardHeader>
 
         <CardContent className="p-6 space-y-6">
-          {/* Date Selection */}
           <div>
             <Label htmlFor="block-date" className="text-navy font-semibold">
               Select Date
@@ -171,17 +229,19 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
               id="block-date"
               type="date"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
+              onChange={(e) => {
+                setSelectedDate(e.target.value)
+                setSelectedSlots([])
+              }}
               className="mt-2 max-w-xs"
               min={new Date().toISOString().split("T")[0]}
             />
           </div>
 
-          {/* Time Slots Table */}
           {selectedDate && (
             <div className="space-y-4">
               <div>
-                <h3 className="text-navy font-semibold mb-4">Select Slots to Block</h3>
+                <h3 className="text-navy font-semibold mb-4">24-hour grid</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse">
                     <thead>
@@ -196,7 +256,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
                     </thead>
                     <tbody>
                       {timeSlots.map((slot) => {
-                        const hour = parseInt(slot.startTime.split(":")[0])
+                        const hour = parseInt(slot.startTime.split(":")[0], 10)
                         const weatherIcon = getWeatherIcon(hour)
                         const formattedTime = formatTimeRange(slot.startTime, slot.endTime)
 
@@ -211,18 +271,48 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
                             {courts.map((court) => {
                               const slotKey = `${slot.id}|${court.id}`
                               const isSelected = selectedSlots.includes(slotKey)
+                              const m = slotMeta[`${hour}|${court.id}`]
+                              const isBooked = !!m?.booked
+                              const isBlocked = !!m?.blocked
+                              const canBlock = !isBooked && !isBlocked
+
+                              let label = "Block"
+                              let className =
+                                "w-full h-12 text-xs font-medium transition-all bg-accent-green text-white hover:bg-accent-green/90"
+
+                              if (isBooked) {
+                                label = "Booked"
+                                className =
+                                  "w-full h-12 text-xs font-medium bg-gray-300 text-gray-700 cursor-not-allowed"
+                              } else if (isBlocked) {
+                                label = "Blocked"
+                                className =
+                                  "w-full h-12 text-xs font-medium bg-red-100 text-red-700 cursor-not-allowed"
+                              } else if (isSelected) {
+                                label = "✓ Block"
+                                className = "w-full h-12 text-xs font-medium bg-orange text-white hover:bg-orange/90"
+                              }
 
                               return (
                                 <td key={court.id} className="border border-gray-300 p-2 text-center">
                                   <Button
+                                    type="button"
                                     onClick={() => handleSlotSelect(slot.id, court.id)}
-                                    className={`w-full h-12 text-xs font-medium transition-all ${
-                                      isSelected
-                                        ? "bg-orange text-white hover:bg-orange/90"
-                                        : "bg-accent-green text-white hover:bg-accent-green/90"
-                                    }`}
+                                    disabled={!canBlock}
+                                    className={className}
+                                    title={
+                                      isBooked
+                                        ? "Already booked by a player"
+                                        : isBlocked
+                                          ? m?.blockReason
+                                            ? `Blocked: ${m.blockReason}`
+                                            : "Already blocked"
+                                          : isSelected
+                                            ? "Click to deselect"
+                                            : "Click to mark for blocking"
+                                    }
                                   >
-                                    {isSelected ? "✓ Block" : "Block"}
+                                    {label}
                                   </Button>
                                 </td>
                               )
@@ -235,7 +325,6 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
                 </div>
               </div>
 
-              {/* Reason for Blocking */}
               <div>
                 <Label htmlFor="block-reason" className="text-navy font-semibold">
                   Reason for Blocking
@@ -250,7 +339,6 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
                 />
               </div>
 
-              {/* Selection Summary */}
               {selectedSlots.length > 0 && (
                 <Card className="border-orange bg-orange/5">
                   <CardContent className="p-4">
@@ -275,7 +363,6 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
             </div>
           )}
 
-          {/* Action Buttons */}
           <div className="flex gap-4 pt-4 border-t">
             <Button
               onClick={handleBlockSlots}

@@ -52,7 +52,8 @@ export function TimeSlotSelector({
   // We check if the specific court is blocked or booked
   const isCellAvailable = (slot, court) => {
     if (!slot || !court) return false;
-    
+    if (slot.isPastSlot) return false;
+
     // Check if this specific court is blocked
     if (slot.blockedCourts && slot.blockedCourts.includes(court.id)) {
       return false;
@@ -158,12 +159,16 @@ export function TimeSlotSelector({
                           // Check if this specific court is blocked or booked
                           const isBlocked = slot.blockedCourts && slot.blockedCourts.includes(court.id);
                           const isBooked = slot.bookedCourts && slot.bookedCourts.includes(court.id);
-                          
+                          const isPast = !!slot.isPastSlot;
+
                           // Determine availability per cell using both slot and court availability
-                          const available = isCellAvailable(slot, court) && !isBlocked && !isBooked;
-                          
+                          const available =
+                            !isPast && isCellAvailable(slot, court) && !isBlocked && !isBooked;
+
                           const cellLabel = isSelected
                             ? "✓ Selected"
+                            : isPast
+                            ? "Past"
                             : isBlocked
                             ? "Blocked"
                             : isBooked
@@ -174,6 +179,8 @@ export function TimeSlotSelector({
 
                           const btnClasses = isSelected
                             ? "bg-orange text-white hover:bg-orange/90"
+                            : isPast
+                            ? "bg-gray-200 text-gray-500 cursor-not-allowed"
                             : isBlocked
                             ? "bg-red-100 text-red-700 cursor-not-allowed"
                             : isBooked
@@ -195,6 +202,8 @@ export function TimeSlotSelector({
                                 title={
                                   isSelected 
                                     ? "Click to deselect" 
+                                    : isPast
+                                    ? "This time has already passed"
                                     : isBlocked 
                                     ? `Blocked: ${slot.blockReason || "Not available"}` 
                                     : isBooked 

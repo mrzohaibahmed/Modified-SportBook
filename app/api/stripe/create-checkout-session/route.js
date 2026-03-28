@@ -3,6 +3,9 @@ import Stripe from "stripe";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
+import Booking from "@/models/Booking";
+import TimeBlock from "@/models/TimeBlock";
+import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -36,6 +39,50 @@ export async function POST(request) {
     const ground = await Ground.findById(groundId).lean();
     if (!ground) {
       return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
+
+    const now = new Date();
+    for (const item of items) {
+      if (!item.startTime || !item.endTime || item.court == null) {
+        return NextResponse.json({ message: "Invalid slot data" }, { status: 400 });
+      }
+      const sh = parseSlotStartHour(item.startTime);
+      if (date === getLocalDateString(now) && sh < getFirstBookableHourForDate(date, now)) {
+        return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });
+      }
+
+      const blocked = await TimeBlock.findOne({
+        groundId,
+        date,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        court: item.court,
+        isActive: true,
+      }).lean();
+      if (blocked) {
+        return NextResponse.json({ message: "Selected slot is blocked by owner" }, { status: 409 });
+      }
+
+      const conflicting = await Booking.findOne({
+        groundId,
+        date,
+        status: { $in: ["confirmed", "pending"] },
+        $or: [
+          {
+            slots: {
+              $elemMatch: {
+                startTime: item.startTime,
+                endTime: item.endTime,
+                court: item.court,
+              },
+            },
+          },
+          { startTime: item.startTime, endTime: item.endTime, court: item.court },
+        ],
+      }).lean();
+      if (conflicting) {
+        return NextResponse.json({ message: "Selected slot is already booked" }, { status: 409 });
+      }
     }
 
     console.log("🔍 Looking up owner:", { ownerId, groundOwnerId: ground.ownerId });

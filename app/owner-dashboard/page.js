@@ -13,6 +13,7 @@ import { BlockTimeInterface } from "@/components/owner/block-time-interface"
 import { BookingsModal } from "@/components/owner/bookings-modal"
 import { ReviewsModal } from "@/components/owner/reviews-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
+import { formatDashboardDisplayName } from "@/lib/display-name"
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth()
@@ -162,6 +163,8 @@ export default function OwnerDashboard() {
           name: ground.name,
           description: ground.description,
           address: ground.address,
+          latitude: ground.latitude,
+          longitude: ground.longitude,
           price: ground.pricePerHour,
           sportType: ground.sportType,
           courts: ground.numberOfCourts,
@@ -220,8 +223,8 @@ export default function OwnerDashboard() {
               // Legacy booking format
               transformedBookings.push({
                 id: b._id,
-                playerName: b.playerId,
-                playerEmail: "",
+                playerName: b.playerName || b.playerId,
+                playerEmail: b.playerEmail || "",
                 date: b.date,
                 startTime: b.startTime,
                 endTime: b.endTime,
@@ -238,8 +241,8 @@ export default function OwnerDashboard() {
                 transformedBookings.push({
                   id: `${b._id}-${index}`,
                   bookingId: b._id,
-                  playerName: b.playerId,
-                  playerEmail: "",
+                  playerName: b.playerName || b.playerId,
+                  playerEmail: b.playerEmail || "",
                   date: b.date,
                   startTime: slot.startTime,
                   endTime: slot.endTime,
@@ -304,6 +307,8 @@ export default function OwnerDashboard() {
             name: result.ground.name,
             description: result.ground.description,
             address: result.ground.address,
+            latitude: result.ground.latitude,
+            longitude: result.ground.longitude,
             price: result.ground.pricePerHour,
             sportType: result.ground.sportType,
             courts: result.ground.numberOfCourts,
@@ -312,7 +317,11 @@ export default function OwnerDashboard() {
             isActive: result.ground.isActive,
           }
 
-          setGrounds(grounds.map((g) => (g.id === editingGround.id ? updatedGround : g)))
+          setGrounds(
+            grounds.map((g) =>
+              g.id === editingGround.id ? { ...g, ...updatedGround } : g
+            )
+          )
           setEditingGround(null)
         } else {
           console.error("Failed to update ground")
@@ -346,6 +355,8 @@ export default function OwnerDashboard() {
             name: result.ground.name,
             description: result.ground.description,
             address: result.ground.address,
+            latitude: result.ground.latitude,
+            longitude: result.ground.longitude,
             price: result.ground.pricePerHour,
             sportType: result.ground.sportType,
             courts: result.ground.numberOfCourts,
@@ -391,9 +402,16 @@ export default function OwnerDashboard() {
         if (response.ok) {
           setGrounds(grounds.filter((g) => g.id !== groundId))
         } else {
-          const errorData = await response.text()
-          console.error("Failed to delete ground:", response.status, errorData)
-          alert("Failed to delete ground. Please try again.")
+          const raw = await response.text().catch(() => "")
+          let msg = "Failed to delete ground. Please try again."
+          try {
+            const j = JSON.parse(raw)
+            if (j.message) msg = j.message
+          } catch {
+            if (raw) msg = raw
+          }
+          console.error("Failed to delete ground:", response.status, raw)
+          alert(msg)
         }
       } catch (error) {
         console.error("Error deleting ground:", error)
@@ -424,10 +442,6 @@ export default function OwnerDashboard() {
     )
   }
 
-  const handleUpdateProfile = (updatedUser) => {
-    alert(`Profile updated successfully! Name: ${updatedUser.name}, Email: ${updatedUser.email}`)
-  }
-
   const handleCancelForm = () => {
     setShowAddForm(false)
     setEditingGround(null)
@@ -449,7 +463,7 @@ export default function OwnerDashboard() {
           <div className="mb-8">
             <div className="flex justify-between items-center">
               <div>
-                <h1 className="text-3xl font-bold text-navy mb-2">{user.name}'s Dashboard</h1>
+                <h1 className="text-3xl font-bold text-navy mb-2">{formatDashboardDisplayName(user.name)}</h1>
                 <p className="text-gray-600">Manage your sports facilities, bookings and earnings</p>
               </div>
               <div className="flex gap-2">
@@ -640,7 +654,7 @@ export default function OwnerDashboard() {
 
 
       {showEditProfile && user && (
-        <EditProfileModal user={user} onUpdateProfile={handleUpdateProfile} onClose={() => setShowEditProfile(false)} />
+        <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
       )}
     </div>
   )

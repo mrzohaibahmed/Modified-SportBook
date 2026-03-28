@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,17 +8,31 @@ import { Badge } from "@/components/ui/badge"
 export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
+  const images = useMemo(
+    () => (ground?.images || []).filter((u) => u && String(u).trim()),
+    [ground?.images]
+  )
+
+  useEffect(() => {
+    if (!isOpen) return
+    const len = images.length
+    setCurrentImageIndex((i) => {
+      if (len <= 0) return 0
+      return Math.min(Math.max(0, i), len - 1)
+    })
+  }, [isOpen, images])
+
   if (!isOpen) return null
 
-  const currentImage = ground.images[currentImageIndex] || "/placeholder.svg"
-  const hasMultipleImages = ground.images.length > 1
+  const currentImage = images[currentImageIndex] || "/placeholder.svg"
+  const hasMultipleImages = images.length > 1
 
   const handlePrevImage = () => {
-    setCurrentImageIndex((prev) => (prev === 0 ? ground.images.length - 1 : prev - 1))
+    setCurrentImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))
   }
 
   const handleNextImage = () => {
-    setCurrentImageIndex((prev) => (prev === ground.images.length - 1 ? 0 : prev + 1))
+    setCurrentImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))
   }
 
   const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -54,7 +68,7 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
             {/* Image Counter */}
             {hasMultipleImages && (
               <div className="absolute bottom-4 right-4 bg-black/60 text-white px-3 py-1 rounded-full text-sm">
-                {currentImageIndex + 1} / {ground.images.length}
+                {images.length === 0 ? 0 : currentImageIndex + 1} / {images.length}
               </div>
             )}
 
@@ -95,9 +109,9 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-gray-600">Gallery</p>
                 <div className="flex gap-2 overflow-x-auto pb-2">
-                  {ground.images.map((image, index) => (
+                  {images.map((image, index) => (
                     <button
-                      key={index}
+                      key={`${image}-${index}`}
                       onClick={() => setCurrentImageIndex(index)}
                       className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
                         index === currentImageIndex ? "border-orange" : "border-gray-300 hover:border-orange"

@@ -11,6 +11,7 @@ import { FavoritesSection } from "@/components/player/favorites-section"
 import { MyBookings } from "@/components/player/my-bookings"
 import { ReviewModal } from "@/components/player/review-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
+import { formatDashboardDisplayName } from "@/lib/display-name"
 import { Button } from "@/components/ui/button"
 
 export default function PlayerDashboard() {
@@ -230,7 +231,7 @@ export default function PlayerDashboard() {
           <div className="mb-8">
             <div className="flex justify-between items-center">
               <div>
-                <h1 className="text-3xl font-bold text-navy mb-2">{user.name}'s Dashboard</h1>
+                <h1 className="text-3xl font-bold text-navy mb-2">{formatDashboardDisplayName(user.name)}</h1>
                 <p className="text-gray-600">Manage your favorites and bookings</p>
               </div>
               <Button
@@ -319,11 +320,7 @@ export default function PlayerDashboard() {
 
       {/* Edit Profile Modal */}
       {showEditProfile && user && (
-        <EditProfileModal
-          user={user}
-          onUpdateProfile={handleUpdateProfile}
-          onClose={() => setShowEditProfile(false)}
-        />
+        <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
       )}
     </div>
   )
