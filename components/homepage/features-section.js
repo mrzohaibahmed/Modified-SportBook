@@ -1,3 +1,6 @@
+"use client"
+
+import { motion } from "framer-motion"
 import { Card, CardContent } from "@/components/ui/card"
 
 const features = [
@@ -24,29 +27,52 @@ const features = [
   },
 ]
 
+const item = {
+  hidden: { opacity: 0, y: 20 },
+  show: (i) => ({
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.08, duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  }),
+}
+
 export function FeaturesSection() {
   return (
-    <section className="py-20 bg-muted-gray">
+    <motion.section
+      className="bg-muted-gray py-20"
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.5 }}
+    >
       <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl font-bold text-navy mb-4">Why Choose SportBook?</h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+        <motion.div
+          className="mb-16 text-center"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.45 }}
+        >
+          <h2 className="mb-4 text-4xl font-bold tracking-tight text-navy md:text-5xl">Why Choose SportBook?</h2>
+          <p className="mx-auto max-w-2xl text-xl text-gray-600">
             We make it easy to find and book the perfect sports facility for your game
           </p>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {features.map((feature, index) => (
-            <Card key={index} className="text-center hover:shadow-lg transition-shadow duration-300">
-              <CardContent className="p-6">
-                <div className="text-4xl mb-4">{feature.icon}</div>
-                <h3 className="text-xl font-semibold text-navy mb-3">{feature.title}</h3>
-                <p className="text-gray-600">{feature.description}</p>
-              </CardContent>
-            </Card>
+            <motion.div key={index} custom={index} variants={item} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-40px" }}>
+              <Card className="h-full rounded-xl border border-gray-200/80 bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <CardContent className="p-6 text-center">
+                  <div className="mb-4 text-4xl">{feature.icon}</div>
+                  <h3 className="mb-3 text-xl font-semibold text-navy">{feature.title}</h3>
+                  <p className="text-gray-600">{feature.description}</p>
+                </CardContent>
+              </Card>
+            </motion.div>
           ))}
         </div>
       </div>
-    </section>
+    </motion.section>
   )
 }

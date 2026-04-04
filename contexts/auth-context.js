@@ -174,10 +174,8 @@
 // const resetPassword = async (email) => {
 //   try {
 //     await sendPasswordResetEmail(auth, email)
-//     alert("Password reset email sent! Check your inbox.")
 //   } catch (error) {
 //     console.error("Password Reset Error:", error)
-//     alert(error.message || "Failed to send reset email.")
 //   }
 // }
 
@@ -240,6 +238,7 @@ import {
   sendPasswordResetEmail,
   sendEmailVerification,
 } from "firebase/auth";
+import { showError, showSuccess } from "@/lib/toast";
 
 const AuthContext = createContext(undefined);
 
@@ -282,7 +281,14 @@ export function AuthProvider({ children }) {
     });
 
     if (!res.ok) {
-      throw new Error("Failed to save user in MongoDB");
+      let detail = "Failed to save user in MongoDB";
+      try {
+        const errBody = await res.json();
+        if (errBody?.message) detail = errBody.message;
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new Error(detail);
     }
 
     return res.json();
@@ -340,7 +346,9 @@ export function AuthProvider({ children }) {
       } catch (signOutError) {
         // Ignore signout errors
       }
-      throw new Error(error.message || "Signup failed. Please try again.");
+      const wrapped = new Error(error.message || "Signup failed. Please try again.");
+      if (error?.code) wrapped.code = error.code;
+      throw wrapped;
     } finally {
       setIsLoading(false);
     }
@@ -427,10 +435,12 @@ export function AuthProvider({ children }) {
   const resetPassword = async (email) => {
     try {
       await sendPasswordResetEmail(auth, email);
-      alert("Password reset email sent! Check your inbox.");
+      showSuccess("Password reset email sent! Check your inbox.");
+      return true;
     } catch (error) {
       console.error("Password Reset Error:", error);
-      alert(error.message || "Failed to send password reset email.");
+      showError(error?.message || "Failed to send password reset email.");
+      return false;
     }
   };
 
@@ -547,18 +557,18 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ 
-        user, 
-        signup, 
-        login, 
-        logout, 
-        resetPassword, 
+      value={{
+        user,
+        signup,
+        login,
+        logout,
+        resetPassword,
         resendVerificationEmail,
         updateUserName,
-        isLoading 
+        isLoading,
       }}
     >
-      {!isLoading && children}
+      {children}
     </AuthContext.Provider>
   );
 }

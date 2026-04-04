@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-12 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-28 pb-12 sm:pt-[7.25rem] sm:pb-12">
         <div className="container mx-auto px-4 max-w-4xl">
           <Card>
             <CardHeader className="bg-navy text-white rounded-t-lg">

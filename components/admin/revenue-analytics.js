@@ -8,6 +8,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  ResponsiveContainer,
+} from "recharts";
+import { motion } from "framer-motion";
 
 /**
  * @typedef {Object} RevenueData
@@ -57,9 +73,82 @@ export function RevenueAnalytics() {
     totalRevenue > 0
       ? Math.round((totalSystemCommission / totalRevenue) * 100)
       : Math.round(commissionRate * 100);
+  const ownerPercentage = 100 - commissionPercentage;
+
+  const formatMonth = (value) => {
+    if (!value || typeof value !== "string") return value;
+    const [y, m] = value.split("-");
+    const monthIndex = Number(m) - 1;
+    const dt = new Date(Number(y), monthIndex, 1);
+    if (Number.isNaN(dt.getTime())) return value;
+    return dt.toLocaleString("en-US", { month: "short" });
+  };
+
+  const formatCurrency = (value) => `PKR ${Number(value || 0).toLocaleString("en-US")}`;
+  const formatCurrencyCompact = (value) =>
+    `PKR ${Number(value || 0).toLocaleString("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    })}`;
+
+  const monthlyData = rows.map((item) => ({
+    ...item,
+    avgBookingValue:
+      item.bookings > 0 ? Math.round(item.totalRevenue / item.bookings) : 0,
+  }));
+
+  const distributionData = [
+    {
+      name: "Owner Earnings",
+      value: totalOwnerEarnings,
+      percentage: ownerPercentage,
+      color: "#22c55e",
+    },
+    {
+      name: "System Commission",
+      value: totalSystemCommission,
+      percentage: commissionPercentage,
+      color: "#f97316",
+    },
+  ];
+
+  const chartCardClass =
+    "rounded-xl border border-gray-200 shadow-sm bg-white transition-shadow duration-300 hover:shadow-md";
+  const [activePieIndex, setActivePieIndex] = useState(null);
+  const [activeBarIndex, setActiveBarIndex] = useState(null);
+
+  const containerVariants = {
+    hidden: {},
+    show: {
+      transition: {
+        staggerChildren: 0.2,
+      },
+    },
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, y: 16 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.85, ease: "easeInOut" },
+    },
+  };
+
+  const tooltipStyle = {
+    borderRadius: "10px",
+    border: "1px solid #e5e7eb",
+    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)",
+    transition: "all 260ms ease-in-out",
+  };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+    >
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -129,123 +218,231 @@ export function RevenueAnalytics() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Monthly Revenue Breakdown</CardTitle>
-          <CardDescription>
-            Revenue distribution for the last {rows.length} months
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b">
-                <tr>
-                  <th className="text-left py-3 px-4 font-semibold">Month</th>
-                  <th className="text-left py-3 px-4 font-semibold">
-                    Total Revenue
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold">
-                    System Commission ({Math.round(commissionRate * 100)}%)
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold">
-                    Owner Earnings ({100 - Math.round(commissionRate * 100)}%)
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold">
-                    Bookings
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold">
-                    Avg Per Booking
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((data, index) => (
-                  <tr key={index} className="border-b hover:bg-gray-50">
-                    <td className="py-3 px-4 font-medium">{data.month}</td>
-                    <td className="py-3 px-4">
-                      <span className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold">
-                        PKR {(data.totalRevenue / 1000).toFixed(0)}K
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="bg-orange-100 text-orange px-3 py-1 rounded-full text-xs font-semibold">
-                        PKR {(data.systemCommission / 1000).toFixed(0)}K
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-semibold">
-                        PKR {(data.ownerEarnings / 1000).toFixed(0)}K
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">{data.bookings}</td>
-                    <td className="py-3 px-4">
-                      PKR{" "}
-                      {data.bookings > 0
-                        ? Math.round(data.totalRevenue / data.bookings)
-                        : 0}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <motion.div variants={cardVariants}>
+          <Card className={chartCardClass}>
+          <CardHeader>
+            <CardTitle>Monthly Revenue Trends</CardTitle>
+            <CardDescription>
+              Total revenue, owner earnings and system commission by month
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[320px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthlyData} margin={{ top: 8, right: 20, left: 10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="month" tickFormatter={formatMonth} />
+                  <YAxis tickFormatter={formatCurrencyCompact} width={75} />
+                  <Tooltip
+                    formatter={(val, name) => [formatCurrency(val), name]}
+                    labelFormatter={(label) => formatMonth(label)}
+                    contentStyle={tooltipStyle}
+                    cursor={{ stroke: "#cbd5e1", strokeDasharray: "4 4" }}
+                  />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="totalRevenue"
+                    name="Total Revenue"
+                    stroke="#0f172a"
+                    strokeWidth={3}
+                    dot={{ r: 3, strokeWidth: 2, stroke: "#0f172a", fill: "#fff" }}
+                    activeDot={{ r: 7, strokeWidth: 2, stroke: "#0f172a", fill: "#fff" }}
+                    isAnimationActive
+                    animationDuration={1700}
+                    animationBegin={220}
+                    animationEasing="ease-in-out"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="ownerEarnings"
+                    name="Owner Earnings"
+                    stroke="#22c55e"
+                    strokeWidth={2.5}
+                    dot={{ r: 2.5, strokeWidth: 2, stroke: "#22c55e", fill: "#fff" }}
+                    activeDot={{ r: 6, strokeWidth: 2, stroke: "#22c55e", fill: "#fff" }}
+                    isAnimationActive
+                    animationDuration={1850}
+                    animationBegin={420}
+                    animationEasing="ease-in-out"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="systemCommission"
+                    name="System Commission"
+                    stroke="#f97316"
+                    strokeWidth={2.5}
+                    dot={{ r: 2.5, strokeWidth: 2, stroke: "#f97316", fill: "#fff" }}
+                    activeDot={{ r: 6, strokeWidth: 2, stroke: "#f97316", fill: "#fff" }}
+                    isAnimationActive
+                    animationDuration={2000}
+                    animationBegin={620}
+                    animationEasing="ease-in-out"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+          </Card>
+        </motion.div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Revenue Summary</CardTitle>
-          <CardDescription>Recent performance overview</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-4 border-b">
-                <span className="text-gray-600">Total Revenue</span>
-                <span className="text-2xl font-bold text-green-600">
-                  PKR {(totalRevenue / 100000).toFixed(2)}L
-                </span>
-              </div>
-              <div className="flex items-center justify-between pb-4 border-b">
-                <span className="text-gray-600">Commission Rate</span>
-                <span className="text-lg font-bold">
-                  {Math.round(commissionRate * 100)}%
-                </span>
-              </div>
-              <div className="flex items-center justify-between pb-4">
-                <span className="text-gray-600">Owner Rate</span>
-                <span className="text-lg font-bold">
-                  {100 - Math.round(commissionRate * 100)}%
-                </span>
-              </div>
+        <motion.div variants={cardVariants}>
+          <Card className={chartCardClass}>
+          <CardHeader>
+            <CardTitle>Revenue Distribution</CardTitle>
+            <CardDescription>
+              Owner share vs system commission
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[320px] w-full px-2 md:px-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart margin={{ top: 12, right: 12, bottom: 12, left: 12 }}>
+                  <Pie
+                    data={distributionData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={92}
+                    innerRadius={56}
+                    paddingAngle={3}
+                    label={({ percentage }) => `${percentage}%`}
+                    labelLine={false}
+                    isAnimationActive
+                    animationDuration={2400}
+                    animationBegin={500}
+                    animationEasing="ease-in-out"
+                    startAngle={450}
+                    endAngle={90}
+                    onMouseEnter={(_, index) => setActivePieIndex(index)}
+                    onMouseLeave={() => setActivePieIndex(null)}
+                  >
+                    {distributionData.map((entry, index) => (
+                      <Cell
+                        key={entry.name}
+                        fill={entry.color}
+                        stroke={activePieIndex === index ? "#0f172a" : "transparent"}
+                        strokeWidth={activePieIndex === index ? 2 : 0}
+                        style={{
+                          transform: activePieIndex === index ? "scale(1.03)" : "scale(1)",
+                          transformOrigin: "center",
+                          transition: "all 280ms ease-in-out",
+                          filter: activePieIndex === index ? "brightness(1.02)" : "none",
+                        }}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(val) => formatCurrency(val)} contentStyle={tooltipStyle} />
+                  <Legend
+                    verticalAlign="bottom"
+                    align="center"
+                    formatter={(value, _entry, idx) =>
+                      `${value} (${distributionData[idx]?.percentage ?? 0}%)`
+                    }
+                    wrapperStyle={{ paddingTop: 8 }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-4 border-b">
-                <span className="text-gray-600">
-                  System Commission Earned
-                </span>
-                <span className="text-2xl font-bold text-orange">
-                  PKR {(totalSystemCommission / 100000).toFixed(2)}L
-                </span>
-              </div>
-              <div className="flex items-center justify-between pb-4 border-b">
-                <span className="text-gray-600">
-                  Owner Earnings Distributed
-                </span>
-                <span className="text-lg font-bold">
-                  PKR {(totalOwnerEarnings / 100000).toFixed(2)}L
-                </span>
-              </div>
-              <div className="flex items-center justify-between pb-4">
-                <span className="text-gray-600">Total Transactions</span>
-                <span className="text-lg font-bold">{totalBookings}</span>
-              </div>
+          </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div variants={cardVariants}>
+          <Card className={chartCardClass}>
+          <CardHeader>
+            <CardTitle>Monthly Bookings</CardTitle>
+            <CardDescription>
+              Number of completed booking transactions each month
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[320px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyData} margin={{ top: 8, right: 20, left: 10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="month" tickFormatter={formatMonth} />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip
+                    formatter={(val) => [val, "Bookings"]}
+                    labelFormatter={(label) => formatMonth(label)}
+                    contentStyle={tooltipStyle}
+                  />
+                  <Legend />
+                  <Bar
+                    dataKey="bookings"
+                    name="Bookings"
+                    fill="#60a5fa"
+                    radius={[8, 8, 0, 0]}
+                    isAnimationActive
+                    animationDuration={1700}
+                    animationBegin={700}
+                    animationEasing="ease-in-out"
+                    onMouseEnter={(_, index) => setActiveBarIndex(index)}
+                    onMouseLeave={() => setActiveBarIndex(null)}
+                  >
+                    {monthlyData.map((entry, index) => (
+                      <Cell
+                        key={`bar-${entry.month}`}
+                        fill={activeBarIndex === index ? "#3b82f6" : "#60a5fa"}
+                        style={{
+                          transition: "all 260ms ease-in-out",
+                          filter: activeBarIndex === index ? "brightness(1.05)" : "none",
+                        }}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div variants={cardVariants}>
+          <Card className={chartCardClass}>
+          <CardHeader>
+            <CardTitle>Average Booking Value Trend</CardTitle>
+            <CardDescription>
+              Average PKR value per booking across months
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[320px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthlyData} margin={{ top: 8, right: 20, left: 10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="month" tickFormatter={formatMonth} />
+                  <YAxis tickFormatter={formatCurrencyCompact} width={75} />
+                  <Tooltip
+                    formatter={(val) => [formatCurrency(val), "Avg Booking Value"]}
+                    labelFormatter={(label) => formatMonth(label)}
+                    contentStyle={tooltipStyle}
+                    cursor={{ stroke: "#cbd5e1", strokeDasharray: "4 4" }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="avgBookingValue"
+                    name="Avg Booking Value"
+                    stroke="#8b5cf6"
+                    strokeWidth={2.5}
+                    dot={{ r: 3, strokeWidth: 2, stroke: "#8b5cf6", fill: "#fff" }}
+                    activeDot={{ r: 7, strokeWidth: 2, stroke: "#8b5cf6", fill: "#fff" }}
+                    isAnimationActive
+                    animationDuration={1800}
+                    animationBegin={760}
+                    animationEasing="ease-in-out"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </motion.div>
   );
 }
 

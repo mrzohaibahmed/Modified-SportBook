@@ -180,7 +180,7 @@ export default function GroundsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-8 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
         <div className="container mx-auto px-4">
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-navy mb-2">Browse Sports Grounds</h1>

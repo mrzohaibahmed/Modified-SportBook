@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { showError, showSuccess, showWarning } from "@/lib/toast"
 
 export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBlockSlots, onClose }) {
   const [selectedDate, setSelectedDate] = useState("")
@@ -14,6 +16,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
   const [blockReason, setBlockReason] = useState("")
   const [slotMeta, setSlotMeta] = useState({})
   const [refreshNonce, setRefreshNonce] = useState(0)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   const courtsKey = useMemo(() => courts.map((c) => c.id).join(","), [courts])
 
@@ -127,15 +130,15 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
 
   const handleBlockSlots = async () => {
     if (!selectedDate) {
-      alert("Please select a date")
+      showWarning("Please select a date")
       return
     }
     if (selectedSlots.length === 0) {
-      alert("Please select at least one slot to block")
+      showWarning("Please select at least one slot to block")
       return
     }
     if (!blockReason.trim()) {
-      alert("Please provide a reason for blocking")
+      showWarning("Please provide a reason for blocking")
       return
     }
 
@@ -185,7 +188,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
       }
 
       if (errorCount === 0) {
-        alert(`Successfully blocked ${successCount} slot(s)!`)
+        showSuccess(`Successfully blocked ${successCount} slot(s)!`)
         onBlockSlots({
           groundId,
           date: selectedDate,
@@ -199,28 +202,40 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
         setBlockReason("")
         setRefreshNonce((n) => n + 1)
       } else if (successCount > 0) {
-        alert(`Partially successful: ${successCount} slot(s) blocked, ${errorCount} failed.`)
+        showWarning(`Partially successful: ${successCount} slot(s) blocked, ${errorCount} failed.`)
         setRefreshNonce((n) => n + 1)
       } else {
-        alert(`Failed to block slots. Please try again.`)
+        showError("Failed to block slots. Please try again.")
       }
     } catch (err) {
       console.error("Error blocking slots:", err)
-      alert("Failed to block slots. Please try again.")
+      showError("Failed to block slots. Please try again.")
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-      <Card className="w-full max-w-6xl my-8">
-        <CardHeader className="bg-navy text-white rounded-t-lg">
+    <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto">
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Block selected slots?"
+        description="Booked and already-blocked slots will be skipped. This action affects availability for players."
+        confirmText="Block slots"
+        confirmVariantClassName="bg-orange hover:bg-orange/90 text-white"
+        onConfirm={async () => {
+          setConfirmOpen(false)
+          await handleBlockSlots()
+        }}
+      />
+      <Card className="w-full max-w-6xl max-h-[90vh] mt-8 mb-8 flex flex-col">
+        <CardHeader className="bg-navy text-white rounded-t-lg sticky top-0 z-10">
           <CardTitle>Block Time Slots - {groundName}</CardTitle>
           <p className="text-sm text-gray-200 mt-2">
             Booked and blocked cells are shown and cannot be blocked again. Green cells can be blocked.
           </p>
         </CardHeader>
 
-        <CardContent className="p-6 space-y-6">
+        <CardContent className="p-6 space-y-6 overflow-y-auto">
           <div>
             <Label htmlFor="block-date" className="text-navy font-semibold">
               Select Date
@@ -365,7 +380,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
 
           <div className="flex gap-4 pt-4 border-t">
             <Button
-              onClick={handleBlockSlots}
+              onClick={() => setConfirmOpen(true)}
               className="flex-1 bg-orange hover:bg-orange/90 text-white"
               disabled={!selectedDate || selectedSlots.length === 0 || !blockReason.trim()}
             >

@@ -57,7 +57,7 @@ export default function PaymentSuccessPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center">
+        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
           <div className="text-center text-gray-600">Finalizing your booking...</div>
         </main>
         <Footer />
@@ -100,7 +100,7 @@ export default function PaymentSuccessPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-8 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
         <div className="container mx-auto px-4">
           <BookingConfirmation
             bookingId={booking._id}

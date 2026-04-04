@@ -13,7 +13,9 @@ import { BlockTimeInterface } from "@/components/owner/block-time-interface"
 import { BookingsModal } from "@/components/owner/bookings-modal"
 import { ReviewsModal } from "@/components/owner/reviews-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDashboardDisplayName } from "@/lib/display-name"
+import { showError, showSuccess, showWarning } from "@/lib/toast"
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth()
@@ -29,6 +31,7 @@ export default function OwnerDashboard() {
   const [stripeStatus, setStripeStatus] = useState(null)
   const [stripeLoading, setStripeLoading] = useState(false)
   const [dynamicPricingEnabled, setDynamicPricingEnabled] = useState(false)
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, groundId: null })
 
   // Ref for smooth scrolling to Add Ground form
   const formRef = useRef(null)
@@ -78,7 +81,7 @@ export default function OwnerDashboard() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(data.message || "Failed to start Stripe onboarding")
+        showError(data.message || "Failed to start Stripe onboarding")
         return
       }
       if (data.url) {
@@ -86,7 +89,7 @@ export default function OwnerDashboard() {
       }
     } catch (e) {
       console.error("Stripe onboarding failed", e)
-      alert("Stripe onboarding failed. Check console.")
+      showError("Stripe onboarding failed. Please try again.")
     } finally {
       setStripeLoading(false)
     }
@@ -103,7 +106,7 @@ export default function OwnerDashboard() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(data.message || "Failed to open Stripe dashboard")
+        showError(data.message || "Failed to open Stripe dashboard")
         return
       }
       if (data.url) {
@@ -111,7 +114,7 @@ export default function OwnerDashboard() {
       }
     } catch (e) {
       console.error("Stripe dashboard link failed", e)
-      alert("Failed to open Stripe dashboard. Check console.")
+      showError("Failed to open Stripe dashboard. Please try again.")
     } finally {
       setStripeLoading(false)
     }
@@ -129,13 +132,13 @@ export default function OwnerDashboard() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(data.message || "Failed to update dynamic pricing")
+        showError(data.message || "Failed to update dynamic pricing")
         // revert toggle on failure
         setDynamicPricingEnabled(!next)
       }
     } catch (e) {
       console.error("Failed to update dynamic pricing", e)
-      alert("Failed to update dynamic pricing. Check console.")
+      showError("Failed to update dynamic pricing. Please try again.")
       setDynamicPricingEnabled(!next)
     }
   }
@@ -325,7 +328,7 @@ export default function OwnerDashboard() {
           setEditingGround(null)
         } else {
           console.error("Failed to update ground")
-          alert("Failed to update ground. Please try again.")
+          showError("Failed to update ground. Please try again.")
         }
       } else {
         // Add new ground
@@ -367,13 +370,13 @@ export default function OwnerDashboard() {
           setGrounds([...grounds, newGround])
         } else {
           console.error("Failed to add ground")
-          alert("Failed to add ground. Please try again.")
+          showError("Failed to add ground. Please try again.")
         }
       }
       setShowAddForm(false)
     } catch (error) {
       console.error("Error saving ground:", error)
-      alert("An error occurred while saving the ground. Please try again.")
+      showError("An error occurred while saving the ground. Please try again.")
     }
   }
 
@@ -389,34 +392,40 @@ export default function OwnerDashboard() {
 
   const handleDeleteGround = async (groundId) => {
     if (!groundId) {
-      alert("Error: Ground ID is missing. Please try again.")
+      showError("Error: Ground ID is missing. Please try again.")
       return
     }
+    setDeleteDialog({ open: true, groundId })
+  }
 
-    if (confirm("Are you sure you want to delete this ground?")) {
-      try {
-        const response = await fetch(`/api/grounds?id=${groundId}`, {
-          method: "DELETE",
-        })
+  const confirmDeleteGround = async () => {
+    const groundId = deleteDialog.groundId
+    if (!groundId) return
+    try {
+      const response = await fetch(`/api/grounds?id=${groundId}`, {
+        method: "DELETE",
+      })
 
-        if (response.ok) {
-          setGrounds(grounds.filter((g) => g.id !== groundId))
-        } else {
-          const raw = await response.text().catch(() => "")
-          let msg = "Failed to delete ground. Please try again."
-          try {
-            const j = JSON.parse(raw)
-            if (j.message) msg = j.message
-          } catch {
-            if (raw) msg = raw
-          }
-          console.error("Failed to delete ground:", response.status, raw)
-          alert(msg)
+      if (response.ok) {
+        setGrounds(grounds.filter((g) => g.id !== groundId))
+        showSuccess("Ground deleted")
+      } else {
+        const raw = await response.text().catch(() => "")
+        let msg = "Failed to delete ground. Please try again."
+        try {
+          const j = JSON.parse(raw)
+          if (j.message) msg = j.message
+        } catch {
+          if (raw) msg = raw
         }
-      } catch (error) {
-        console.error("Error deleting ground:", error)
-        alert("An error occurred while deleting the ground. Please try again.")
+        console.error("Failed to delete ground:", response.status, raw)
+        showError(msg)
       }
+    } catch (error) {
+      console.error("Error deleting ground:", error)
+      showError("An error occurred while deleting the ground. Please try again.")
+    } finally {
+      setDeleteDialog({ open: false, groundId: null })
     }
   }
 
@@ -437,8 +446,8 @@ export default function OwnerDashboard() {
 
   const handleTimeBlock = (blockData) => {
     const slotCount = blockData.slots?.length || 0
-    alert(
-      `${slotCount} time slot${slotCount > 1 ? "s" : ""} blocked successfully for ${blockData.date}. Reason: ${blockData.reason}`
+    showSuccess(
+      `${slotCount} time slot${slotCount > 1 ? "s" : ""} blocked successfully for ${blockData.date}.`
     )
   }
 
@@ -457,8 +466,16 @@ export default function OwnerDashboard() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <ConfirmDialog
+        open={deleteDialog.open}
+        onOpenChange={(open) => setDeleteDialog((s) => ({ ...s, open }))}
+        title="Delete ground?"
+        description="This action cannot be undone."
+        confirmText="Delete"
+        onConfirm={confirmDeleteGround}
+      />
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-8 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
         <div className="container mx-auto px-4">
           <div className="mb-8">
             <div className="flex justify-between items-center">

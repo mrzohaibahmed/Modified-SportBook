@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/contexts/auth-context"
+import { showError } from "@/lib/toast"
 
 export function EditProfileModal({ user, onClose }) {
   const { updateUserName } = useAuth()
@@ -23,7 +24,7 @@ export function EditProfileModal({ user, onClose }) {
       await updateUserName(formData.name)
       onClose()
     } catch (err) {
-      alert(err?.message || "Could not update profile.")
+      showError(err?.message || "Could not update profile.")
     } finally {
       setSaving(false)
     }

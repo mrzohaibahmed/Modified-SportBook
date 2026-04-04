@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MapSelectorModal } from "@/components/map/MapSelectorModal"
 import { MapPin } from "lucide-react"
+import { showWarning } from "@/lib/toast"
 
 export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   const [formData, setFormData] = useState({
@@ -49,7 +50,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   e.preventDefault();
 
   if (!formData.name || !formData.address || !formData.price || !formData.sportType) {
-    alert("Please fill all required fields (Name, Address, Sport Type, Price per hour).");
+    showWarning("Please fill all required fields (Name, Address, Sport Type, Price per hour).")
     return;
   }
 

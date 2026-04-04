@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { showWarning } from "@/lib/toast"
 
 // Empty star (outline, gray)
 const StarEmpty = () => (
@@ -31,7 +32,7 @@ export function ReviewModal({ groundId, groundName, bookingId, onSubmitReview, o
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (rating === 0) {
-      alert("Please select a rating (1-5 stars)")
+      showWarning("Please select a rating (1-5 stars)")
       return
     }
     setIsSubmitting(true)

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { showError, showSuccess } from "@/lib/toast"
 
 export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose }) {
   const [blockData, setBlockData] = useState({
@@ -59,12 +60,13 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
 
       if (!response.ok) {
         const errorData = await response.json()
-        alert(`Failed to block time: ${errorData.message}`)
+        showError(errorData?.message ? `Failed to block time: ${errorData.message}` : "Failed to block time.")
         return
       }
 
       const result = await response.json()
       console.log("✅ Time blocked successfully:", result)
+      showSuccess("Time blocked successfully")
 
       onBlock({
         groundId,
@@ -78,7 +80,7 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
       onClose()
     } catch (err) {
       console.error("❌ Failed to block time:", err)
-      alert("Failed to block time. Please try again.")
+      showError("Failed to block time. Please try again.")
     }
   }
 

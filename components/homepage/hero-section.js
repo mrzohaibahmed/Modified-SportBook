@@ -1,8 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
+import { MapPin, Sparkles } from "lucide-react"
 
 const backgroundImages = [
   "/images/sports-field-night.jpg",
@@ -16,32 +18,27 @@ export function HeroSection() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const [currentSportIndex, setCurrentSportIndex] = useState(0)
 
-  // Change background image every 4 seconds
   useEffect(() => {
     const imageInterval = setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % backgroundImages.length)
     }, 4000)
-
     return () => clearInterval(imageInterval)
   }, [])
 
-  // Change sport text every 3 seconds
   useEffect(() => {
     const sportInterval = setInterval(() => {
       setCurrentSportIndex((prev) => (prev + 1) % sports.length)
     }, 3000)
-
     return () => clearInterval(sportInterval)
   }, [])
 
   return (
-    <section className="relative h-screen flex items-center overflow-hidden">
-      {/* Background Images */}
+    <section className="relative flex h-screen items-center overflow-hidden">
       <div className="absolute inset-0">
         {backgroundImages.map((image, index) => (
           <div
             key={index}
-            className={`absolute inset-0 transition-all duration-2000 ease-in-out transform ${
+            className={`absolute inset-0 transition-all duration-[2000ms] ease-in-out ${
               index === currentImageIndex ? "opacity-100 scale-100" : "opacity-0 scale-105"
             }`}
             style={{
@@ -51,31 +48,38 @@ export function HeroSection() {
             }}
           />
         ))}
-        {/* Dark overlay for better text readability */}
-        <div className="absolute inset-0 bg-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/50 to-black/65" />
+        <div className="absolute inset-0 bg-black/25" />
       </div>
 
-      {/* Hero Content */}
-      <div className="relative z-10 text-white px-4 w-full">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center">
-            <h1 className="text-5xl md:text-7xl font-bold mb-4 slide-in-delayed">
+      <div className="relative z-10 w-full px-4 pt-16 text-white sm:pt-[4.25rem]">
+        <div className="mx-auto max-w-7xl">
+          <motion.div
+            className="text-center"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <h1 className="mb-4 text-5xl font-bold tracking-wide drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)] md:text-6xl lg:text-7xl">
               Play Any Sport,{" "}
-              <span className="text-orange inline-block min-w-[280px] transition-all duration-500 ease-in-out">
+              <span className="inline-block min-w-[200px] text-orange transition-all duration-500 ease-in-out sm:min-w-[280px]">
                 {sports[currentSportIndex]}
               </span>
             </h1>
-            <h2 className="text-4xl md:text-6xl font-semibold mb-8 slide-in-delayed-2">Book Online</h2>
-            <p className="text-xl md:text-2xl mb-12 text-gray-200 max-w-xl mx-auto slide-in-delayed-3">
+            <h2 className="mb-8 text-4xl font-bold tracking-wide drop-shadow-[0_2px_16px_rgba(0,0,0,0.4)] md:text-5xl lg:text-6xl">
+              Book Online
+            </h2>
+            <p className="mx-auto mb-12 max-w-xl text-center text-lg leading-relaxed text-gray-100 drop-shadow-md md:text-xl md:leading-relaxed">
               Discover and book premium indoor sports facilities in your area. From cricket to tennis, find your perfect
               court today.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 slide-in-delayed-4 justify-center">
+            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link href="/grounds">
                 <Button
                   size="lg"
-                  className="bg-orange hover:bg-orange/90 text-white px-8 py-4 text-lg transition-all duration-300 hover:scale-105"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-orange px-8 py-6 text-lg font-semibold text-white shadow-lg shadow-orange/35 transition-all duration-300 ease-in-out hover:scale-105 hover:bg-orange/90 hover:shadow-xl hover:shadow-orange/45"
                 >
+                  <MapPin className="h-5 w-5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5" />
                   Browse Grounds
                 </Button>
               </Link>
@@ -83,19 +87,19 @@ export function HeroSection() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="border-white text-white hover:bg-white hover:text-navy px-8 py-4 text-lg bg-transparent transition-all duration-300 hover:scale-105"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/90 bg-white/5 px-8 py-6 text-lg font-semibold text-white backdrop-blur-sm transition-all duration-300 ease-in-out hover:scale-105 hover:border-white hover:bg-white hover:text-navy hover:shadow-lg"
                 >
+                  <Sparkles className="h-5 w-5 shrink-0 transition-transform duration-300 group-hover:rotate-12" />
                   Get Started
                 </Button>
               </Link>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 text-white animate-bounce">
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-white/90 animate-bounce">
+        <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
         </svg>
       </div>

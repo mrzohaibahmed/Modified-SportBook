@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { motion } from "framer-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -96,18 +97,27 @@ export function PopularGrounds() {
   }
 
   return (
-    <section className="py-20 bg-white">
+    <motion.section
+      className="bg-white py-20"
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.45 }}
+    >
       <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl font-bold text-navy mb-4">Popular Grounds</h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+        <div className="mb-16 text-center">
+          <h2 className="mb-4 text-4xl font-bold tracking-tight text-navy md:text-5xl">Popular Grounds</h2>
+          <p className="mx-auto max-w-2xl text-xl text-gray-600">
             Discover the most booked sports facilities in your area
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
           {popularGrounds.map((ground) => (
-            <Card key={ground.id} className="overflow-hidden hover:shadow-xl transition-shadow duration-300">
+            <Card
+              key={ground.id}
+              className="overflow-hidden rounded-xl border border-gray-100 shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+            >
               <div className="relative">
                 <img src={ground.image || "/placeholder.svg"} alt={ground.name} className="w-full h-48 object-cover" />
                 <Badge className="absolute top-3 left-3 bg-orange text-white">{ground.sport}</Badge>
@@ -132,18 +142,18 @@ export function PopularGrounds() {
           ))}
         </div>
 
-        <div className="text-center mt-12">
+        <div className="mt-12 text-center">
           <Link href="/grounds">
             <Button
               size="lg"
               variant="outline"
-              className="border-navy text-navy hover:bg-navy hover:text-white bg-transparent"
+              className="rounded-xl border-2 border-navy bg-transparent text-navy transition-all duration-300 ease-in-out hover:scale-105 hover:bg-navy hover:text-white hover:shadow-md"
             >
               View All Grounds
             </Button>
           </Link>
         </div>
       </div>
-    </section>
+    </motion.section>
   )
 }

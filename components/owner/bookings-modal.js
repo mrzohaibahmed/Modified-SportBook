@@ -4,12 +4,37 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { showError, showSuccess } from "@/lib/toast"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 
 export function BookingsModal({ groundId, groundName, bookings, onClose }) {
   const [timeBlocks, setTimeBlocks] = useState([])
   const [reviews, setReviews] = useState([])
   const [reviewsLoading, setReviewsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("bookings")
+  const [unblockDialog, setUnblockDialog] = useState({ open: false, block: null })
+
+  const confirmUnblock = async () => {
+    const block = unblockDialog.block
+    if (!block?._id) return
+    try {
+      const response = await fetch(`/api/timeblocks?id=${block._id}`, {
+        method: "DELETE",
+      })
+      if (response.ok) {
+        showSuccess("Slot unblocked successfully! It is now available for booking.")
+        setTimeBlocks((prev) => prev.filter((b) => b._id !== block._id))
+      } else {
+        const errorData = await response.json().catch(() => ({}))
+        showError(errorData.message || "Failed to unblock slot. Please try again.")
+      }
+    } catch (error) {
+      console.error("Error unblocking slot:", error)
+      showError("An error occurred while unblocking the slot. Please try again.")
+    } finally {
+      setUnblockDialog({ open: false, block: null })
+    }
+  }
 
   // Fetch time blocks for this ground
   useEffect(() => {
@@ -64,6 +89,15 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <ConfirmDialog
+        open={unblockDialog.open}
+        onOpenChange={(open) => setUnblockDialog((s) => ({ ...s, open }))}
+        title="Unblock this slot?"
+        description="This will make the slot available for booking again."
+        confirmText="Unblock"
+        confirmVariantClassName="bg-accent-green hover:bg-accent-green/90 text-white"
+        onConfirm={confirmUnblock}
+      />
       <Card className="w-full max-w-4xl max-h-[80vh] overflow-hidden">
         <CardHeader className="bg-navy text-white rounded-t-lg">
           <div className="flex items-center justify-between">
@@ -219,27 +253,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                           </div>
                         </div>
                         <Button
-                          onClick={async () => {
-                            const displayDate = block.date ? new Date(block.date + 'T00:00:00').toLocaleDateString() : block.date;
-                            if (confirm(`Are you sure you want to unblock this slot?\n\nCourt ${block.court} on ${displayDate} from ${block.startTime} to ${block.endTime}?`)) {
-                              try {
-                                const response = await fetch(`/api/timeblocks?id=${block._id}`, {
-                                  method: "DELETE",
-                                });
-                                if (response.ok) {
-                                  alert("Slot unblocked successfully! It is now available for booking.");
-                                  // Remove from local state
-                                  setTimeBlocks(timeBlocks.filter(b => b._id !== block._id));
-                                } else {
-                                  const errorData = await response.json().catch(() => ({}));
-                                  alert(errorData.message || "Failed to unblock slot. Please try again.");
-                                }
-                              } catch (error) {
-                                console.error("Error unblocking slot:", error);
-                                alert("An error occurred while unblocking the slot. Please try again.");
-                              }
-                            }
-                          }}
+                          onClick={() => setUnblockDialog({ open: true, block })}
                           variant="outline"
                           className="ml-4 bg-accent-green text-white hover:bg-accent-green/90 border-accent-green"
                         >

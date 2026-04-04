@@ -14,6 +14,7 @@ import { TimeSlotSelector } from "@/components/booking/time-slot-selector";
 import { BookingForm } from "@/components/booking/booking-form";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
+import { showError, showWarning } from "@/lib/toast";
 
 export default function BookingPage() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -325,8 +326,7 @@ export default function BookingPage() {
       console.log("Ground owner detected, redirecting...");
       hasRedirected.current = true;
       setIsRedirecting(true);
-      // Show alert first
-      alert("Log in from user account to proceed booking");
+      showWarning("Log in from user account to proceed booking");
       // Use window.location.replace for a hard redirect that can't be cancelled
       window.location.replace("/owner-dashboard");
     }
@@ -346,7 +346,7 @@ export default function BookingPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center">
+        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
           <div className="text-center text-gray-600">Loading ground...</div>
         </main>
         <Footer />
@@ -358,7 +358,7 @@ export default function BookingPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center">
+        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
           <div className="text-center">
             <h1 className="text-2xl font-bold text-navy mb-4">Ground Not Found</h1>
             <Button onClick={() => router.push("/grounds")} className="bg-orange hover:bg-orange/90 text-white">
@@ -422,7 +422,7 @@ export default function BookingPage() {
       const courtId = Number(courtIdStr);
       const isAvailable = await checkSlotAvailability(slotId, courtId);
       if (!isAvailable) {
-        alert(`One of your selected slots (slot ${slotId}, court ${courtId}) is no longer available. Please refresh selections.`);
+        showWarning("One of your selected slots is no longer available. Please refresh selections.")
         const event = new Event('refreshTimeSlots');
         window.dispatchEvent(event);
         setCurrentStep("slot");
@@ -468,7 +468,7 @@ export default function BookingPage() {
         const errorMsg = errorData.error || errorData.message || 'Failed to start payment. Please try again.';
         const details = errorData.details ? `\n\nDetails: ${errorData.details}` : '';
         console.error('❌ Stripe Checkout Error:', errorData);
-        alert(`${errorMsg}${details}\n\nCheck browser console for more details.`);
+        showError(errorMsg);
         return;
       }
 
@@ -477,11 +477,11 @@ export default function BookingPage() {
         // Redirect to Stripe Checkout
         window.location.href = payload.url;
       } else {
-        alert("Failed to start Stripe Checkout.");
+        showError("Failed to start Stripe Checkout.")
       }
     } catch (e) {
       console.error('Stripe checkout failed', e);
-      alert('Failed to start payment. Please try again.');
+      showError("Failed to start payment. Please try again.")
     }
   };
 
@@ -513,7 +513,7 @@ export default function BookingPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-8 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
         <div className="container mx-auto px-4">
           {/* Ground Info Header */}
           <Card className="mb-8">

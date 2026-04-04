@@ -43,10 +43,10 @@ export default function AboutPage() {
       <Header user={user} onLogout={logout} />
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="py-20 bg-navy text-white">
-          <div className="container mx-auto px-4 text-center">
+        <section className="bg-navy pb-24 text-white pt-32 sm:pt-40">
+          <div className="container mx-auto max-w-5xl px-6 py-6 text-center sm:px-10 sm:py-8">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">About SportBook</h1>
-            <p className="text-xl md:text-2xl text-gray-200 max-w-3xl mx-auto">
+            <p className="text-xl md:text-2xl text-gray-200 max-w-4xl mx-auto">
               We're revolutionizing how people discover and book sports facilities, making it easier than ever to play
               your favorite sports.
             </p>

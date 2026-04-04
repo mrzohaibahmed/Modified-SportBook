@@ -5,6 +5,7 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import { AuthProvider } from "../contexts/auth-context";
 import { Suspense } from "react";
+import { Toaster } from "@/components/ui/toaster";
 
 export const metadata = {
   title: "SportBook - Indoor Sports Booking System",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }) {
           <AuthProvider>{children}</AuthProvider>
         </Suspense>
 
+        <Toaster />
         <Analytics />
       </body>
     </html>

@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Eye, Check, X, AlertCircle } from "lucide-react";
+import { showError, showSuccess } from "@/lib/toast";
 
 /**
  * @typedef {Object} PendingGround
@@ -53,13 +54,14 @@ export function PendingGrounds() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.message || "Failed to approve ground");
+        showError(data.message || "Failed to approve ground");
         return;
       }
       setPendingGrounds((prev) => prev.filter((g) => g.id !== groundId));
+      showSuccess("Ground approved");
     } catch (e) {
       console.error("Failed to approve ground", e);
-      alert("Failed to approve ground. Check console for details.");
+      showError("Failed to approve ground. Please try again.");
     }
   };
 
@@ -70,13 +72,14 @@ export function PendingGrounds() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.message || "Failed to reject ground");
+        showError(data.message || "Failed to reject ground");
         return;
       }
       setPendingGrounds((prev) => prev.filter((g) => g.id !== groundId));
+      showSuccess("Ground rejected");
     } catch (e) {
       console.error("Failed to reject ground", e);
-      alert("Failed to reject ground. Check console for details.");
+      showError("Failed to reject ground. Please try again.");
     }
   };
 

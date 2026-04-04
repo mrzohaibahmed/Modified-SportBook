@@ -1,11 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import { motion } from "framer-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { showInfo } from "@/lib/toast"
 
 export function AIRecommendation() {
   const [preferences, setPreferences] = useState({
@@ -16,21 +18,27 @@ export function AIRecommendation() {
 
   const handleGetRecommendations = () => {
     // This would typically call an AI service
-    alert(`Getting recommendations for ${preferences.sport} on ${preferences.day} at ${preferences.time}`)
+    showInfo(`Getting recommendations for ${preferences.sport} on ${preferences.day} at ${preferences.time}`)
   }
 
   return (
-    <section className="py-20 bg-navy text-white">
+    <motion.section
+      className="bg-navy py-20 text-white"
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.45 }}
+    >
       <div className="container mx-auto px-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4">AI-Powered Recommendations</h2>
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-12 text-center">
+            <h2 className="mb-4 text-4xl font-bold tracking-tight md:text-5xl">AI-Powered Recommendations</h2>
             <p className="text-xl text-gray-300">
               Let our AI find the perfect sports facility based on your preferences
             </p>
           </div>
 
-          <Card className="bg-white/10 border-white/20 backdrop-blur-sm">
+          <Card className="rounded-xl border-white/20 bg-white/10 shadow-lg backdrop-blur-md transition-all duration-300 hover:bg-white/[0.12]">
             <CardHeader>
               <CardTitle className="text-white text-center">Find Your Perfect Match</CardTitle>
             </CardHeader>
@@ -100,6 +108,6 @@ export function AIRecommendation() {
           </Card>
         </div>
       </div>
-    </section>
+    </motion.section>
   )
 }

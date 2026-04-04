@@ -1,13 +1,27 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { NearbyGroundsMap } from "@/components/map/NearbyGroundsMap"
+import { RotateCcw, MapPin, Search } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+/** Shared styles: equal height, radius, transitions (SaaS-style toolbar) */
+const filterFieldClass =
+  "h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-navy shadow-sm transition-[border-color,box-shadow] duration-200 placeholder:text-gray-400 focus-visible:border-orange focus-visible:ring-2 focus-visible:ring-orange/25 focus-visible:outline-none"
+
+const filterSelectTriggerClass = cn(
+  filterFieldClass,
+  "min-w-0 flex w-full justify-between gap-2 font-normal data-[placeholder]:text-gray-400 [&>span]:truncate"
+)
+
+const filterLabelClass = "text-xs font-medium text-gray-600"
 
 export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [searchTerm, setSearchTerm] = useState("")
@@ -17,6 +31,13 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   const [selectedGround, setSelectedGround] = useState(null)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
   const [isNearbyMapOpen, setIsNearbyMapOpen] = useState(false)
+
+  const resetFilters = useCallback(() => {
+    setSearchTerm("")
+    setSportFilter("all")
+    setPriceFilter("all")
+    setLocationTerm("")
+  }, [])
 
   const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -41,37 +62,93 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <CardTitle className="text-navy">Find Your Perfect Ground</CardTitle>
+      <Card className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+        <CardHeader className="flex flex-col gap-2 space-y-0 border-b border-gray-100 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
+          <div className="min-w-0">
+            <CardTitle className="text-base font-semibold text-navy md:text-lg">
+              Find Your Perfect Ground
+            </CardTitle>
+            <p className="mt-0.5 text-xs text-gray-500">Filters update as you type.</p>
+          </div>
+          <div
+            className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end"
+            role="group"
+            aria-label="Filter actions"
+          >
             <Button
               type="button"
               variant="outline"
-              className="bg-transparent border-gray-300 text-gray-700 hover:bg-gray-50"
-              onClick={() => setIsNearbyMapOpen(true)}
+              size="sm"
+              onClick={resetFilters}
+              className={cn(
+                "h-9 gap-1.5 rounded-xl border-2 border-gray-200 bg-white px-3 text-xs font-medium text-gray-800 shadow-sm",
+                "transition-all duration-300 ease-in-out",
+                "hover:scale-105 hover:border-orange hover:bg-white hover:text-gray-900 hover:shadow-md hover:shadow-orange/20",
+                "[&_svg]:text-gray-700 hover:[&_svg]:text-gray-900",
+                "sm:h-9 sm:text-sm"
+              )}
             >
-              View Nearby Grounds
+              <RotateCcw className="size-3.5 shrink-0 transition-colors duration-300 sm:size-4" aria-hidden />
+              Reset filters
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsNearbyMapOpen(true)}
+              className={cn(
+                "h-9 gap-1.5 rounded-xl bg-orange px-3 text-xs font-semibold text-white shadow-md shadow-orange/30",
+                "transition-all duration-300 ease-in-out",
+                "hover:scale-105 hover:bg-orange/90 hover:shadow-lg hover:shadow-orange/40",
+                "sm:text-sm"
+              )}
+            >
+              <MapPin className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+              View nearby
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="pt-0">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <Input
-                placeholder="Search by ground name..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full"
-              />
+        <CardContent className="px-4 pb-3 pt-2 sm:px-4 sm:pb-3 sm:pt-2.5">
+          {/* Filter inputs — equal-width columns */}
+          <div
+            className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 lg:grid-cols-4"
+            role="search"
+            aria-label="Filter grounds"
+          >
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="ground-search" className={filterLabelClass}>
+                Ground name
+              </Label>
+              <div className="relative w-full">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden
+                />
+                <Input
+                  id="ground-search"
+                  type="search"
+                  autoComplete="off"
+                  placeholder="Search by name or description…"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className={cn(filterFieldClass, "w-full pl-10")}
+                  aria-describedby="ground-search-hint"
+                />
+              </div>
+              <span id="ground-search-hint" className="sr-only">
+                Matches ground name and description
+              </span>
             </div>
-            <div>
-              <Select onValueChange={setSportFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Sports" />
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="sport-filter" className={filterLabelClass}>
+                Sport
+              </Label>
+              <Select value={sportFilter} onValueChange={setSportFilter}>
+                <SelectTrigger id="sport-filter" className={filterSelectTriggerClass}>
+                  <SelectValue placeholder="All sports" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Sports</SelectItem>
+                  <SelectItem value="all">All sports</SelectItem>
                   <SelectItem value="Cricket">Cricket</SelectItem>
                   <SelectItem value="Football">Football</SelectItem>
                   <SelectItem value="Badminton">Badminton</SelectItem>
@@ -81,26 +158,43 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Select onValueChange={setPriceFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Prices" />
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="price-filter" className={filterLabelClass}>
+                Price / hour
+              </Label>
+              <Select value={priceFilter} onValueChange={setPriceFilter}>
+                <SelectTrigger id="price-filter" className={filterSelectTriggerClass}>
+                  <SelectValue placeholder="All prices" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Prices</SelectItem>
+                  <SelectItem value="all">All prices</SelectItem>
                   <SelectItem value="low">Under $20</SelectItem>
-                  <SelectItem value="medium">$20 - $30</SelectItem>
+                  <SelectItem value="medium">$20 – $30</SelectItem>
                   <SelectItem value="high">Over $30</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Input
-                placeholder="Search by location (area, street, city)..."
-                value={locationTerm}
-                onChange={(e) => setLocationTerm(e.target.value)}
-                className="w-full"
-              />
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="location-filter" className={filterLabelClass}>
+                Location
+              </Label>
+              <div className="relative w-full">
+                <MapPin
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden
+                />
+                <Input
+                  id="location-filter"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Area, street, or city…"
+                  value={locationTerm}
+                  onChange={(e) => setLocationTerm(e.target.value)}
+                  className={cn(filterFieldClass, "w-full pl-10")}
+                />
+              </div>
             </div>
           </div>
         </CardContent>

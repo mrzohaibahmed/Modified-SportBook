@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/auth-context"
 import { SignupForm } from "@/components/auth/signup-form"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
+import { showSuccess } from "@/lib/toast"
 
 export default function SignupPage() {
   const { signup } = useAuth()
@@ -17,29 +18,25 @@ export default function SignupPage() {
   }
 
   const handleSignup = async (userData) => {
-    try {
-      // 1️⃣ Create user in Firebase and send verification email
-      const result = await signup(userData)
+    // 1️⃣ Create user in Firebase and send verification email (or throw)
+    const result = await signup(userData)
 
-      // 2️⃣ If verification email was sent, redirect to login page
-      if (result?.verificationSent) {
-        alert(result.message || "Verification email sent! Please check your inbox and verify your email before logging in.")
-        router.push("/login")
-      } else {
-        // Fallback: if somehow verification wasn't required, proceed to dashboard
-        const role = result?.role || userData.role || "player"
-        router.push(getDashboardRouteForRole(role))
-      }
-    } catch (error) {
-      console.error("Signup failed:", error)
-      alert(error.message || "Signup failed. Please try again.")
+    // 2️⃣ Verification flow: inline message is shown on the form — no redirect yet
+    if (result?.verificationSent) {
+      return result
     }
+
+    // Fallback: if somehow verification wasn't required, proceed to dashboard
+    const role = result?.role || userData.role || "player"
+    showSuccess("Account created successfully")
+    router.push(getDashboardRouteForRole(role))
+    return result
   }
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 flex items-center justify-center py-12 bg-muted-gray">
+      <main className="flex-1 flex items-center justify-center bg-muted-gray pt-28 pb-12 sm:pt-[7.25rem] sm:pb-12">
         <SignupForm onSignup={handleSignup} />
       </main>
       <Footer />

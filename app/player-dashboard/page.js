@@ -12,6 +12,8 @@ import { MyBookings } from "@/components/player/my-bookings"
 import { ReviewModal } from "@/components/player/review-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
 import { formatDashboardDisplayName } from "@/lib/display-name"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { showError, showSuccess } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 
 export default function PlayerDashboard() {
@@ -21,6 +23,7 @@ export default function PlayerDashboard() {
   const [bookings, setBookings] = useState([])
   const [reviewModal, setReviewModal] = useState(null)
   const [showEditProfile, setShowEditProfile] = useState(false)
+  const [cancelDialog, setCancelDialog] = useState({ open: false, bookingId: null })
 
   // Load real grounds and mark favorites from MongoDB
   useEffect(() => {
@@ -164,7 +167,12 @@ export default function PlayerDashboard() {
   }
 
   const handleCancelBooking = async (bookingId) => {
-    if (!confirm("Are you sure you want to cancel this booking?")) return
+    setCancelDialog({ open: true, bookingId })
+  }
+
+  const confirmCancelBooking = async () => {
+    const bookingId = cancelDialog.bookingId
+    if (!bookingId) return
     try {
       const res = await fetch("/api/bookings", {
         method: "PUT",
@@ -173,15 +181,18 @@ export default function PlayerDashboard() {
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        alert(data.message || "Failed to cancel booking")
+        showError(data.message || "Failed to cancel booking")
         return
       }
       setBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, status: "cancelled" } : b))
       )
+      showSuccess("Booking cancelled")
     } catch (e) {
       console.error("Cancel booking failed", e)
-      alert("Failed to cancel booking. Please try again.")
+      showError("Failed to cancel booking. Please try again.")
+    } finally {
+      setCancelDialog({ open: false, bookingId: null })
     }
   }
 
@@ -204,7 +215,7 @@ export default function PlayerDashboard() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(data.message || "Failed to submit review")
+        showError(data.message || "Failed to submit review")
         return
       }
       setBookings(
@@ -215,18 +226,27 @@ export default function PlayerDashboard() {
       setReviewModal(null)
     } catch (e) {
       console.error("Submit review failed", e)
-      alert("Failed to submit review. Please try again.")
+      showError("Failed to submit review. Please try again.")
     }
   }
 
   const handleUpdateProfile = (updatedUser) => {
-    alert(`Profile updated successfully! Name: ${updatedUser.name}, Email: ${updatedUser.email}`)
+    showSuccess("Profile updated successfully")
   }
 
   return (
     <div className="min-h-screen flex flex-col">
+      <ConfirmDialog
+        open={cancelDialog.open}
+        onOpenChange={(open) => setCancelDialog((s) => ({ ...s, open }))}
+        title="Cancel booking?"
+        description="This will free up the slot for others."
+        confirmText="Cancel booking"
+        onConfirm={confirmCancelBooking}
+        confirmVariantClassName="bg-red-600 hover:bg-red-700 text-white"
+      />
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 py-8 bg-muted-gray">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
         <div className="container mx-auto px-4">
           <div className="mb-8">
             <div className="flex justify-between items-center">
