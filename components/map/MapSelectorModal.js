@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet"
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { groundMarker, preloadMapIcons } from "@/components/map/map-icons"
@@ -14,6 +14,15 @@ function ClickHandler({ onLocationChange }) {
       onLocationChange(e.latlng)
     },
   })
+  return null
+}
+
+function RecenterMap({ position }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!position) return
+    map.setView(position, map.getZoom(), { animate: true })
+  }, [map, position])
   return null
 }
 
@@ -36,14 +45,64 @@ async function reverseGeocode(lat, lon) {
   }
 }
 
-export function MapSelectorModal({ isOpen, initialPosition, onClose, onSelectLocation }) {
+async function forwardGeocode(address) {
+  if (!GEOAPIFY_API_KEY || !address?.trim()) return null
+  try {
+    const params = new URLSearchParams({
+      text: address.trim(),
+      limit: "1",
+      apiKey: GEOAPIFY_API_KEY,
+    })
+    const res = await fetch(`https://api.geoapify.com/v1/geocode/search?${params.toString()}`)
+    if (!res.ok) return null
+    const data = await res.json()
+    const feature = data.features?.[0]
+    if (!feature) return null
+    return {
+      lat: feature.properties?.lat,
+      lng: feature.properties?.lon,
+      formatted: feature.properties?.formatted || address.trim(),
+    }
+  } catch (e) {
+    console.error("Geoapify forward geocoding error:", e)
+    return null
+  }
+}
+
+export function MapSelectorModal({ isOpen, initialPosition, searchAddress, onClose, onSelectLocation }) {
   const [selected, setSelected] = useState(initialPosition || null)
+  const [isSearching, setIsSearching] = useState(false)
 
   useEffect(() => {
     if (isOpen) preloadMapIcons()
   }, [isOpen])
   const [isSaving, setIsSaving] = useState(false)
   const [addressPreview, setAddressPreview] = useState("")
+
+  useEffect(() => {
+    if (!isOpen) return
+    let cancelled = false
+
+    const syncFromAddress = async () => {
+      const q = String(searchAddress || "").trim()
+      if (q.length < 3) return
+      setIsSearching(true)
+      const result = await forwardGeocode(q)
+      if (cancelled) return
+      setIsSearching(false)
+      if (!result?.lat || !result?.lng) return
+      const next = { lat: Number(result.lat), lng: Number(result.lng) }
+      if (Number.isFinite(next.lat) && Number.isFinite(next.lng)) {
+        setSelected(next)
+        setAddressPreview(result.formatted || q)
+      }
+    }
+
+    syncFromAddress()
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, searchAddress])
 
   if (!isOpen) return null
 
@@ -104,11 +163,15 @@ export function MapSelectorModal({ isOpen, initialPosition, onClose, onSelectLoc
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
+              <RecenterMap position={selected} />
               <ClickHandler onLocationChange={handleLocationChange} />
               {selected && <Marker position={selected} icon={groundMarker} />}
             </MapContainer>
           </div>
           <div className="p-4 border-t space-y-2">
+            {isSearching && (
+              <p className="text-sm text-gray-600">Matching typed address on map...</p>
+            )}
             {addressPreview && (
               <p className="text-sm text-gray-700">
                 <span className="font-semibold">Selected address:</span> {addressPreview}

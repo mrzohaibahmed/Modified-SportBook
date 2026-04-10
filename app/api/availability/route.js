@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
+import Reservation from "@/models/Reservation";
 
 // GET /api/availability?groundId=<id>&date=<date>&startTime=<time>&court=<court>
 export async function GET(request) {
@@ -13,6 +14,7 @@ export async function GET(request) {
     const date = searchParams.get("date");
     const startTime = searchParams.get("startTime");
     const court = searchParams.get("court");
+    const playerId = searchParams.get("playerId"); // optional (to show "reserved by you")
 
     if (!groundId || !date || !startTime || !court) {
       return NextResponse.json(
@@ -20,6 +22,8 @@ export async function GET(request) {
         { status: 400 }
       );
     }
+
+    const now = new Date();
 
     // Check for existing bookings in slots array
     const existingBooking = await Booking.findOne({
@@ -39,12 +43,27 @@ export async function GET(request) {
       isActive: true
     });
 
-    const isAvailable = !existingBooking && !timeBlock;
+    // Check for active reservations (temporary holds)
+    const reservation = await Reservation.findOne({
+      groundId,
+      date,
+      startTime,
+      court: parseInt(court),
+      expiresAt: { $gt: now },
+    }).lean();
+
+    const reservedByYou = !!reservation && !!playerId && reservation.playerId === playerId;
+
+    // If the hold belongs to this player, treat the slot as available to them.
+    // Other users' holds still block.
+    const isAvailable =
+      !existingBooking && !timeBlock && (!reservation || reservedByYou);
 
     return NextResponse.json({
       isAvailable,
       reason: timeBlock ? timeBlock.reason : null,
-      blockedBy: timeBlock ? "owner" : existingBooking ? "booking" : null
+      blockedBy: timeBlock ? "owner" : existingBooking ? "booking" : reservation ? "reservation" : null,
+      reservedByYou,
     }, { status: 200 });
 
   } catch (error) {

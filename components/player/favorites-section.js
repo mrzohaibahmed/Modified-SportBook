@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { formatPKR } from "@/lib/currency"
 
 export function FavoritesSection({ favoriteGrounds, onBookGround, onRemoveFavorite }) {
   return (
@@ -74,7 +75,7 @@ export function FavoritesSection({ favoriteGrounds, onBookGround, onRemoveFavori
                 </p>
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-lg font-semibold text-orange">
-                    ${ground.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour
+                    {formatPKR(ground.price)}/hour
                   </span>
                   <span className="text-sm text-gray-600">{ground.courts} courts</span>
                 </div>

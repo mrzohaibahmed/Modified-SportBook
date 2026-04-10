@@ -46,7 +46,7 @@ export function AdminSidebar({ activeTab, setActiveTab }) {
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-medium ${
                 isActive
                   ? "bg-orange text-white shadow-md"
-                  : "text-navy hover:bg-orange/10 hover:text-orange"
+                  : "text-navy hover:bg-navy hover:text-white"
               }`}
             >
               <Icon size={20} />

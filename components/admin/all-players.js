@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
  * @property {string} id
  * @property {string} name
  * @property {string} email
- * @property {string} phone
  * @property {string} registeredDate
  * @property {number} totalBookings
  * @property {number} favoriteGrounds
@@ -61,7 +60,6 @@ export function AllPlayers() {
             <tr>
               <th className="px-6 py-4 text-left font-semibold">Name</th>
               <th className="px-6 py-4 text-left font-semibold">Email</th>
-              <th className="px-6 py-4 text-left font-semibold">Phone</th>
               <th className="px-6 py-4 text-center font-semibold">Bookings</th>
               <th className="px-6 py-4 text-center font-semibold">Favorites</th>
               <th className="px-6 py-4 text-center font-semibold">
@@ -78,7 +76,6 @@ export function AllPlayers() {
                   {player.name}
                 </td>
                 <td className="px-6 py-4 text-gray-600">{player.email}</td>
-                <td className="px-6 py-4 text-gray-600">{player.phone}</td>
                 <td className="px-6 py-4 text-center font-semibold text-orange">
                   {player.totalBookings}
                 </td>
@@ -92,7 +89,7 @@ export function AllPlayers() {
                   <Badge
                     className={
                       player.status === "active"
-                        ? "bg-accent-green text-white"
+                        ? "bg-emerald-600 text-white"
                         : "bg-gray-400 text-white"
                     }
                   >

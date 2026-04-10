@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
+import { formatPKR } from "@/lib/currency"
 
 export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTime, onViewReviews }) {
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
@@ -43,15 +44,15 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
                 {ground.isDynamic ? (
                   <>
                     <span className="text-lg font-semibold text-orange">
-                      Dynamic: ${ground.dynamicPrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr
+                      Dynamic: {formatPKR(ground.dynamicPrice)}/hr
                     </span>
                     <span className="text-xs text-gray-500">
-                      Base: ${ground.basePrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr
+                      Base: {formatPKR(ground.basePrice)}/hr
                     </span>
                   </>
                 ) : (
                   <span className="text-lg font-semibold text-orange">
-                    ${ground.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour
+                    {formatPKR(ground.price)}/hour
                   </span>
                 )}
               </div>

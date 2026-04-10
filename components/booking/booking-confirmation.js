@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
+import { formatPKR } from "@/lib/currency"
 
 export function BookingConfirmation({
   bookingId,
@@ -76,7 +77,7 @@ export function BookingConfirmation({
               )}
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-orange">${totalPrice?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <div className="text-2xl font-bold text-orange">{formatPKR(totalPrice)}</div>
               <div className="text-sm text-gray-600">Total Paid</div>
             </div>
           </div>

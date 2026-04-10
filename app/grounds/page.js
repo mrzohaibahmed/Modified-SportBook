@@ -11,11 +11,67 @@ export default function GroundsPage() {
   const { user, logout } = useAuth()
   const router = useRouter()
   const [grounds, setGrounds] = useState([])
+  const [hasAttemptedResume, setHasAttemptedResume] = useState(false)
+  const SESSION_STORAGE_PREFIX = "sportsbook:bookingSession"
+
+  // If player has an active reservation, resume that booking session directly.
+  useEffect(() => {
+    const resumeIfPossible = async () => {
+      if (!user?.uid) return
+      if (hasAttemptedResume) return
+      setHasAttemptedResume(true)
+
+      try {
+        // 1) First priority: resume the exact last step from local booking session
+        // (works for date/slot/form, even before a reservation group exists).
+        const sessionStorageKey = `${SESSION_STORAGE_PREFIX}:${user.uid}`
+        const raw = localStorage.getItem(sessionStorageKey)
+        const saved = raw ? JSON.parse(raw) : null
+        if (saved?.groundId && saved?.currentStep) {
+          const target = `/booking/${saved.groundId}?date=${encodeURIComponent(
+            saved.selectedDate || ""
+          )}&step=${encodeURIComponent(saved.currentStep)}${
+            saved.reservationGroupId
+              ? `&reservationGroupId=${encodeURIComponent(saved.reservationGroupId)}`
+              : ""
+          }&resume=1`
+          router.replace(target)
+          return
+        }
+
+        // 2) Fallback: resume from active reservation in DB (if any).
+        const res = await fetch(`/api/reservations/mine-active?playerId=${encodeURIComponent(user.uid)}`)
+        if (!res.ok) return
+        const data = await res.json().catch(() => ({}))
+        if (!data?.hasActiveReservation || !data?.groundId || !data?.reservationGroupId) return
+
+        let step = "slot"
+        try {
+          const rawFallback = localStorage.getItem(sessionStorageKey)
+          const savedFallback = rawFallback ? JSON.parse(rawFallback) : null
+          const sameGround = String(savedFallback?.groundId || "") === String(data.groundId || "")
+          const sameGroup = String(savedFallback?.reservationGroupId || "") === String(data.reservationGroupId || "")
+          if (sameGround && sameGroup && savedFallback?.currentStep) {
+            step = savedFallback.currentStep
+          }
+        } catch {
+          // fallback stays "slot"
+        }
+
+        const target = `/booking/${data.groundId}?reservationGroupId=${encodeURIComponent(
+          data.reservationGroupId
+        )}&date=${encodeURIComponent(data.date || "")}&step=${encodeURIComponent(step)}&resume=1`
+        router.replace(target)
+      } catch {
+        // silent fallback to normal grounds browsing
+      }
+    }
+
+    resumeIfPossible()
+  }, [user?.uid, hasAttemptedResume, router])
 
   useEffect(() => {
     const fetchGroundsAndFavorites = async () => {
-      if (!user?.uid) return;
-      
       try {
         // Fetch all grounds (only show active ones to players)
         const groundsRes = await fetch('/api/grounds');
@@ -27,10 +83,13 @@ export default function GroundsPage() {
         // Only show admin-approved grounds
         groundsData = groundsData.filter((g) => g.isActive !== false);
         
-        // Fetch user's favorites
-        const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`);
-        const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : [];
-        const favoriteIds = favoriteGrounds.map(f => f.id);
+        // Fetch user's favorites (only when logged in)
+        let favoriteIds = [];
+        if (user?.uid) {
+          const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`);
+          const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : [];
+          favoriteIds = favoriteGrounds.map((f) => f.id);
+        }
 
         // Transform database fields to match interface (initially with base price)
         const baseTransformed = groundsData.map(ground => ({
@@ -45,7 +104,7 @@ export default function GroundsPage() {
           courts: ground.numberOfCourts,
           images: ground.images,
           rating: ground.rating || 0,
-          isFavorite: favoriteIds.includes(ground._id),
+          isFavorite: user?.uid ? favoriteIds.includes(ground._id) : false,
         }));
 
         // Try to enhance with dynamic pricing (for owners that enabled it)

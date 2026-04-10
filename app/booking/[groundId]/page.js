@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "../../../contexts/auth-context";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -14,15 +14,25 @@ import { TimeSlotSelector } from "@/components/booking/time-slot-selector";
 import { BookingForm } from "@/components/booking/booking-form";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
+import { formatPKR } from "@/lib/currency";
 import { showError, showWarning } from "@/lib/toast";
 
 export default function BookingPage() {
   const { user, logout, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const groundId = params.groundId;
+  const resumeReservationGroupId = (searchParams.get("reservationGroupId") || "").trim();
+  const resumeDate = (searchParams.get("date") || "").trim();
+  const resumeStep = (searchParams.get("step") || "").trim();
+  const DRAFT_STORAGE_PREFIX = "sportsbook:bookingDraft";
+  const SESSION_STORAGE_PREFIX = "sportsbook:bookingSession";
+  const draftStorageKey = user?.uid && groundId ? `${DRAFT_STORAGE_PREFIX}:${user.uid}:${groundId}` : null;
+  const sessionStorageKey = user?.uid ? `${SESSION_STORAGE_PREFIX}:${user.uid}` : null;
   const [isRedirecting, setIsRedirecting] = useState(false);
   const hasRedirected = useRef(false);
+  const hasRestoredDraft = useRef(false);
 
   const [ground, setGround] = useState(null);
   const [isLoadingGround, setIsLoadingGround] = useState(true);
@@ -30,6 +40,7 @@ export default function BookingPage() {
   const [timeSlots, setTimeSlots] = useState([]);
   const [courts, setCourts] = useState([]);
   const [blockedSlots, setBlockedSlots] = useState([]);
+  const [activeReservations, setActiveReservations] = useState([]); // non-expired Reservation docs
   const [dateBookings, setDateBookings] = useState([]);
   const [lastUpdateTime, setLastUpdateTime] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -37,7 +48,111 @@ export default function BookingPage() {
   const [selectedSlots, setSelectedSlots] = useState([]); // elements like "12-2" -> slotId-courtId
   const [selectedCourts, setSelectedCourts] = useState([]); // unique court ids
   const [currentStep, setCurrentStep] = useState("date");
+  const [reservationGroupId, setReservationGroupId] = useState("");
   const [bookingId, setBookingId] = useState(null);
+
+  // While the user is on the form step, keep the reservation alive in the background.
+  useEffect(() => {
+    if (currentStep !== "form") return;
+    if (!reservationGroupId) return;
+    if (!ground?.id) return;
+    if (!selectedDate) return;
+    if (!selectedSlots.length) return;
+    // Wait for computed grid slots so we can re-hold with correct start/end times.
+    if (!timeSlots?.length) return;
+
+    const id = setInterval(() => {
+      try {
+        const slotsToHold = selectedSlots.map((slotKey) => {
+          const [slotId, courtIdStr] = slotKey.split("-");
+          const courtId = Number(courtIdStr);
+          const slot = timeSlots.find((s) => s.id === slotId);
+          return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
+        });
+        fetch("/api/reservations/hold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerId: user.uid,
+            groundId: ground.id,
+            date: selectedDate,
+            slots: slotsToHold,
+            reservationGroupId,
+            ttlSeconds: 5 * 60,
+          }),
+        }).catch(() => {});
+      } catch {
+        // ignore
+      }
+    }, 60_000);
+
+    return () => clearInterval(id);
+  }, [currentStep, reservationGroupId, ground?.id, selectedDate, selectedSlots, timeSlots, user?.uid]);
+
+  // Live editable reservation sync while user is on slot step:
+  // - Removing slots releases them immediately
+  // - Adding slots reserves them immediately
+  useEffect(() => {
+    if (currentStep !== "slot") return;
+    if (!reservationGroupId) return;
+    if (!ground?.id || !selectedDate || !user?.uid) return;
+    if (!timeSlots?.length) return;
+
+    const t = setTimeout(async () => {
+      try {
+        if (!selectedSlots.length) {
+          await fetch("/api/reservations/release", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reservationGroupId, playerId: user.uid }),
+          }).catch(() => {});
+          setReservationGroupId("");
+          return;
+        }
+
+        const slotsToHold = selectedSlots
+          .map((slotKey) => {
+            const [slotId, courtIdStr] = slotKey.split("-");
+            const courtId = Number(courtIdStr);
+            const slot = timeSlots.find((s) => s.id === slotId);
+            if (!slot?.startTime || !slot?.endTime || !courtId) return null;
+            return { startTime: slot.startTime, endTime: slot.endTime, court: courtId };
+          })
+          .filter(Boolean);
+
+        if (!slotsToHold.length) return;
+
+        const res = await fetch("/api/reservations/hold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerId: user.uid,
+            groundId: ground.id,
+            date: selectedDate,
+            slots: slotsToHold,
+            reservationGroupId,
+            ttlSeconds: 5 * 60,
+          }),
+        });
+
+        if (!res.ok) {
+          showWarning("Some updated slots are no longer available. Please review your selection.");
+          const event = new Event("refreshTimeSlots");
+          window.dispatchEvent(event);
+          return;
+        }
+
+        const payload = await res.json().catch(() => ({}));
+        if (payload?.reservationGroupId && payload.reservationGroupId !== reservationGroupId) {
+          setReservationGroupId(payload.reservationGroupId);
+        }
+      } catch {
+        // keep UI responsive; next refresh will reconcile
+      }
+    }, 300);
+
+    return () => clearTimeout(t);
+  }, [currentStep, reservationGroupId, ground?.id, selectedDate, selectedSlots, timeSlots, user?.uid]);
 
   // Load ground from DB (or mock)
   useEffect(() => {
@@ -91,6 +206,107 @@ export default function BookingPage() {
     if (groundId) loadGround();
   }, [groundId]);
 
+  // Persist booking draft so navigation doesn't wipe progress.
+  useEffect(() => {
+    if (!draftStorageKey) return;
+    try {
+      const shouldClear = !selectedDate && currentStep === "date" && !reservationGroupId && selectedSlots.length === 0;
+      if (shouldClear) {
+        localStorage.removeItem(draftStorageKey);
+        if (sessionStorageKey) localStorage.removeItem(sessionStorageKey);
+        return;
+      }
+      const payload = {
+        groundId,
+        selectedDate,
+        currentStep,
+        reservationGroupId,
+        selectedSlots,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+      if (sessionStorageKey) {
+        localStorage.setItem(sessionStorageKey, JSON.stringify(payload));
+      }
+    } catch {
+      // Ignore localStorage issues (e.g. blocked cookies/incognito).
+    }
+  }, [draftStorageKey, sessionStorageKey, groundId, selectedDate, currentStep, reservationGroupId, selectedSlots]);
+
+  // Restore booking draft on page return (and validate active reservation group).
+  useEffect(() => {
+    const restore = async () => {
+      if (!draftStorageKey) return;
+      if (authLoading) return;
+      if (isLoadingGround) return;
+      if (!ground?.id) return;
+      if (hasRestoredDraft.current) return;
+      hasRestoredDraft.current = true;
+
+      try {
+        const rawDraft = localStorage.getItem(draftStorageKey);
+        const parsedDraft = rawDraft ? JSON.parse(rawDraft) : null;
+        const rawSession = sessionStorageKey ? localStorage.getItem(sessionStorageKey) : null;
+        const parsedSession = rawSession ? JSON.parse(rawSession) : null;
+        const sessionForThisGround =
+          parsedSession && String(parsedSession.groundId || "") === String(ground.id || "");
+        const draft = parsedDraft && parsedDraft?.selectedDate
+          ? parsedDraft
+          : sessionForThisGround && (parsedSession?.selectedDate || parsedSession?.reservationGroupId)
+          ? parsedSession
+          : resumeReservationGroupId
+          ? {
+              selectedDate: resumeDate || "",
+              currentStep: resumeStep || "slot",
+              reservationGroupId: resumeReservationGroupId,
+              selectedSlots: [],
+            }
+          : null;
+
+        if (!draft?.selectedDate && !draft?.reservationGroupId) return;
+
+        if (draft.selectedDate) setSelectedDate(draft.selectedDate);
+        setSelectedSlots(Array.isArray(draft.selectedSlots) ? draft.selectedSlots : []);
+        setCurrentStep(draft.currentStep || "date");
+        setReservationGroupId(draft.reservationGroupId || "");
+
+        // If we have a reservation group, validate it and rebuild selected slots from server.
+        if (draft.reservationGroupId) {
+          const groupRes = await fetch(
+            `/api/reservations/group?reservationGroupId=${encodeURIComponent(draft.reservationGroupId)}&playerId=${encodeURIComponent(
+              user.uid
+            )}&groundId=${encodeURIComponent(ground.id)}&date=${encodeURIComponent(draft.selectedDate)}`
+          );
+
+          if (groupRes.ok) {
+            const data = await groupRes.json().catch(() => ({}));
+            const rebuiltSelectedSlots = Array.isArray(data.slots)
+              ? data.slots.map((s) => `${parseSlotStartHour(s.startTime)}-${s.court}`)
+              : [];
+            setReservationGroupId(data.reservationGroupId || draft.reservationGroupId);
+            setSelectedSlots(rebuiltSelectedSlots);
+            // If no saved step exists, fallback to slot step.
+            if (!draft.currentStep) setCurrentStep("slot");
+            // If the group is valid but no slots exist, reset.
+            if (rebuiltSelectedSlots.length === 0) setCurrentStep("date");
+          } else {
+            // Reservation expired (or was consumed). Clear the draft.
+            localStorage.removeItem(draftStorageKey);
+            if (sessionStorageKey) localStorage.removeItem(sessionStorageKey);
+            setReservationGroupId("");
+            setSelectedSlots([]);
+            setCurrentStep("date");
+            setSelectedDate("");
+          }
+        }
+      } catch {
+        // Ignore restore failures and start fresh.
+      }
+    };
+
+    restore();
+  }, [draftStorageKey, sessionStorageKey, authLoading, isLoadingGround, ground?.id, user?.uid, resumeReservationGroupId, resumeDate, resumeStep]);
+
   // Generate time slots and fetch blocked slots when date is selected
   const generateTimeSlotsAndFetchBlocks = async (force = false) => {
     if (!selectedDate || !groundId) return;
@@ -129,6 +345,29 @@ export default function BookingPage() {
       );
       setDateBookings(todayBookings);
 
+      // Fetch active temporary reservation holds (real-time slot locking).
+      const reservationsRes = await fetch(
+        `/api/reservations/active?groundId=${groundId}&date=${selectedDate}`,
+        {
+          cache: force ? "no-cache" : "default",
+        }
+      );
+      const reservationsPayload = reservationsRes.ok
+        ? await reservationsRes.json().catch(() => ({}))
+        : {};
+      const reservations = Array.isArray(reservationsPayload?.reservations)
+        ? reservationsPayload.reservations
+        : [];
+      setActiveReservations(reservations);
+
+      // Group reservations by their time window for fast lookup while rendering the grid.
+      const reservationsByTimeKey = {};
+      reservations.forEach((r) => {
+        const key = `${r.startTime}|${r.endTime}`;
+        if (!reservationsByTimeKey[key]) reservationsByTimeKey[key] = [];
+        reservationsByTimeKey[key].push(r);
+      });
+
       const firstBookableHour = getFirstBookableHourForDate(selectedDate);
       const selectedIsToday = selectedDate === getLocalDateString();
 
@@ -157,13 +396,24 @@ export default function BookingPage() {
           }
         });
 
+        // Reservations split into:
+        // - reservedCourtsByOthers: must be treated as unavailable for this user
+        // - reservedCourtsByYou: you can still keep/select your own reserved slots
+        const reservationsForTime = reservationsByTimeKey[`${slot.startTime}|${slot.endTime}`] || [];
+        const reservedCourtsByYou = new Set();
+        const reservedCourtsByOthers = new Set();
+        reservationsForTime.forEach((r) => {
+          if (user?.uid && r.playerId === user.uid) reservedCourtsByYou.add(r.court);
+          else reservedCourtsByOthers.add(r.court);
+        });
+
         const slotHour = parseSlotStartHour(slot.startTime);
         const isPastSlot = selectedIsToday && slotHour < firstBookableHour;
 
         let freeCourts = 0;
         if (!isPastSlot) {
           for (let c = 1; c <= numCourts; c++) {
-            if (!blockedCourts.has(c) && !bookedCourts.has(c)) freeCourts++;
+            if (!blockedCourts.has(c) && !bookedCourts.has(c) && !reservedCourtsByOthers.has(c)) freeCourts++;
           }
         }
 
@@ -177,11 +427,12 @@ export default function BookingPage() {
           blockReason: isAnyBlocked ? blockedForTime[0]?.reason : undefined,
           blockedCourts: Array.from(blockedCourts), // Store which courts are blocked
           bookedCourts: Array.from(bookedCourts), // Store which courts are booked
+          reservedCourtsByYou: Array.from(reservedCourtsByYou),
+          reservedCourtsByOthers: Array.from(reservedCourtsByOthers),
         };
       });
 
       setTimeSlots(updatedTimeSlots);
-      setCurrentStep("slot");
       setLastUpdateTime(new Date());
     } catch (error) {
       console.error('Error loading time slots and blocks:', error);
@@ -200,7 +451,7 @@ export default function BookingPage() {
         });
       }
       setTimeSlots(fallbackSlots);
-      setCurrentStep("slot");
+      setActiveReservations([]);
     } finally {
       setIsRefreshing(false);
     }
@@ -230,7 +481,7 @@ export default function BookingPage() {
       return () => clearInterval(interval);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStep, selectedDate, groundId]);
+  }, [currentStep, selectedDate, groundId, user?.uid]);
 
   // Function to handle manual refresh
   const handleManualRefresh = () => {
@@ -241,7 +492,7 @@ export default function BookingPage() {
   useEffect(() => {
     generateTimeSlotsAndFetchBlocks();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDate, groundId, ground?.courts]);
+  }, [selectedDate, groundId, ground?.courts, user?.uid]);
 
   // Update courts availability when timeSlots/dateBookings/blockedSlots change and when selections change
   // Also check if any selected slots become unavailable and deselect them
@@ -283,7 +534,19 @@ export default function BookingPage() {
         }
       });
 
-      const isAvailable = !blockedCourts.has(courtId) && !bookedCourts.has(courtId);
+      const reservationsForTime = activeReservations.filter(
+        (r) => r.startTime === slot.startTime && r.endTime === slot.endTime
+      );
+      const reservedCourtsByOthers = new Set(
+        reservationsForTime
+          .filter((r) => !user?.uid || r.playerId !== user.uid)
+          .map((r) => r.court)
+      );
+
+      const isAvailable =
+        !blockedCourts.has(courtId) &&
+        !bookedCourts.has(courtId) &&
+        !reservedCourtsByOthers.has(courtId);
 
       if (isAvailable) {
         stillAvailable.push(slotKey);
@@ -304,7 +567,7 @@ export default function BookingPage() {
       return { id, name: `Court ${id}`, isAvailable: !!courtAvailability[id] };
     });
     setCourts(newCourts);
-  }, [selectedSlots, timeSlots, blockedSlots, dateBookings, ground, currentStep]);
+  }, [selectedSlots, timeSlots, blockedSlots, dateBookings, activeReservations, ground, currentStep, user?.uid]);
 
   // Redirect if not logged in or if user is a ground owner
   useEffect(() => {
@@ -371,10 +634,13 @@ export default function BookingPage() {
     );
   }
 
-  const handleDateSelect = () => {
-    if (selectedDate) {
-      setCurrentStep("slot");
+  const handleDateSelect = async () => {
+    if (!selectedDate) return;
+    // Avoid showing an empty grid if the slot-generation request hasn't completed yet.
+    if (!timeSlots?.length) {
+      await generateTimeSlotsAndFetchBlocks(true);
     }
+    setCurrentStep("slot");
   };
 
   // Multi-select handler: toggles slot-court selection
@@ -402,7 +668,11 @@ export default function BookingPage() {
       const slot = timeSlots.find(s => s.id === slotId);
       if (!slot) return false;
 
-      const response = await fetch(`/api/availability?groundId=${ground.id}&date=${selectedDate}&startTime=${slot.startTime}&court=${courtId}`);
+      const response = await fetch(
+        `/api/availability?groundId=${ground.id}&date=${selectedDate}&startTime=${slot.startTime}&court=${courtId}&playerId=${encodeURIComponent(
+          user.uid
+        )}`
+      );
       if (!response.ok) return false;
 
       const data = await response.json();
@@ -430,13 +700,99 @@ export default function BookingPage() {
       }
     }
 
+    // Hold the selected slots (temporary reservation) before moving forward.
+    try {
+      const slotsToHold = selectedSlots.map((slotKey) => {
+        const [slotId, courtIdStr] = slotKey.split("-");
+        const courtId = Number(courtIdStr);
+        const slot = timeSlots.find((s) => s.id === slotId);
+        return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
+      });
+
+      const holdRes = await fetch("/api/reservations/hold", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          playerId: user.uid,
+          groundId: ground.id,
+          date: selectedDate,
+          slots: slotsToHold,
+          reservationGroupId: reservationGroupId || undefined,
+        }),
+      });
+
+      if (!holdRes.ok) {
+        const err = await holdRes.json().catch(() => ({}));
+        showWarning(err.message || "Some selected slots are no longer available. Please re-select.");
+        const event = new Event("refreshTimeSlots");
+        window.dispatchEvent(event);
+        setCurrentStep("slot");
+        return;
+      }
+
+      const held = await holdRes.json().catch(() => ({}));
+      if (held?.reservationGroupId) setReservationGroupId(held.reservationGroupId);
+    } catch (e) {
+      console.error("Failed to hold slots:", e);
+      showWarning("Failed to reserve slots. Please try again.");
+      return;
+    }
+
     setCurrentStep("form");
+  };
+
+  // Explicit cancellation: release any active reservation group and clear the draft.
+  const handleCancelBooking = async () => {
+    const groupId = reservationGroupId;
+    if (groupId && user?.uid) {
+      fetch("/api/reservations/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationGroupId: groupId, playerId: user.uid }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+
+    try {
+      if (draftStorageKey) localStorage.removeItem(draftStorageKey);
+    } catch {
+      // ignore
+    }
+
+    setReservationGroupId("");
+    setSelectedSlots([]);
+    setSelectedCourts([]);
+    setCurrentStep(selectedDate ? "slot" : "date");
   };
 
   // Booking submission for multiple selected slots - now goes through Stripe Checkout
   const handleSubmitBooking = async (bookingData) => {
     try {
       if (!selectedSlots.length || !ground) return;
+
+      // Refresh the reservation TTL right before starting payment.
+      // (Keeps UX stable if user spends time on the form.)
+      try {
+        const slotsToHold = selectedSlots.map((slotKey) => {
+          const [slotId, courtIdStr] = slotKey.split("-");
+          const courtId = Number(courtIdStr);
+          const slot = timeSlots.find((s) => s.id === slotId);
+          return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
+        });
+        await fetch("/api/reservations/hold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerId: user.uid,
+            groundId: ground.id,
+            date: selectedDate,
+            slots: slotsToHold,
+            reservationGroupId: reservationGroupId || undefined,
+          }),
+        }).catch(() => {});
+      } catch {
+        // ignore; server-side validation will still protect against conflicts
+      }
 
       const bookingItems = selectedSlots.map(slotKey => {
         const [slotId, courtIdStr] = slotKey.split("-");
@@ -460,6 +816,7 @@ export default function BookingPage() {
           date: selectedDate,
           items: bookingItems,
           meta: bookingData || {},
+          reservationGroupId,
         }),
       });
 
@@ -501,15 +858,6 @@ export default function BookingPage() {
     return total;
   };
 
-  // Format currency to USD
-  const formatUSD = (amount) => {
-    try {
-      return `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    } catch {
-      return `$${amount}`;
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
@@ -536,7 +884,7 @@ export default function BookingPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-2xl font-bold text-orange">
-                        {formatUSD(ground.price)}/hour
+                        {formatPKR(ground.price)}/hour
                       </div>
                     </div>
                   </div>
@@ -629,7 +977,7 @@ export default function BookingPage() {
               {selectedSlots.length > 0 && (
                 <div className="text-center">
                   <Button onClick={handleProceedToForm} className="bg-orange hover:bg-orange/90 text-white" size="lg">
-                    Proceed to Booking Details ({selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""}) — {formatUSD(calculatePrice())}
+                    Proceed to Booking Details ({selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""}) — {formatPKR(calculatePrice())}
                   </Button>
                 </div>
               )}
@@ -645,7 +993,7 @@ export default function BookingPage() {
               courts={courts}
               totalPrice={calculatePrice()}
               onSubmitBooking={handleSubmitBooking}
-              onCancel={() => setCurrentStep("slot")}
+              onCancel={handleCancelBooking}
             />
           )}
 

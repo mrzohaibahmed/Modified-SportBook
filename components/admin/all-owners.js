@@ -87,7 +87,7 @@ export function AllOwners() {
                   <Badge
                     className={
                       owner.status === "active"
-                        ? "bg-accent-green text-white"
+                        ? "bg-emerald-600 text-white"
                         : "bg-gray-400 text-white"
                     }
                   >

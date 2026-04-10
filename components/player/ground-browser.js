@@ -11,6 +11,7 @@ import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { NearbyGroundsMap } from "@/components/map/NearbyGroundsMap"
 import { RotateCcw, MapPin, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { formatPKR } from "@/lib/currency"
 
 /** Shared styles: equal height, radius, transitions (SaaS-style toolbar) */
 const filterFieldClass =
@@ -38,8 +39,6 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
     setPriceFilter("all")
     setLocationTerm("")
   }, [])
-
-  const formatUSD = (value) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   const filteredGrounds = grounds
     .filter((ground) => {
@@ -169,9 +168,9 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All prices</SelectItem>
-                  <SelectItem value="low">Under $20</SelectItem>
-                  <SelectItem value="medium">$20 – $30</SelectItem>
-                  <SelectItem value="high">Over $30</SelectItem>
+                  <SelectItem value="low">Under PKR 2,000</SelectItem>
+                  <SelectItem value="medium">PKR 2,000 - PKR 3,000</SelectItem>
+                  <SelectItem value="high">Over PKR 3,000</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -234,7 +233,7 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <span className="text-lg font-semibold text-orange">
-                    {formatUSD(ground.price)}/hour
+                    {formatPKR(ground.price)}/hour
                   </span>
                 </div>
                 <span className="text-sm text-gray-600">{ground.courts} courts</span>

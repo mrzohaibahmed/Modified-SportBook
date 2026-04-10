@@ -373,6 +373,25 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 
+const LAHORE_LAT_MIN = 31.15;
+const LAHORE_LAT_MAX = 31.75;
+const LAHORE_LNG_MIN = 74.10;
+const LAHORE_LNG_MAX = 74.60;
+
+function isLahoreAddress(address = "", latitude, longitude) {
+  const textMatch = /lahore/i.test(String(address));
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  const coordsMatch =
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= LAHORE_LAT_MIN &&
+    lat <= LAHORE_LAT_MAX &&
+    lng >= LAHORE_LNG_MIN &&
+    lng <= LAHORE_LNG_MAX;
+  return textMatch || coordsMatch;
+}
+
 // ✅ GET - Fetch all grounds or owner-specific grounds
 export async function GET(request) {
   try {
@@ -425,6 +444,13 @@ export async function POST(request) {
     if (!ownerId || !name || !address || !pricePerHour || !sportType) {
       return NextResponse.json(
         { message: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    if (!isLahoreAddress(address, latitude, longitude)) {
+      return NextResponse.json(
+        { message: "Only Lahore addresses are allowed." },
         { status: 400 }
       );
     }
@@ -504,6 +530,16 @@ export async function PUT(request) {
     }
     assignIfValid("sportType", rest.sportType, (v) => typeof v === "string" && v.trim().length > 0);
     if (Array.isArray(rest.images)) patch.images = rest.images;
+
+    const nextAddress = patch.address ?? existing.address;
+    const nextLatitude = patch.latitude ?? existing.latitude;
+    const nextLongitude = patch.longitude ?? existing.longitude;
+    if (!isLahoreAddress(nextAddress, nextLatitude, nextLongitude)) {
+      return NextResponse.json(
+        { message: "Only Lahore addresses are allowed." },
+        { status: 400 }
+      );
+    }
 
     if (Object.keys(patch).length === 0) {
       return NextResponse.json(

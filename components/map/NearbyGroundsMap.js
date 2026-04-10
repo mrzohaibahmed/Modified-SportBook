@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet"
+import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { groundMarker, userMarker, preloadMapIcons } from "@/components/map/map-icons"
+import { formatPKR } from "@/lib/currency"
 
 function haversineDistance(lat1, lon1, lat2, lon2) {
   const toRad = (v) => (v * Math.PI) / 180
@@ -16,6 +17,15 @@ function haversineDistance(lat1, lon1, lat2, lon2) {
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return R * c
+}
+
+function RecenterOnUser({ userLocation }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!userLocation) return
+    map.setView(userLocation, 14, { animate: true })
+  }, [map, userLocation])
+  return null
 }
 
 export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
@@ -67,9 +77,9 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <CardContent className="p-0 flex-1 flex flex-col">
-          <div className="p-4 border-b flex items-center justify-between">
+      <Card className="w-full max-w-5xl h-[90vh] overflow-hidden flex flex-col">
+        <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+          <div className="sticky top-0 z-10 bg-white p-4 border-b flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold text-navy">Nearby Grounds</h2>
               <p className="text-xs text-gray-500">
@@ -79,14 +89,14 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
             <button
               type="button"
               onClick={onClose}
-              className="text-sm text-gray-500 hover:text-gray-700"
+              className="rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-800"
             >
               Close
             </button>
           </div>
 
-          <div className="flex flex-col lg:flex-row flex-1">
-            <div className="flex-1 min-h-[320px]">
+          <div className="flex flex-col lg:flex-row flex-1 min-h-0">
+            <div className="flex-1 min-h-[320px] lg:min-h-0">
               <MapContainer
                 center={center}
                 zoom={13}
@@ -97,6 +107,7 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
+                <RecenterOnUser userLocation={userLocation} />
                 {userLocation && (
                   <Marker position={userLocation} icon={userMarker}>
                     <Popup>Your current location</Popup>
@@ -113,9 +124,7 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
                         <p className="font-semibold">{ground.name}</p>
                         <p className="text-xs text-gray-600">{ground.address}</p>
                         <p className="text-sm font-medium text-orange-500">
-                          ${typeof ground.price === "number"
-                            ? ground.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                            : "—"}/hr
+                          {typeof ground.price === "number" ? formatPKR(ground.price) : "—"}/hr
                         </p>
                         <p className="text-xs text-gray-600">Sport: {ground.sportType || "—"}</p>
                         <p className="text-xs text-orange-500">
@@ -136,37 +145,40 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
               </MapContainer>
             </div>
 
-            <div className="w-full lg:w-72 border-t lg:border-t-0 lg:border-l p-4 space-y-2 overflow-y-auto">
-              {error && <p className="text-xs text-red-500 mb-2">{error}</p>}
-              {!userLocation && !error && (
-                <p className="text-xs text-gray-500 mb-2">Detecting your location...</p>
-              )}
-              {userLocation && nearbyGrounds.length === 0 && (
-                <p className="text-xs text-gray-500">
-                  No registered grounds found within 5 km of your location.
-                </p>
-              )}
-              {nearbyGrounds.map((ground) => (
-                <div key={ground.id} className="border rounded-md p-2 text-sm space-y-1">
-                  <p className="font-semibold text-navy">{ground.name}</p>
-                  <p className="text-xs text-gray-600 line-clamp-2">{ground.address}</p>
-                  <p className="text-sm font-medium text-orange-500">
-                    ${typeof ground.price === "number"
-                      ? ground.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                      : "—"}/hr
+            <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l flex flex-col min-h-[220px] lg:min-h-0">
+              <div className="px-4 py-3 border-b bg-gray-50">
+                <p className="text-sm font-medium text-navy">Nearby results ({nearbyGrounds.length})</p>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                {error && <p className="text-xs text-red-500 mb-2">{error}</p>}
+                {!userLocation && !error && (
+                  <p className="text-xs text-gray-500 mb-2">Detecting your location...</p>
+                )}
+                {userLocation && nearbyGrounds.length === 0 && (
+                  <p className="text-xs text-gray-500">
+                    No registered grounds found within 5 km of your location.
                   </p>
-                  <p className="text-xs text-gray-600">Sport: {ground.sportType || "—"}</p>
-                  <p className="text-xs text-orange-500">{ground.distanceKm.toFixed(2)} km away</p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="mt-1 bg-navy hover:bg-navy/90 text-white w-full"
-                    onClick={() => onBookGround?.(ground.id)}
-                  >
-                    Book This Ground
-                  </Button>
-                </div>
-              ))}
+                )}
+                {nearbyGrounds.map((ground) => (
+                  <div key={ground.id} className="border rounded-md p-2 text-sm space-y-1">
+                    <p className="font-semibold text-navy">{ground.name}</p>
+                    <p className="text-xs text-gray-600 line-clamp-2">{ground.address}</p>
+                    <p className="text-sm font-medium text-orange-500">
+                      {typeof ground.price === "number" ? formatPKR(ground.price) : "—"}/hr
+                    </p>
+                    <p className="text-xs text-gray-600">Sport: {ground.sportType || "—"}</p>
+                    <p className="text-xs text-orange-500">{ground.distanceKm.toFixed(2)} km away</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="mt-1 bg-navy hover:bg-navy/90 text-white w-full"
+                      onClick={() => onBookGround?.(ground.id)}
+                    >
+                      Book This Ground
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </CardContent>

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { showWarning } from "@/lib/toast"
+import { formatPKR } from "@/lib/currency"
 
 export function BookingForm({
   groundName,
@@ -22,7 +23,6 @@ export function BookingForm({
   const [formData, setFormData] = useState({
     playerName: "",
     playerEmail: "",
-    playerPhone: "",
     specialRequests: "",
     agreedToTerms: false,
   })
@@ -79,7 +79,7 @@ export function BookingForm({
               <div className="flex justify-between items-center">
                 <span className="font-semibold">Total Amount:</span>
                 <span className="text-2xl font-bold text-orange">
-                  ${totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatPKR(totalPrice)}
                 </span>
               </div>
             </div>
@@ -114,20 +114,6 @@ export function BookingForm({
                 className="mt-1"
               />
             </div>
-          </div>
-
-          <div>
-            <Label htmlFor="playerPhone">Phone Number *</Label>
-            <Input
-              id="playerPhone"
-              type="tel"
-              value={formData.playerPhone}
-              onChange={(e) =>
-                setFormData({ ...formData, playerPhone: e.target.value })
-              }
-              required
-              className="mt-1"
-            />
           </div>
 
           <div>
@@ -173,7 +159,7 @@ export function BookingForm({
               className="flex-1 bg-orange hover:bg-orange/90 text-white"
               size="lg"
             >
-              Proceed to Payment - ${totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              Proceed to Payment - {formatPKR(totalPrice)}
             </Button>
             <Button
               type="button"

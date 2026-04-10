@@ -5,7 +5,9 @@ import Ground from "@/models/Ground";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
+import Reservation from "@/models/Reservation";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
+import { pkrToUsd, formatPKR } from "@/lib/currency";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -28,10 +30,17 @@ export async function POST(request) {
       date,
       items, // [{ startTime, endTime, court, pricePerHour }]
       meta, // form data: playerName, playerEmail, etc.
+      reservationGroupId,
     } = body;
 
     if (!playerId || !ownerId || !groundId || !date || !items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+    }
+    if (!reservationGroupId) {
+      return NextResponse.json(
+        { message: "Missing reservationGroupId. Please re-select your slots and try again." },
+        { status: 400 }
+      );
     }
 
     await connectToDatabase();
@@ -41,7 +50,36 @@ export async function POST(request) {
       return NextResponse.json({ message: "Ground not found" }, { status: 404 });
     }
 
+    // Ensure caller still holds valid reservations for all requested items (strong conflict prevention)
     const now = new Date();
+    const holds = await Reservation.find({
+      reservationGroupId,
+      playerId,
+      groundId,
+      date,
+      expiresAt: { $gt: now },
+    })
+      .select("startTime endTime court expiresAt")
+      .lean();
+
+    if (!holds || holds.length === 0) {
+      return NextResponse.json(
+        { message: "Your slot reservation expired. Please select slots again." },
+        { status: 409 }
+      );
+    }
+
+    const holdKey = (h) => `${h.startTime}|${h.endTime}|${Number(h.court)}`;
+    const holdSet = new Set(holds.map(holdKey));
+    const missing = items.filter((it) => !holdSet.has(`${it.startTime}|${it.endTime}|${Number(it.court)}`));
+    if (missing.length > 0) {
+      return NextResponse.json(
+        { message: "Some selected slots are no longer reserved for you. Please re-select slots and try again." },
+        { status: 409 }
+      );
+    }
+
+    // Reuse `now` for all validations below
     for (const item of items) {
       if (!item.startTime || !item.endTime || item.court == null) {
         return NextResponse.json({ message: "Invalid slot data" }, { status: 400 });
@@ -111,23 +149,27 @@ export async function POST(request) {
       );
     }
 
-    const currency = (process.env.STRIPE_CURRENCY || "usd").toLowerCase();
+    const currency = "usd";
 
-    // Calculate total price on server
-    let totalPrice = 0;
+    // Calculate total price in PKR on server
+    let totalPricePkr = 0;
     for (const item of items) {
       const start = new Date(`2000-01-01T${item.startTime}:00`);
       const end = new Date(`2000-01-01T${item.endTime}:00`);
       const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-      totalPrice += hours * item.pricePerHour;
+      totalPricePkr += hours * item.pricePerHour;
     }
 
-    const amount = Math.round(totalPrice * 100); // smallest currency unit
+    // Stripe charges in USD cents; app prices are PKR.
+    const totalUsd = pkrToUsd(totalPricePkr);
+    const amount = Math.round(totalUsd * 100); // USD cents
     
     // Stripe requires minimum $0.50 USD (50 cents)
     if (amount < 50) {
       return NextResponse.json(
-        { message: `Minimum payment amount is $0.50 USD. Your total is $${(amount / 100).toFixed(2)}` },
+        {
+          message: `Minimum payment amount is $0.50 USD. Your total is ${formatPKR(totalPricePkr)} (~$${(amount / 100).toFixed(2)}).`,
+        },
         { status: 400 }
       );
     }
@@ -171,6 +213,7 @@ export async function POST(request) {
           ownerId,
           groundId,
           date,
+          reservationGroupId,
           items: JSON.stringify(items),
           meta: JSON.stringify(meta || {}),
         },
@@ -180,6 +223,7 @@ export async function POST(request) {
         ownerId,
         groundId,
         date,
+        reservationGroupId,
         items: JSON.stringify(items),
         meta: JSON.stringify(meta || {}),
       },

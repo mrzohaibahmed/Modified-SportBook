@@ -15,6 +15,7 @@ import { formatDashboardDisplayName } from "@/lib/display-name"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
+import { formatPKR } from "@/lib/currency"
 
 export default function PlayerDashboard() {
   const { user, logout } = useAuth()
@@ -289,7 +290,7 @@ export default function PlayerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-purple mb-2">
-                  ${bookings.reduce((sum, b) => sum + b.totalPrice, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatPKR(bookings.reduce((sum, b) => sum + b.totalPrice, 0))}
                 </div>
                 <div className="text-sm text-gray-600">Total Spent</div>
               </CardContent>

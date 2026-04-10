@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
+import { formatPKR } from "@/lib/currency"
 
 // Fallback mock data
 const mockGrounds = [
@@ -15,7 +16,7 @@ const mockGrounds = [
     image: "/modern-indoor-sports-complex-with-multiple-courts.jpg",
     sport: "Multi-Sport",
     location: "Downtown",
-    price: "$25.00/hour",
+    price: "PKR 6,950/hour",
     rating: 4.8,
     courts: 4,
   },
@@ -25,7 +26,7 @@ const mockGrounds = [
     image: "/indoor-cricket-pitch-with-professional-lighting.jpg",
     sport: "Cricket",
     location: "Sports District",
-    price: "$30.00/hour",
+    price: "PKR 8,340/hour",
     rating: 4.9,
     courts: 2,
   },
@@ -35,7 +36,7 @@ const mockGrounds = [
     image: "/professional-futsal-court-with-blue-and-orange-col.jpg",
     sport: "Futsal",
     location: "City Center",
-    price: "$20.00/hour",
+    price: "PKR 5,560/hour",
     rating: 4.7,
     courts: 3,
   },
@@ -58,7 +59,7 @@ export function PopularGrounds() {
             image: ground.images?.[0] || "/placeholder.svg",
             sport: ground.sportType,
             location: ground.address.split(',')[0] || "Unknown",
-            price: `$${ground.pricePerHour.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hour`,
+            price: `${formatPKR(ground.pricePerHour)}/hour`,
             rating: ground.rating || 4.5,
             courts: ground.numberOfCourts,
           }))

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { showError, showSuccess } from "@/lib/toast"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { formatPKR } from "@/lib/currency"
 
 export function BookingsModal({ groundId, groundName, bookings, onClose }) {
   const [timeBlocks, setTimeBlocks] = useState([])
@@ -170,7 +171,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                             </div>
                             <div>
                               <span className="font-medium">Total:</span>
-                              <p className="text-orange font-semibold">${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                              <p className="text-orange font-semibold">{formatPKR(booking.totalPrice)}</p>
                             </div>
                           </div>
                         </div>
@@ -255,7 +256,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                         <Button
                           onClick={() => setUnblockDialog({ open: true, block })}
                           variant="outline"
-                          className="ml-4 bg-accent-green text-white hover:bg-accent-green/90 border-accent-green"
+                          className="ml-4 border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
                         >
                           Unblock
                         </Button>

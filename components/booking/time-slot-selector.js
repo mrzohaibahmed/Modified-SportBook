@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { formatPKR } from "@/lib/currency";
 
 export function TimeSlotSelector({
   selectedDate,
@@ -40,14 +41,6 @@ export function TimeSlotSelector({
     return `${formatTime(startTime)} - ${formatTime(endTime)}`;
   };
 
-  const formatUSD = (amount) => {
-    try {
-      return `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    } catch {
-      return `$${amount}`;
-    }
-  };
-
   // Helper to compute per-slot-per-court availability
   // We check if the specific court is blocked or booked
   const isCellAvailable = (slot, court) => {
@@ -61,6 +54,11 @@ export function TimeSlotSelector({
     
     // Check if this specific court is booked
     if (slot.bookedCourts && slot.bookedCourts.includes(court.id)) {
+      return false;
+    }
+
+    // Check if this specific court is reserved by another user
+    if (slot.reservedCourtsByOthers && slot.reservedCourtsByOthers.includes(court.id)) {
       return false;
     }
     
@@ -159,11 +157,14 @@ export function TimeSlotSelector({
                           // Check if this specific court is blocked or booked
                           const isBlocked = slot.blockedCourts && slot.blockedCourts.includes(court.id);
                           const isBooked = slot.bookedCourts && slot.bookedCourts.includes(court.id);
+                          const isReservedByYou = slot.reservedCourtsByYou && slot.reservedCourtsByYou.includes(court.id);
+                          const isReservedByOthers =
+                            slot.reservedCourtsByOthers && slot.reservedCourtsByOthers.includes(court.id);
                           const isPast = !!slot.isPastSlot;
 
                           // Determine availability per cell using both slot and court availability
                           const available =
-                            !isPast && isCellAvailable(slot, court) && !isBlocked && !isBooked;
+                            !isPast && isCellAvailable(slot, court) && !isBlocked && !isBooked && !isReservedByOthers;
 
                           const cellLabel = isSelected
                             ? "✓ Selected"
@@ -173,6 +174,10 @@ export function TimeSlotSelector({
                             ? "Blocked"
                             : isBooked
                             ? "Booked"
+                            : isReservedByOthers
+                            ? "Reserved"
+                            : isReservedByYou
+                            ? "Reserved (You)"
                             : available
                             ? "Available"
                             : "Unavailable";
@@ -185,6 +190,10 @@ export function TimeSlotSelector({
                             ? "bg-red-100 text-red-700 cursor-not-allowed"
                             : isBooked
                             ? "bg-gray-300 text-gray-700 cursor-not-allowed"
+                            : isReservedByOthers
+                            ? "bg-red-100 text-red-700 cursor-not-allowed"
+                            : isReservedByYou
+                            ? "bg-orange/20 text-orange-800 hover:bg-orange/30"
                             : available
                             ? "bg-accent-green text-white hover:bg-accent-green/90"
                             : "bg-gray-200 text-gray-500 cursor-not-allowed";
@@ -208,6 +217,10 @@ export function TimeSlotSelector({
                                     ? `Blocked: ${slot.blockReason || "Not available"}` 
                                     : isBooked 
                                     ? "This slot is already booked by another user" 
+                                    : isReservedByOthers
+                                    ? "This slot is currently reserved by another user"
+                                    : isReservedByYou
+                                    ? "This slot is reserved by you"
                                     : available 
                                     ? "Click to select this time slot" 
                                     : "Not available"
@@ -226,6 +239,11 @@ export function TimeSlotSelector({
                               {/* Show booking info on hover */}
                               {hoveredSlot === slot.id && isBooked && !isBlocked && (
                                 <div className="mt-2 text-xs text-gray-600">This slot has been booked</div>
+                              )}
+
+                              {/* Show reservation info on hover */}
+                              {hoveredSlot === slot.id && isReservedByOthers && (
+                                <div className="mt-2 text-xs text-red-600">Reserved by another player</div>
                               )}
                             </td>
                           );
@@ -265,7 +283,7 @@ export function TimeSlotSelector({
               </div>
 
               <div className="text-right">
-                <div className="text-3xl font-bold text-orange">{formatUSD(totalSelectedPrice())}</div>
+                <div className="text-3xl font-bold text-orange">{formatPKR(totalSelectedPrice())}</div>
                 <div className="text-sm text-gray-600">Total Price</div>
               </div>
             </div>

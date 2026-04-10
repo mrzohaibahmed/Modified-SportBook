@@ -3,12 +3,13 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { formatPKR } from "@/lib/currency"
 
 export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
   const getStatusColor = (status) => {
     switch (status) {
       case "confirmed":
-        return "bg-accent-green text-white"
+        return "bg-emerald-600 text-white"
       case "pending":
         return "bg-orange text-white"
       case "cancelled":
@@ -82,7 +83,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                         </div>
                         <div className="text-right">
                           <div className="text-lg font-semibold text-orange">
-                            ${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatPKR(booking.totalPrice)}
                           </div>
                         </div>
                       </div>
@@ -192,7 +193,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                         </div>
                         <div className="text-right">
                           <div className="text-lg font-semibold text-gray-600">
-                            ${booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatPKR(booking.totalPrice)}
                           </div>
                         </div>
                       </div>

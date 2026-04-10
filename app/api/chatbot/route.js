@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 import knowledgeBase from "@/lib/knowledge_base.json";
+import { formatPKR } from "@/lib/currency";
 
 // ================== UTILITIES ==================
 
@@ -582,7 +583,7 @@ function generateResponse(query, intent, queryResult) {
           `Details for **${data.name}**:\n` +
           `🏅 Sport: ${data.sportType}\n` +
           `📍 Address: ${data.address}\n` +
-          `💰 Price: $${data.pricePerHour}/hour\n` +
+          `💰 Price: ${formatPKR(data.pricePerHour)}/hour\n` +
           (data.rating ? `⭐ Rating: ${data.rating.toFixed(1)}/5\n` : "") +
           `📌 Status: ${status}\n\n` +
           "You can view more photos and book time slots from the ground details page."
@@ -634,7 +635,7 @@ function generateResponse(query, intent, queryResult) {
       const groundList = data
         .map(
           (g) =>
-            `• ${g.name} (${g.sportType}) — $${g.pricePerHour}/hour at ${g.address}`
+            `• ${g.name} (${g.sportType}) — ${formatPKR(g.pricePerHour)}/hour at ${g.address}`
         )
         .join("\n");
       return (

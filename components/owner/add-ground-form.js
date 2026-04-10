@@ -11,6 +11,52 @@ import { MapSelectorModal } from "@/components/map/MapSelectorModal"
 import { MapPin } from "lucide-react"
 import { showWarning } from "@/lib/toast"
 
+const GEOAPIFY_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY
+const LAHORE_LAT_MIN = 31.15
+const LAHORE_LAT_MAX = 31.75
+const LAHORE_LNG_MIN = 74.10
+const LAHORE_LNG_MAX = 74.60
+
+function isLahoreByCoords(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= LAHORE_LAT_MIN &&
+    lat <= LAHORE_LAT_MAX &&
+    lng >= LAHORE_LNG_MIN &&
+    lng <= LAHORE_LNG_MAX
+  )
+}
+
+function isLahoreByText(address) {
+  return /lahore/i.test(String(address || ""))
+}
+
+async function forwardGeocodeAddress(address) {
+  const q = String(address || "").trim()
+  if (!GEOAPIFY_API_KEY || q.length < 3) return null
+  try {
+    const params = new URLSearchParams({
+      text: q,
+      limit: "1",
+      apiKey: GEOAPIFY_API_KEY,
+    })
+    const res = await fetch(`https://api.geoapify.com/v1/geocode/search?${params.toString()}`)
+    if (!res.ok) return null
+    const data = await res.json()
+    const feature = data.features?.[0]
+    if (!feature) return null
+    return {
+      latitude: feature.properties?.lat,
+      longitude: feature.properties?.lon,
+      formatted: feature.properties?.formatted || q,
+    }
+  } catch (e) {
+    console.error("Address geocoding failed:", e)
+    return null
+  }
+}
+
 export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   const [formData, setFormData] = useState({
     name: "",
@@ -25,6 +71,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   })
 
   const [isMapModalOpen, setIsMapModalOpen] = useState(false)
+  const [isAddressResolving, setIsAddressResolving] = useState(false)
   const fileInputRef = useRef(null)
 
   useEffect(() => {
@@ -43,6 +90,44 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     }
   }, [initialData])
 
+  // Auto-fill coordinates while typing address (no map open required).
+  useEffect(() => {
+    let cancelled = false
+    const q = String(formData.address || "").trim()
+    if (q.length < 3) return
+
+    const t = setTimeout(async () => {
+      setIsAddressResolving(true)
+      const result = await forwardGeocodeAddress(q)
+      if (cancelled) return
+      setIsAddressResolving(false)
+      if (!result?.latitude || !result?.longitude) return
+      const lat = Number(result.latitude)
+      const lng = Number(result.longitude)
+      const inLahore = isLahoreByCoords(lat, lng) || isLahoreByText(result.formatted)
+      if (!inLahore) {
+        showWarning("Only Lahore addresses are allowed.")
+        return
+      }
+
+      setFormData((prev) => {
+        // Avoid replacing if user changed text while request was in-flight.
+        if (String(prev.address || "").trim() !== q) return prev
+        return {
+          ...prev,
+          address: result.formatted || prev.address,
+          latitude: String(lat),
+          longitude: String(lng),
+        }
+      })
+    }, 650)
+
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [formData.address])
+
 
   // ✅ Form submission handler
   
@@ -52,6 +137,13 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   if (!formData.name || !formData.address || !formData.price || !formData.sportType) {
     showWarning("Please fill all required fields (Name, Address, Sport Type, Price per hour).")
     return;
+  }
+
+  const lat = Number(formData.latitude)
+  const lng = Number(formData.longitude)
+  if (!isLahoreByText(formData.address) && !isLahoreByCoords(lat, lng)) {
+    showWarning("Only Lahore addresses are allowed.")
+    return
   }
 
   onAddGround({
@@ -147,11 +239,14 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 <MapPin />
               </Button>
             </div>
+            {isAddressResolving && (
+              <p className="mt-1 text-xs text-gray-500">Matching address and filling coordinates...</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="price">Price per Hour (USD)</Label>
+              <Label htmlFor="price">Price per Hour (PKR)</Label>
               <Input
                 id="price"
                 type="number"
@@ -271,6 +366,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
             ? { lat: Number(formData.latitude), lng: Number(formData.longitude) }
             : undefined
         }
+        searchAddress={formData.address}
         onClose={() => setIsMapModalOpen(false)}
         onSelectLocation={({ address, latitude, longitude }) =>
           setFormData((prev) => ({

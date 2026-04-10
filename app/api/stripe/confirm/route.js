@@ -3,8 +3,10 @@ import Stripe from "stripe";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
+import Reservation from "@/models/Reservation";
 import { sendBookingConfirmationEmail } from "@/lib/email";
 import { sportyEmailWrapper, confirmationBodyHtml } from "@/lib/email-templates";
+import { formatPKR } from "@/lib/currency";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -40,11 +42,11 @@ export async function POST(request) {
     const paymentIntentId = paymentIntent?.id;
 
     const metadata = paymentIntent?.metadata || session.metadata || {};
-    const { playerId, ownerId, groundId, date } = metadata;
+    const { playerId, ownerId, groundId, date, reservationGroupId } = metadata;
     const items = metadata.items ? JSON.parse(metadata.items) : [];
     const meta = metadata.meta ? JSON.parse(metadata.meta) : {};
 
-    if (!playerId || !ownerId || !groundId || !date || !items.length) {
+    if (!playerId || !ownerId || !groundId || !date || !items.length || !reservationGroupId) {
       return NextResponse.json(
         { message: "Missing booking metadata on payment intent" },
         { status: 400 }
@@ -64,6 +66,51 @@ export async function POST(request) {
     const ground = await Ground.findById(groundId).lean();
     if (!ground) {
       return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
+
+    // Ensure the reservation is still valid and held by this player.
+    const now = new Date();
+    const holds = await Reservation.find({
+      reservationGroupId,
+      playerId,
+      groundId,
+      date,
+      expiresAt: { $gt: now },
+    })
+      .select("startTime endTime court")
+      .lean();
+
+    if (!holds || holds.length === 0) {
+      return NextResponse.json(
+        { message: "Your slot reservation expired before payment confirmation. Please book again." },
+        { status: 409 }
+      );
+    }
+
+    const holdKey = (h) => `${h.startTime}|${h.endTime}|${Number(h.court)}`;
+    const holdSet = new Set(holds.map(holdKey));
+    const missing = items.filter((it) => !holdSet.has(`${it.startTime}|${it.endTime}|${Number(it.court)}`));
+    if (missing.length > 0) {
+      return NextResponse.json(
+        { message: "Some paid slots were not reserved. Please contact support with your payment reference." },
+        { status: 409 }
+      );
+    }
+
+    // Extra safety: prevent booking if something booked the slot already (should be impossible with reservations).
+    for (const it of items) {
+      const conflicting = await Booking.findOne({
+        groundId,
+        date,
+        status: { $in: ["confirmed", "pending"] },
+        slots: { $elemMatch: { startTime: it.startTime, endTime: it.endTime, court: it.court } },
+      }).lean();
+      if (conflicting) {
+        return NextResponse.json(
+          { message: "One of your slots was booked by another user. Please contact support.", conflict: it },
+          { status: 409 }
+        );
+      }
     }
 
     // Calculate total price again (server-side)
@@ -119,6 +166,9 @@ export async function POST(request) {
       throw createError;
     }
 
+    // Release holds once booking is confirmed.
+    await Reservation.deleteMany({ reservationGroupId, playerId, groundId, date });
+
     // Fire-and-forget confirmation email (do not block response on success)
     if (meta.playerEmail) {
       const bookingDate = new Date(date).toLocaleDateString();
@@ -139,7 +189,7 @@ export async function POST(request) {
         groundName: ground.name,
         bookingDate,
         slotsFormatted: slotsHtml,
-        totalPaid: totalPrice.toFixed(2),
+        totalPaid: formatPKR(totalPrice),
         navigationUrl,
       });
       const html = sportyEmailWrapper({
@@ -158,7 +208,7 @@ export async function POST(request) {
         `Slots:`,
         slotSummary,
         "",
-        `Total Paid: $${totalPrice.toFixed(2)}`,
+        `Total Paid: ${formatPKR(totalPrice)}`,
         "",
         "Thank you for using SportsBook!",
       ].join("\n");

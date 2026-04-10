@@ -16,6 +16,8 @@ import { EditProfileModal } from "@/components/profile/edit-profile-modal"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDashboardDisplayName } from "@/lib/display-name"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
+import { formatPKR } from "@/lib/currency"
+import { Loader2 } from "lucide-react"
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth()
@@ -487,11 +489,18 @@ export default function OwnerDashboard() {
                 <Button
                   onClick={handleOpenStripeDashboard}
                   variant="outline"
-                  className="bg-transparent border-orange text-orange hover:bg-orange hover:text-white"
+                  className="bg-transparent border-orange text-orange transition-colors hover:bg-orange hover:text-white"
                   disabled={stripeLoading || !stripeStatus?.hasAccount}
                   title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
                 >
-                  Stripe Dashboard
+                  {stripeLoading ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 size={16} className="animate-spin" />
+                      Processing...
+                    </span>
+                  ) : (
+                    "Stripe Dashboard"
+                  )}
                 </Button>
                 <Button
                   onClick={handleToggleDynamicPricing}
@@ -505,7 +514,7 @@ export default function OwnerDashboard() {
                 <Button
                   onClick={() => setShowEditProfile(true)}
                   variant="outline"
-                  className="bg-transparent border-navy text-navy hover:bg-navy hover:text-white"
+                  className="bg-transparent border-navy text-navy transition-colors hover:bg-orange hover:text-white hover:border-orange"
                 >
                   Edit Profile
                 </Button>
@@ -565,7 +574,7 @@ export default function OwnerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-green mb-2">
-                  ${bookings
+                  {formatPKR(bookings
                     .filter((b, idx, arr) => {
                       // For grouped bookings, only count once per unique bookingId
                       if (b.isGrouped) {
@@ -575,7 +584,7 @@ export default function OwnerDashboard() {
                       return true;
                     })
                     .reduce((sum, b) => sum + (b.slotCount ? (b.totalPrice * b.slotCount) : b.totalPrice), 0)
-                    .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  )}
                 </div>
                 <div className="text-sm text-gray-600">Total Revenue</div>
               </CardContent>
