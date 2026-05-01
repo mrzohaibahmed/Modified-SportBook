@@ -22,6 +22,7 @@ export default function PlayerDashboard() {
   const router = useRouter()
   const [grounds, setGrounds] = useState([])
   const [bookings, setBookings] = useState([])
+  const [activeTab, setActiveTab] = useState("favorites")
   const [reviewModal, setReviewModal] = useState(null)
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [cancelDialog, setCancelDialog] = useState({ open: false, bookingId: null })
@@ -78,19 +79,44 @@ export default function PlayerDashboard() {
         const reviews = reviewsRes.ok ? await reviewsRes.json() : [];
         const reviewedBookingIds = new Set(reviews.map((r) => String(r.bookingId)));
 
+        const toLocalDateTime = (dateStr, timeStr) => {
+          const [year, month, day] = String(dateStr || "").split("-").map(Number)
+          const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
+          if (!year || !month || !day) return null
+          return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0)
+        }
+
+        const toMinutes = (timeStr) => {
+          const [h, m] = String(timeStr || "00:00").split(":").map(Number)
+          return (Number(h) || 0) * 60 + (Number(m) || 0)
+        }
+
+        const getLatestEndTime = (slots) => {
+          if (!Array.isArray(slots) || slots.length === 0) return "00:00"
+          return slots.reduce((latest, s) => {
+            const current = String(s?.endTime || "00:00")
+            return toMinutes(current) > toMinutes(latest) ? current : latest
+          }, "00:00")
+        }
+
         const isBookingEnded = (b) => {
-          const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
-          const lastSlot = slots[slots.length - 1];
-          const endDateTime = new Date(`${b.date}T${lastSlot.endTime}`);
-          return endDateTime < new Date();
-        };
+          const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }]
+          const latestEndTime = getLatestEndTime(slots)
+          const endDateTime = toLocalDateTime(b.date, latestEndTime)
+          if (!endDateTime) return false
+          return endDateTime <= new Date()
+        }
 
         const bookingsMap = new Map();
         data.forEach((b) => {
           const slots = b.slots && b.slots.length > 0 ? b.slots : [{ startTime: b.startTime, endTime: b.endTime, court: b.court }];
+          const ended = isBookingEnded({ ...b, slots })
+          const effectiveStatus =
+            (b.status === "confirmed" || b.status === "pending") && ended
+              ? "completed"
+              : b.status
           const canReview =
-            (b.status === "completed" || b.status === "confirmed") &&
-            isBookingEnded({ ...b, slots }) &&
+            effectiveStatus === "completed" &&
             !reviewedBookingIds.has(String(b._id));
 
           bookingsMap.set(b._id, {
@@ -102,7 +128,7 @@ export default function PlayerDashboard() {
             groundLongitude: b.groundLongitude,
             date: b.date,
             slots,
-            status: b.status,
+            status: effectiveStatus,
             totalPrice: b.totalPrice,
             canReview,
             slotCount: slots.length,
@@ -298,13 +324,19 @@ export default function PlayerDashboard() {
           </div>
 
           {/* Main Content Tabs */}
-          <Tabs defaultValue="favorites" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-2 bg-white">
-              <TabsTrigger value="favorites" className="data-[state=active]:bg-navy data-[state=active]:text-white">
-                My Favorites
-              </TabsTrigger>
-              <TabsTrigger value="bookings" className="data-[state=active]:bg-navy data-[state=active]:text-white">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-2 rounded-xl bg-gray-100 p-1">
+              <TabsTrigger
+                value="bookings"
+                className={`rounded-lg border transition-all duration-300 ${activeTab === "bookings" ? "bg-orange text-white border-orange shadow-sm" : "text-gray-700 bg-gray-200 border-gray-300 hover:bg-gray-300"}`}
+              >
                 My Bookings
+              </TabsTrigger>
+              <TabsTrigger
+                value="favorites"
+                className={`rounded-lg border transition-all duration-300 ${activeTab === "favorites" ? "bg-orange text-white border-orange shadow-sm" : "text-gray-700 bg-gray-200 border-gray-300 hover:bg-gray-300"}`}
+              >
+                My Favorites
               </TabsTrigger>
             </TabsList>
 

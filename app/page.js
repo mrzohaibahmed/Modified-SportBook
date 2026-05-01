@@ -6,7 +6,6 @@ import { Footer } from "@/components/layout/footer";
 import { HeroSection } from "@/components/homepage/hero-section";
 import { FeaturesSection } from "@/components/homepage/features-section";
 import { PopularGrounds } from "@/components/homepage/popular-grounds";
-import { AIRecommendation } from "@/components/homepage/ai-recommendation";
 import { Chatbot } from "@/components/chatbot/chatbot";
 
 export default function HomePage() {
@@ -19,7 +18,6 @@ export default function HomePage() {
         <HeroSection />
         <FeaturesSection />
         <PopularGrounds />
-        <AIRecommendation />
       </main>
       <Footer />
       <Chatbot />

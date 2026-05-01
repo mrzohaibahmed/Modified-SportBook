@@ -50,6 +50,7 @@ export default function BookingPage() {
   const [currentStep, setCurrentStep] = useState("date");
   const [reservationGroupId, setReservationGroupId] = useState("");
   const [bookingId, setBookingId] = useState(null);
+  const todayStr = getLocalDateString();
 
   // While the user is on the form step, keep the reservation alive in the background.
   useEffect(() => {
@@ -636,6 +637,11 @@ export default function BookingPage() {
 
   const handleDateSelect = async () => {
     if (!selectedDate) return;
+    if (selectedDate < todayStr) {
+      showWarning("Please select today or a future date.");
+      setSelectedDate("");
+      return;
+    }
     // Avoid showing an empty grid if the slot-generation request hasn't completed yet.
     if (!timeSlots?.length) {
       await generateTimeSlotsAndFetchBlocks(true);
@@ -859,31 +865,31 @@ export default function BookingPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col w-full max-w-full">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
-        <div className="container mx-auto px-4">
+      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8 w-full max-w-full">
+        <div className="container mx-auto px-4 w-full max-w-full">
           {/* Ground Info Header */}
-          <Card className="mb-8">
+          <Card className="mb-8 w-full max-w-full overflow-hidden">
             <CardContent className="p-6">
-              <div className="flex items-start gap-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center gap-3 md:gap-6 w-full max-w-full overflow-hidden">
                 <img
                   src={ground.images[0] || "/placeholder.svg"}
                   alt={ground.name}
-                  className="w-32 h-32 object-cover rounded-lg"
+                  className="w-full md:w-32 h-auto md:h-32 object-cover rounded-lg"
                 />
-                <div className="flex-1">
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
+                <div className="flex-1 min-w-0 w-full max-w-full overflow-hidden">
+                  <div className="flex flex-wrap md:flex-nowrap items-start justify-between gap-2 mb-4 min-w-0 w-full">
+                    <div className="min-w-0">
                       <h1 className="text-3xl font-bold text-navy mb-2">{ground.name}</h1>
-                      <div className="flex items-center gap-4 mb-2">
+                      <div className="flex items-center gap-4 mb-2 flex-wrap">
                         <Badge className="bg-orange text-white">{ground.sportType}</Badge>
                         <span className="text-gray-600">⭐ {ground.rating}</span>
                         <span className="text-gray-600">{ground.courts} courts</span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-2xl font-bold text-orange">
+                    <div className="min-w-0 text-right md:text-right">
+                      <div className="text-2xl font-bold text-orange break-words">
                         {formatPKR(ground.price)}/hour
                       </div>
                     </div>
@@ -946,8 +952,15 @@ export default function BookingPage() {
                     id="date"
                     type="date"
                     value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    min={new Date().toISOString().split("T")[0]}
+                    onChange={(e) => setSelectedDate(String(e.target.value || ""))}
+                    onBlur={(e) => {
+                      const v = String(e.target.value || "");
+                      if (v && v < todayStr) {
+                        showWarning("Please select today or a future date.");
+                        setSelectedDate("");
+                      }
+                    }}
+                    min={todayStr}
                     className="mt-1"
                   />
                 </div>

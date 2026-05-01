@@ -89,7 +89,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
       <ConfirmDialog
         open={unblockDialog.open}
         onOpenChange={(open) => setUnblockDialog((s) => ({ ...s, open }))}
@@ -99,7 +99,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
         confirmVariantClassName="bg-accent-green hover:bg-accent-green/90 text-white"
         onConfirm={confirmUnblock}
       />
-      <Card className="w-full max-w-4xl max-h-[80vh] overflow-hidden">
+      <Card className="w-[95%] sm:w-full max-w-full sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="bg-navy text-white rounded-t-lg">
           <div className="flex items-center justify-between">
             <CardTitle>Bookings & Blocks - {groundName}</CardTitle>
@@ -107,7 +107,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
               ✕
             </Button>
           </div>
-          <div className="flex gap-2 mt-4 flex-wrap">
+          <div className="flex flex-col sm:flex-row gap-2 mt-4 flex-wrap">
             <Button
               variant={activeTab === "bookings" ? "default" : "outline"}
               size="sm"
@@ -134,7 +134,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="p-6 overflow-y-auto">
+        <CardContent className="p-4 sm:p-6 overflow-y-auto">
           {activeTab === "bookings" ? (
             bookings.length === 0 ? (
               <div className="text-center py-8 text-gray-500">
@@ -145,7 +145,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                 {bookings.map((booking) => (
                   <Card key={booking.id} className="border-l-4 border-l-orange">
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
+                      <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                         <div className="space-y-2">
                           <div className="flex items-center gap-3">
                             <h4 className="font-semibold text-navy">{booking.playerName}</h4>
@@ -256,7 +256,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
                         <Button
                           onClick={() => setUnblockDialog({ open: true, block })}
                           variant="outline"
-                          className="ml-4 border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
+                          className="w-auto sm:w-auto self-start sm:ml-4 border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
                         >
                           Unblock
                         </Button>

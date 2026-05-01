@@ -19,6 +19,11 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const courtsKey = useMemo(() => courts.map((c) => c.id).join(","), [courts])
+  const getLocalTodayString = () => {
+    const d = new Date()
+    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60 * 1000)
+    return local.toISOString().split("T")[0]
+  }
 
   const generateTimeSlots = () => {
     const slots = []
@@ -133,6 +138,12 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
       showWarning("Please select a date")
       return
     }
+    if (selectedDate < getLocalTodayString()) {
+      showWarning("Please select today or a future date.")
+      setSelectedDate("")
+      setSelectedSlots([])
+      return
+    }
     if (selectedSlots.length === 0) {
       showWarning("Please select at least one slot to block")
       return
@@ -227,7 +238,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
           await handleBlockSlots()
         }}
       />
-      <Card className="w-full max-w-6xl max-h-[90vh] mt-8 mb-8 flex flex-col">
+      <Card className="w-[95%] sm:w-full max-w-full sm:max-w-6xl max-h-[90vh] mt-8 mb-8 flex flex-col overflow-y-auto">
         <CardHeader className="bg-navy text-white rounded-t-lg sticky top-0 z-10">
           <CardTitle>Block Time Slots - {groundName}</CardTitle>
           <p className="text-sm text-gray-200 mt-2">
@@ -235,7 +246,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
           </p>
         </CardHeader>
 
-        <CardContent className="p-6 space-y-6 overflow-y-auto">
+        <CardContent className="p-4 sm:p-6 space-y-6 overflow-y-auto">
           <div>
             <Label htmlFor="block-date" className="text-navy font-semibold">
               Select Date
@@ -245,11 +256,21 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
               type="date"
               value={selectedDate}
               onChange={(e) => {
-                setSelectedDate(e.target.value)
+                const next = String(e.target.value || "")
+                setSelectedDate(next)
                 setSelectedSlots([])
               }}
-              className="mt-2 max-w-xs"
-              min={new Date().toISOString().split("T")[0]}
+              onBlur={(e) => {
+                const v = String(e.target.value || "")
+                const today = getLocalTodayString()
+                if (v && v < today) {
+                  showWarning("Please select today or a future date.")
+                  setSelectedDate("")
+                  setSelectedSlots([])
+                }
+              }}
+              className="mt-2 w-full sm:max-w-xs"
+              min={getLocalTodayString()}
             />
           </div>
 
@@ -378,15 +399,15 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
             </div>
           )}
 
-          <div className="flex gap-4 pt-4 border-t">
+          <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t">
             <Button
               onClick={() => setConfirmOpen(true)}
-              className="flex-1 bg-orange hover:bg-orange/90 text-white"
+              className="w-full sm:flex-1 bg-orange hover:bg-orange/90 text-white"
               disabled={!selectedDate || selectedSlots.length === 0 || !blockReason.trim()}
             >
               Block Selected Slots
             </Button>
-            <Button type="button" variant="outline" onClick={onClose} className="flex-1 bg-transparent">
+            <Button type="button" variant="outline" onClick={onClose} className="w-full sm:flex-1 bg-transparent">
               Cancel
             </Button>
           </div>

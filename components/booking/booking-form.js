@@ -133,7 +133,7 @@ export function BookingForm({
             />
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="booking-terms grid grid-cols-[auto_1fr] items-start gap-2">
             <Checkbox
               id="terms"
               checked={formData.agreedToTerms}
@@ -141,22 +141,30 @@ export function BookingForm({
                 setFormData({ ...formData, agreedToTerms: !!checked })
               }
             />
-            <Label htmlFor="terms" className="text-sm">
-              I agree to the{" "}
-              <a href="/terms" className="text-orange hover:underline">
+            <Label
+              htmlFor="terms"
+              className="min-w-0 text-sm leading-relaxed text-left whitespace-normal break-normal"
+            >
+              <span className="whitespace-nowrap">I agree to the</span>{" "}
+              <a href="/terms" className="inline whitespace-nowrap text-orange hover:underline">
                 terms and conditions
               </a>{" "}
-              and{" "}
-              <a href="/privacy" className="text-orange hover:underline">
+              <span className="whitespace-nowrap">and</span>
+              <a href="/privacy" className="hidden md:inline whitespace-nowrap text-orange hover:underline">
                 privacy policy
               </a>
             </Label>
+            <div className="col-span-2 md:hidden text-sm leading-relaxed text-left">
+              <a href="/privacy" className="inline whitespace-nowrap text-orange hover:underline">
+                privacy policy
+              </a>
+            </div>
           </div>
 
-          <div className="flex gap-4 pt-6">
+          <div className="booking-actions grid grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] md:grid-cols-2 gap-3 pt-6">
             <Button
               type="submit"
-              className="flex-1 bg-orange hover:bg-orange/90 text-white"
+              className="w-full bg-orange hover:bg-orange/90 text-white whitespace-normal leading-tight px-2"
               size="lg"
             >
               Proceed to Payment - {formatPKR(totalPrice)}
@@ -165,7 +173,7 @@ export function BookingForm({
               type="button"
               variant="outline"
               onClick={onCancel}
-              className="flex-1 bg-transparent"
+              className="w-full bg-transparent h-10 md:h-11"
               size="lg"
             >
               Cancel

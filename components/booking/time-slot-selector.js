@@ -87,10 +87,10 @@ export function TimeSlotSelector({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-full space-y-3 md:space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <CardTitle className="text-navy">
                 Select Time Slots & Courts -{" "}
@@ -105,7 +105,7 @@ export function TimeSlotSelector({
                 variant="outline"
                 size="sm"
                 onClick={onRefresh}
-                className="text-orange border-orange hover:bg-orange hover:text-white"
+                className="text-orange border-orange hover:bg-orange hover:text-white w-full md:w-auto"
               >
                 🔄 Refresh Now
               </Button>
@@ -122,13 +122,18 @@ export function TimeSlotSelector({
               <p>No time slots available for this date.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
+            <div className="booking-table relative w-full overflow-x-auto md:overflow-x-auto after:content-[''] after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-full after:w-5 after:bg-gradient-to-r after:from-transparent after:to-black/5 md:after:hidden">
+              <table className="min-w-[600px] md:min-w-full w-full table-fixed border-separate">
                 <thead>
                   <tr className="bg-navy text-white">
-                    <th className="border border-gray-300 p-3 text-left font-semibold">Time</th>
+                    <th className="w-[35%] min-w-[120px] md:w-auto md:min-w-0 sticky left-0 z-[2] md:static md:z-auto border border-gray-300 bg-navy px-2 py-1.5 md:py-2 text-left text-xs font-semibold whitespace-nowrap md:text-sm">
+                      Time
+                    </th>
                     {courts.map((court) => (
-                      <th key={court.id} className="border border-gray-300 p-3 text-center font-semibold">
+                      <th
+                        key={court.id}
+                        className="border border-gray-300 px-2 py-1.5 md:py-2 text-center text-xs font-semibold whitespace-nowrap md:text-sm"
+                      >
                         {court.name}
                       </th>
                     ))}
@@ -143,10 +148,10 @@ export function TimeSlotSelector({
 
                     return (
                       <tr key={slot.id} className="hover:bg-muted-gray/30 transition-colors">
-                        <td className="border border-gray-300 p-3 font-medium text-navy whitespace-nowrap">
-                          <div className="flex items-center gap-2">
+                        <td className="w-[35%] min-w-[120px] md:w-auto md:min-w-0 sticky left-0 z-[2] md:static md:z-auto border border-gray-300 bg-white px-2 py-1.5 md:py-2 text-xs font-medium text-navy whitespace-nowrap md:text-sm overflow-hidden text-ellipsis">
+                          <div className="flex items-center gap-1.5 md:gap-2 overflow-hidden">
                             <span className="text-lg">{weatherIcon}</span>
-                            <span>{formattedTime}</span>
+                            <span className="overflow-hidden text-ellipsis">{formattedTime}</span>
                           </div>
                         </td>
 
@@ -199,7 +204,7 @@ export function TimeSlotSelector({
                             : "bg-gray-200 text-gray-500 cursor-not-allowed";
 
                           return (
-                            <td key={court.id} className="border border-gray-300 p-2 text-center">
+                            <td key={court.id} className="border border-gray-300 px-2 py-1.5 md:py-2 text-center whitespace-nowrap overflow-hidden text-ellipsis">
                               <Button
                                 onClick={() => {
                                   if (!available) return;
@@ -207,7 +212,7 @@ export function TimeSlotSelector({
                                   onSlotSelect(slot.id, court.id);
                                 }}
                                 disabled={!available}
-                                className={`w-full h-12 text-xs font-medium transition-all ${btnClasses}`}
+                                className={`w-full max-w-full h-10 md:h-12 px-1 md:px-2 py-1.5 md:py-2 text-xs font-medium whitespace-nowrap overflow-hidden text-ellipsis transition-all ${btnClasses}`}
                                 title={
                                   isSelected 
                                     ? "Click to deselect" 
@@ -261,8 +266,8 @@ export function TimeSlotSelector({
       {/* Selection Summary */}
       {selectedSlots.length > 0 && (
         <Card className="border-orange bg-orange/5">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-4 md:p-6">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-navy">Selection Summary</h3>
                 <p className="text-gray-600 mt-2">
@@ -282,8 +287,8 @@ export function TimeSlotSelector({
                 </div>
               </div>
 
-              <div className="text-right">
-                <div className="text-3xl font-bold text-orange">{formatPKR(totalSelectedPrice())}</div>
+              <div className="text-left md:text-right">
+                <div className="text-2xl md:text-3xl font-bold text-orange">{formatPKR(totalSelectedPrice())}</div>
                 <div className="text-sm text-gray-600">Total Price</div>
               </div>
             </div>

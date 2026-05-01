@@ -485,11 +485,11 @@ export default function OwnerDashboard() {
                 <h1 className="text-3xl font-bold text-navy mb-2">{formatDashboardDisplayName(user.name)}</h1>
                 <p className="text-gray-600">Manage your sports facilities, bookings and earnings</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                 <Button
                   onClick={handleOpenStripeDashboard}
                   variant="outline"
-                  className="bg-transparent border-orange text-orange transition-colors hover:bg-orange hover:text-white"
+                  className="w-full sm:w-auto bg-transparent border-orange text-orange transition-colors hover:bg-orange hover:text-white"
                   disabled={stripeLoading || !stripeStatus?.hasAccount}
                   title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
                 >
@@ -506,15 +506,15 @@ export default function OwnerDashboard() {
                   onClick={handleToggleDynamicPricing}
                   variant="outline"
                   className={dynamicPricingEnabled 
-                    ? "bg-green-50 border-green-500 text-green-700 hover:bg-green-100" 
-                    : "bg-transparent border-gray-300 text-gray-700 hover:bg-gray-100"}
+                    ? "w-full sm:w-auto bg-green-50 border-green-500 text-green-700 hover:bg-green-100" 
+                    : "w-full sm:w-auto bg-transparent border-gray-300 text-gray-700 hover:bg-gray-100"}
                 >
                   {dynamicPricingEnabled ? "Dynamic Pricing: ON" : "Dynamic Pricing: OFF"}
                 </Button>
                 <Button
                   onClick={() => setShowEditProfile(true)}
                   variant="outline"
-                  className="bg-transparent border-navy text-navy transition-colors hover:bg-orange hover:text-white hover:border-orange"
+                  className="w-full sm:w-auto bg-transparent border-navy text-navy transition-colors hover:bg-orange hover:text-white hover:border-orange"
                 >
                   Edit Profile
                 </Button>

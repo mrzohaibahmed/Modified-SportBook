@@ -38,11 +38,11 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Card className="w-[95%] sm:w-full max-w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <CardContent className="p-0">
           {/* Image Section */}
           <div className="relative bg-gray-900">
-            <img src={currentImage || "/placeholder.svg"} alt={ground.name} className="w-full h-96 object-cover" />
+            <img src={currentImage || "/placeholder.svg"} alt={ground.name} className="w-full h-56 sm:h-96 object-cover" />
 
             {/* Image Navigation */}
             {hasMultipleImages && (
@@ -76,7 +76,7 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
           </div>
 
           {/* Ground Info Section */}
-          <div className="p-6 space-y-4">
+          <div className="p-4 sm:p-6 space-y-4">
             <div>
               <h2 className="text-2xl font-bold text-navy mb-2">{ground.name}</h2>
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
@@ -128,17 +128,17 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
             )}
 
             {/* Action Buttons */}
-            <div className="flex gap-3 pt-4">
+            <div className="flex flex-col sm:flex-row gap-3 pt-4">
               <Button
                 onClick={() => onBookNow(ground.id)}
-                className="flex-1 bg-orange hover:bg-orange/90 text-white font-semibold"
+                className="w-full sm:flex-1 bg-orange hover:bg-orange/90 text-white font-semibold"
               >
                 Book Now
               </Button>
               <Button
                 onClick={onClose}
                 variant="outline"
-                className="flex-1 border-navy text-navy hover:bg-navy/10 bg-transparent"
+                className="w-full sm:flex-1 border-navy text-navy hover:bg-navy/10 bg-transparent"
               >
                 Close
               </Button>
