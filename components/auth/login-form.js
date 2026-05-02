@@ -108,14 +108,14 @@ export function LoginForm({ onLogin }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5 py-5 sm:px-6">
-        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate autoComplete="on" className="space-y-3.5">
           <div>
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"
               type="email"
               name="email"
-              autoComplete="off"
+              autoComplete="username"
               value={formData.email}
               onChange={(e) => {
                 setFormData({ ...formData, email: e.target.value })
@@ -134,7 +134,7 @@ export function LoginForm({ onLogin }) {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 name="password"
-                autoComplete="new-password"
+                autoComplete="current-password"
                 value={formData.password}
                 onChange={(e) => {
                   setFormData({ ...formData, password: e.target.value })

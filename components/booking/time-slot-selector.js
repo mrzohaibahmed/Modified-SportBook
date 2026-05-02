@@ -17,6 +17,7 @@ export function TimeSlotSelector({
   selectedCourts = [],
   recommendedCount = 0,
   onRefresh,
+  onCancel,
   isRefreshing = false,
 }) {
   const [hoveredSlot, setHoveredSlot] = useState(null);
@@ -101,22 +102,34 @@ export function TimeSlotSelector({
                 {isRefreshing ? "🔄 Updating..." : "🔄 Auto-updates every 5 seconds"}
               </p>
             </div>
-            {onRefresh && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onRefresh}
-                className="text-orange border-orange hover:bg-orange hover:text-white w-full md:w-auto"
-              >
-                🔄 Refresh Now
-              </Button>
-            )}
+            <div className="flex flex-col gap-2 w-full md:w-auto">
+              {onRefresh && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onRefresh}
+                  className="text-orange border-orange hover:bg-orange hover:text-white w-full md:w-auto"
+                >
+                  🔄 Refresh Now
+                </Button>
+              )}
+              {onCancel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onCancel}
+                  className="w-full md:w-auto"
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-sm text-gray-600 mt-2">
             Click on available cells to select/deselect. You can select multiple slots across different courts.
           </p>
           {recommendedCount > 0 && (
-            <p className="text-sm font-medium text-blue-700 mt-1">
+            <p className="text-sm font-medium text-orange mt-1">
               Recommended slots available: {recommendedCount}
             </p>
           )}
@@ -159,7 +172,7 @@ export function TimeSlotSelector({
                             <span className="text-lg">{weatherIcon}</span>
                             <span className="overflow-hidden text-ellipsis">{formattedTime}</span>
                             {Array.isArray(slot.recommendedCourts) && slot.recommendedCourts.length > 0 && (
-                              <Badge className="bg-blue-600 text-white">Recommended</Badge>
+                              <Badge className="bg-orange text-white">Recommended</Badge>
                             )}
                           </div>
                         </td>

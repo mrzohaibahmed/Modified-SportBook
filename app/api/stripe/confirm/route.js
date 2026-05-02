@@ -81,21 +81,22 @@ export async function POST(request) {
       .select("startTime endTime court")
       .lean();
 
-    if (!holds || holds.length === 0) {
-      return NextResponse.json(
-        { message: "Your slot reservation expired before payment confirmation. Please book again." },
-        { status: 409 }
+    // If holds expired during Checkout, we can still finalize the booking:
+    // - Payment already succeeded
+    // - We still prevent double-booking by checking for conflicts below
+    // This avoids users seeing "Payment received but not finalized" due to TTL timing.
+    if (holds && holds.length > 0) {
+      const holdKey = (h) => `${h.startTime}|${h.endTime}|${Number(h.court)}`;
+      const holdSet = new Set(holds.map(holdKey));
+      const missing = items.filter(
+        (it) => !holdSet.has(`${it.startTime}|${it.endTime}|${Number(it.court)}`)
       );
-    }
-
-    const holdKey = (h) => `${h.startTime}|${h.endTime}|${Number(h.court)}`;
-    const holdSet = new Set(holds.map(holdKey));
-    const missing = items.filter((it) => !holdSet.has(`${it.startTime}|${it.endTime}|${Number(it.court)}`));
-    if (missing.length > 0) {
-      return NextResponse.json(
-        { message: "Some paid slots were not reserved. Please contact support with your payment reference." },
-        { status: 409 }
-      );
+      if (missing.length > 0) {
+        return NextResponse.json(
+          { message: "Some paid slots were not reserved. Please contact support with your payment reference." },
+          { status: 409 }
+        );
+      }
     }
 
     // Extra safety: prevent booking if something booked the slot already (should be impossible with reservations).

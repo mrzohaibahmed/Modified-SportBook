@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { AuthProvider } from "../contexts/auth-context";
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
+import { Chatbot } from "@/components/chatbot/chatbot";
 
 export const metadata = {
   title: "SportBook - Indoor Sports Booking System",
@@ -19,7 +20,10 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable}`}>
         <Suspense fallback={<div className="flex items-center justify-center h-screen text-gray-600">Loading...</div>}>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            <Chatbot />
+          </AuthProvider>
         </Suspense>
 
         <Toaster />

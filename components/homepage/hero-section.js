@@ -5,6 +5,7 @@ import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { MapPin, Sparkles } from "lucide-react"
+import { useAuth } from "@/contexts/auth-context"
 
 const backgroundImages = [
   "/images/sports-field-night.jpg",
@@ -15,6 +16,7 @@ const backgroundImages = [
 const sports = ["Cricket", "Football", "Badminton", "Tennis"]
 
 export function HeroSection() {
+  const { user } = useAuth()
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const [currentSportIndex, setCurrentSportIndex] = useState(0)
 
@@ -83,11 +85,11 @@ export function HeroSection() {
                   Browse Grounds
                 </Button>
               </Link>
-              <Link href="/signup">
+              <Link href={user ? "/grounds" : "/signup"}>
                 <Button
                   size="lg"
                   variant="outline"
-                  className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/90 bg-white/5 px-8 py-6 text-lg font-semibold text-white backdrop-blur-sm transition-all duration-300 ease-in-out hover:scale-105 hover:border-white hover:bg-white hover:text-navy hover:shadow-lg"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/90 bg-white/5 px-8 py-6 text-lg font-semibold text-white backdrop-blur-sm transition-all duration-300 ease-in-out hover:scale-105 hover:border-orange hover:bg-white/10 hover:text-white hover:shadow-lg"
                 >
                   <Sparkles className="h-5 w-5 shrink-0 transition-transform duration-300 group-hover:rotate-12" />
                   Get Started

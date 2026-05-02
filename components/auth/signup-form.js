@@ -28,6 +28,22 @@ export function SignupForm({ onSignup }) {
   const isEmailFormatValid = (email) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim())
 
+  const getPasswordChecklist = (password) => {
+    const p = String(password || "")
+    return [
+      { id: "len", label: "At least 6 characters", ok: p.length >= 6 },
+      { id: "lower", label: "1 lowercase letter (a-z)", ok: /[a-z]/.test(p) },
+      { id: "upper", label: "1 uppercase letter (A-Z)", ok: /[A-Z]/.test(p) },
+      { id: "special", label: "1 special character (e.g. !@#$)", ok: /[^A-Za-z0-9]/.test(p) },
+    ]
+  }
+
+  const getPasswordMissingLabels = (password) => {
+    return getPasswordChecklist(password)
+      .filter((r) => !r.ok)
+      .map((r) => r.label)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     e.stopPropagation()
@@ -65,7 +81,10 @@ export function SignupForm({ onSignup }) {
     } catch (err) {
       const mapped = mapAuthError(err, "signup")
       setErrors({ name: "", email: "", password: "", confirmPassword: "", general: "", ...mapped })
-      if (mapped?.general) showError(mapped.general)
+      // Only toast unexpected/general failures. Password/email errors should be shown inline.
+      if (mapped?.general && !mapped?.password && !mapped?.email && !mapped?.confirmPassword && !mapped?.name) {
+        showError(mapped.general)
+      }
     } finally {
       setLoading(false)
     }
@@ -112,7 +131,7 @@ export function SignupForm({ onSignup }) {
               required
               className={`mt-1 ${errors.name ? "border-red-500 focus-visible:ring-red-500" : ""}`}
             />
-            {errors.name && <p className="text-red-500 text-sm">{errors.name}</p>}
+            {errors.name && <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.name}</p>}
           </div>
 
           <div>
@@ -131,7 +150,7 @@ export function SignupForm({ onSignup }) {
               required
               className={`mt-1 ${errors.email ? "border-red-500 focus-visible:ring-red-500" : ""}`}
             />
-            {errors.email && <p className="text-red-500 text-sm">{errors.email}</p>}
+            {errors.email && <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.email}</p>}
           </div>
 
           <div>
@@ -159,7 +178,18 @@ export function SignupForm({ onSignup }) {
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            {errors.password && <p className="text-red-500 text-sm">{errors.password}</p>}
+            {errors.password && <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.password}</p>}
+            {!errors.password && formData.password && (
+              (() => {
+                const missing = getPasswordMissingLabels(formData.password)
+                if (missing.length === 0) return null
+                return (
+                  <p className="mt-1.5 text-[11px] leading-4 text-red-600">
+                    Weak password. Add: {missing.join(", ")}.
+                  </p>
+                )
+              })()
+            )}
           </div>
 
           <div>
@@ -187,7 +217,9 @@ export function SignupForm({ onSignup }) {
                 {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            {errors.confirmPassword && <p className="text-red-500 text-sm">{errors.confirmPassword}</p>}
+            {errors.confirmPassword && (
+              <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.confirmPassword}</p>
+            )}
           </div>
 
           <div>

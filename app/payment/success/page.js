@@ -15,6 +15,7 @@ export default function PaymentSuccessPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     const sessionId = searchParams.get("session_id");
@@ -25,23 +26,41 @@ export default function PaymentSuccessPage() {
     }
 
     const confirmPayment = async () => {
+      setIsLoading(true);
+      setError(null);
       try {
-        const res = await fetch("/api/stripe/confirm", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId }),
-        });
+        // Retry a few times to handle eventual consistency (Stripe webhook lag, DB latency, etc.)
+        const maxAttempts = 5;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const res = await fetch("/api/stripe/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId }),
+            cache: "no-store",
+          });
 
-        if (!res.ok) {
-          const text = await res.text();
-          console.error("Failed to confirm payment", text);
-          setError("We received your payment but could not finalize the booking automatically. Please contact support or check your dashboard.");
-          return;
+          if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            const b = data.booking;
+            if (b) {
+              setBooking(b);
+              return;
+            }
+          } else {
+            const text = await res.text().catch(() => "");
+            console.error(`Failed to confirm payment (attempt ${attempt})`, text);
+          }
+
+          // Backoff before retrying
+          if (attempt < maxAttempts) {
+            const delayMs = Math.min(1500 * attempt, 5000);
+            await new Promise((r) => setTimeout(r, delayMs));
+          }
         }
 
-        const data = await res.json();
-        const b = data.booking;
-        if (b) setBooking(b);
+        setError(
+          "We received your payment but could not finalize the booking automatically yet. Please try again in a moment."
+        );
       } catch (error) {
         console.error("Error confirming payment:", error);
         setError("An unexpected error occurred while finalizing your booking.");
@@ -51,7 +70,7 @@ export default function PaymentSuccessPage() {
     };
 
     confirmPayment();
-  }, [searchParams, router]);
+  }, [searchParams, router, retryNonce]);
 
   if (isLoading) {
     return (
@@ -79,15 +98,15 @@ export default function PaymentSuccessPage() {
             <div className="flex gap-4 justify-center">
               <button
                 className="px-4 py-2 rounded-md bg-orange text-white hover:bg-orange/90"
-                onClick={() => router.push("/player-dashboard")}
+                onClick={() => setRetryNonce((n) => n + 1)}
               >
-                Go to My Bookings
+                Try Again
               </button>
               <button
                 className="px-4 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-white"
-                onClick={() => router.push("/")}
+                onClick={() => router.push("/player-dashboard")}
               >
-                Go to Home
+                Go to My Bookings
               </button>
             </div>
           </div>

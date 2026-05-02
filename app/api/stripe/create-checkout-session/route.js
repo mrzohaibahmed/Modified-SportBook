@@ -7,7 +7,7 @@ import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
-import { pkrToUsd, formatPKR } from "@/lib/currency";
+import { formatPKR } from "@/lib/currency";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -149,7 +149,7 @@ export async function POST(request) {
       );
     }
 
-    const currency = "usd";
+    const currency = "pkr";
 
     // Calculate total price in PKR on server
     let totalPricePkr = 0;
@@ -160,21 +160,18 @@ export async function POST(request) {
       totalPricePkr += hours * item.pricePerHour;
     }
 
-    // Stripe charges in USD cents; app prices are PKR.
-    const totalUsd = pkrToUsd(totalPricePkr);
-    const amount = Math.round(totalUsd * 100); // USD cents
-    
-    // Stripe requires minimum $0.50 USD (50 cents)
-    if (amount < 50) {
+    // Stripe expects the smallest currency unit.
+    // PKR has 2 decimal places, so we send paisa (PKR * 100).
+    const amount = Math.round(Number(totalPricePkr || 0) * 100); // PKR paisa
+
+    if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json(
-        {
-          message: `Minimum payment amount is $0.50 USD. Your total is ${formatPKR(totalPricePkr)} (~$${(amount / 100).toFixed(2)}).`,
-        },
+        { message: `Invalid booking total: ${formatPKR(totalPricePkr)}` },
         { status: 400 }
       );
     }
-    
-    const platformFee = Math.round(amount * 0.10); // 10% fee for admin
+
+    const platformFee = Math.round(amount * 0.10); // 10% fee for admin (in paisa)
 
     console.log("🔍 Creating Stripe Checkout Session:", {
       currency,
@@ -201,7 +198,11 @@ export async function POST(request) {
         },
       ],
       success_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/payment/cancel`,
+      cancel_url: `${
+        process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+      }/booking/${encodeURIComponent(groundId)}?reservationGroupId=${encodeURIComponent(
+        reservationGroupId
+      )}&date=${encodeURIComponent(date)}&step=form`,
       customer_email: meta?.playerEmail || undefined,
       payment_intent_data: {
         application_fee_amount: platformFee,

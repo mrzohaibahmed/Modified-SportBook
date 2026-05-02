@@ -18,7 +18,7 @@ const reservationSchema = new mongoose.Schema(
     startTime: { type: String, required: true }, // HH:mm
     endTime: { type: String, required: true }, // HH:mm
     court: { type: Number, required: true, min: 1 },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
   },
   { timestamps: true }
 );

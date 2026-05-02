@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../contexts/auth-context";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -9,6 +10,7 @@ import Link from "next/link";
 
 export default function AboutPage() {
   const { user, logout } = useAuth();
+  const [impact, setImpact] = useState({ grounds: null, players: null, bookings: null, cities: 1 });
 
   const teamMembers = [
     {
@@ -31,12 +33,39 @@ export default function AboutPage() {
     },
   ];
 
-  const stats = [
-    { number: "500+", label: "Sports Facilities" },
-    { number: "50K+", label: "Happy Players" },
-    { number: "100K+", label: "Bookings Made" },
-    { number: "25+", label: "Cities Covered" },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/stats/impact", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!data || cancelled) return;
+        setImpact({
+          grounds: typeof data.grounds === "number" ? data.grounds : null,
+          players: typeof data.players === "number" ? data.players : null,
+          bookings: typeof data.bookings === "number" ? data.bookings : null,
+          cities: typeof data.cities === "number" ? data.cities : 1,
+        });
+      } catch {
+        // ignore, keep fallback UI
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stats = useMemo(
+    () => [
+      { number: impact.grounds == null ? "—" : String(impact.grounds), label: "Sports Facilities" },
+      { number: impact.players == null ? "—" : String(impact.players), label: "Happy Players" },
+      { number: impact.bookings == null ? "—" : String(impact.bookings), label: "Bookings Made" },
+      { number: String(impact.cities ?? 1), label: "Cities Covered" },
+    ],
+    [impact]
+  );
 
   return (
     <div className="min-h-screen flex flex-col">
