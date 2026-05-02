@@ -1,0 +1,107 @@
+{
+  "platform": {
+    "name": "SportsBook",
+    "tagline": "Book your game, play your best.",
+    "description": "SportsBook is a smart indoor sports booking platform that connects players with premium sports facilities. Browse verified grounds, check real-time availability, and book your slots in minutes.",
+    "features": [
+      "Browse verified indoor grounds by sport type, price, and player ratings",
+      "See real-time slot availability and book multiple time slots in one go",
+      "Secure online payments via Stripe with instant booking confirmation",
+      "Player dashboard to manage upcoming and past bookings",
+      "AI-powered slot recommendations based on your booking history",
+      "Owner tools to manage grounds, set pricing, and block maintenance slots",
+      "Review and rating system to help players choose the best facilities",
+      "Email and SMS notifications for booking confirmations and reminders"
+    ],
+    "sports_available": ["Cricket","Football","Futsal","Badminton","Tennis","Basketball","Table Tennis","Volleyball"]
+  },
+  "faq": [
+    {
+      "question": "How do I book a ground on SportsBook?",
+      "answer": "Booking is simple! Head to the **Browse Grounds** page, pick the sport you want to play, select a ground, choose your date, then click on the available time slots you want. After selecting slots, proceed to checkout and complete the secure payment — you'll get a confirmation email instantly.",
+      "tags": ["book","booking","how to book","reserve","get a slot"]
+    },
+    {
+      "question": "Can I book multiple time slots at once?",
+      "answer": "Yes, absolutely! On the ground's booking page, you can select as many available time slots as you need for the same date. The total price updates automatically as you select slots, so you always know what you're paying before confirming.",
+      "tags": ["multiple slots","more than one slot","several slots","bulk booking"]
+    },
+    {
+      "question": "How is the booking price calculated?",
+      "answer": "Each ground has a fixed **price per hour** set by the owner. Your total is calculated as: Price per Hour × Number of Hours Booked. So if a ground charges Rs. 2,000/hr and you book 3 slots (3 hours), you pay Rs. 6,000. Prices are always shown clearly before payment.",
+      "tags": ["price","cost","how much","calculate price","pricing","rate","charges"]
+    },
+    {
+      "question": "What is the cancellation and refund policy?",
+      "answer": "Cancellation policies are set by each ground owner, so they may vary. In general, you can cancel an upcoming booking from your **Player Dashboard** before the booking time. Some bookings may be fully refundable, partially refundable, or non-refundable depending on how close to the booking time you cancel. Check the ground's details page for its specific policy.",
+      "tags": ["cancel","refund","cancellation","money back","return","undo booking","policy"]
+    },
+    {
+      "question": "Do I need an account to book a ground?",
+      "answer": "Yes, you need a free **player account** to make and manage bookings. Creating an account only takes a minute — just click Sign Up, enter your name, email, and password, and you're ready to book. You'll also get access to your booking history, AI slot recommendations, and favourite grounds.",
+      "tags": ["account","register","signup","sign up","login","need account","do i need"]
+    },
+    {
+      "question": "Is my payment information secure?",
+      "answer": "Yes, 100%! SportsBook uses **Stripe** for all payment processing — the same technology trusted by millions of businesses worldwide. Your card details are never stored on our servers. All transactions are encrypted and protected by Stripe's industry-leading security.",
+      "tags": ["secure","safe","payment security","card","stripe","trust","safe to pay"]
+    },
+    {
+      "question": "How do I view my booking history?",
+      "answer": "Go to your **Player Dashboard** (click your name in the top-right corner). You'll see all your upcoming and past bookings listed there. You can view booking details, download receipts, and cancel upcoming bookings directly from the dashboard.",
+      "tags": ["booking history","past bookings","my bookings","view bookings","dashboard"]
+    },
+    {
+      "question": "Can I leave a review for a ground?",
+      "answer": "Yes! After a booking is completed, you can leave a **star rating and written review** from your Player Dashboard. Reviews help other players make better decisions and motivate ground owners to maintain high standards.",
+      "tags": ["review","rating","feedback","leave review","rate","stars"]
+    },
+    {
+      "question": "What happens after I make a payment?",
+      "answer": "After successful payment, your booking is **instantly confirmed**. You'll receive a confirmation email with all the booking details — ground name, date, time slots, and total paid. You can also view the confirmed booking in your Player Dashboard immediately.",
+      "tags": ["after payment","confirmation","email","receipt","booking confirmed","paid"]
+    },
+    {
+      "question": "How do I contact support?",
+      "answer": "You can reach our support team via the **Contact page** in the app. Select 'Booking Support' from the topic dropdown, include your Booking ID (found in your dashboard), and describe your issue. Our team typically responds within a few hours.",
+      "tags": ["support","contact","help","customer service","complaint","issue","problem"]
+    },
+    {
+      "question": "Can I register as a ground owner?",
+      "answer": "Yes! Ground owners can register by selecting the **Owner** role during signup. Once registered, you'll get access to the Owner Dashboard where you can add your grounds, set pricing, manage bookings, block maintenance slots, and track your earnings.",
+      "tags": ["owner","register as owner","add ground","list ground","become owner","ground owner"]
+    },
+    {
+      "question": "What sports can I book on SportsBook?",
+      "answer": "SportsBook currently supports: **Cricket, Football, Futsal, Badminton, Tennis, Basketball, Table Tennis, and Volleyball**. We're regularly adding new sports and facilities, so check back often! You can filter grounds by sport type on the Browse page.",
+      "tags": ["sports","which sports","what sports","sport types","available sports","cricket","football","badminton"]
+    },
+    {
+      "question": "What is the AI slot recommendation feature?",
+      "answer": "SportsBook's AI recommendation system analyses your **past booking behaviour**, slot popularity, time-of-day patterns, and weather conditions to suggest the best available slots for you. Recommended slots are marked with a ⭐ badge on the booking page — hover over them to see why they were recommended!",
+      "tags": ["ai","recommendation","recommended slots","smart booking","ai feature","suggested slots"]
+    },
+    {
+      "question": "Why is a slot showing as blocked?",
+      "answer": "Ground owners can **block specific time slots** for maintenance, private events, or other reasons. A blocked slot cannot be booked and will show as 'Blocked' in the time slot table. If you see too many blocked slots on your preferred date, try a different date or browse another ground.",
+      "tags": ["blocked","slot blocked","maintenance","unavailable slot","why blocked","cannot book slot"]
+    }
+  ],
+  "navigation": {
+    "browse_grounds": "Click 'Browse Grounds' in the top navigation bar, or visit /grounds directly.",
+    "player_dashboard": "Click your name or profile icon in the top-right corner, then select 'Player Dashboard'.",
+    "owner_dashboard": "If you're logged in as an owner, click your name in the top-right and select 'Owner Dashboard'.",
+    "admin_dashboard": "Admin access is restricted. Contact the platform administrator for access.",
+    "login": "Click the 'Login' button in the top-right corner of any page.",
+    "signup": "Click 'Sign Up' in the top navigation or on the homepage hero section.",
+    "contact": "Scroll to the footer and click 'Contact', or navigate to /contact.",
+    "booking_page": "From Browse Grounds, click any ground card, then click 'Book Now' to access the booking page."
+  },
+  "troubleshooting": {
+    "cant_login": "Make sure you're using the correct email and password. If you've forgotten your password, click 'Forgot Password' on the login page to receive a reset email.",
+    "payment_failed": "If your payment failed, check that your card details are correct and you have sufficient balance. Try a different card if the issue persists. Your slot is not confirmed until payment succeeds.",
+    "slot_not_available": "Slots can get booked quickly! If a slot shows as unavailable, someone else may have just booked it. The page auto-refreshes every 5 seconds — try a different slot or date.",
+    "booking_not_showing": "It can take a few seconds for a new booking to appear in your dashboard. Refresh the page after 10-15 seconds. If it still doesn't appear, check your email for a confirmation — if you got one, the booking was successful.",
+    "ground_not_found": "Make sure the ground is still active. Some grounds may be temporarily deactivated by their owner. Try browsing all grounds to see what's currently available."
+  }
+}

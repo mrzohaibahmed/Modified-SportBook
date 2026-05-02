@@ -4,8 +4,9 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
 import Reservation from "@/models/Reservation";
+import User from "@/models/User";
 import { sendBookingConfirmationEmail } from "@/lib/email";
-import { sportyEmailWrapper, confirmationBodyHtml } from "@/lib/email-templates";
+import { sportyEmailWrapper, confirmationBodyHtml, ownerNewBookingBodyHtml } from "@/lib/email-templates";
 import { formatPKR } from "@/lib/currency";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
@@ -169,21 +170,21 @@ export async function POST(request) {
     // Release holds once booking is confirmed.
     await Reservation.deleteMany({ reservationGroupId, playerId, groundId, date });
 
-    // Fire-and-forget confirmation email (do not block response on success)
+    const bookingDate = new Date(date).toLocaleDateString();
+    const slotSummary = items
+      .map((item) => `Court ${item.court}: ${item.startTime} - ${item.endTime}`)
+      .join("\n");
+    const slotsHtml = items
+      .map((item) => `Court ${item.court}: ${item.startTime} – ${item.endTime}`)
+      .join("<br/>");
+
+    const navigationUrl =
+      typeof ground.latitude === "number" && typeof ground.longitude === "number"
+        ? `https://www.google.com/maps/dir/?api=1&destination=${ground.latitude},${ground.longitude}`
+        : null;
+
+    // Fire-and-forget confirmation emails (do not block response on success)
     if (meta.playerEmail) {
-      const bookingDate = new Date(date).toLocaleDateString();
-      const slotSummary = items
-        .map((item) => `Court ${item.court}: ${item.startTime} - ${item.endTime}`)
-        .join("\n");
-      const slotsHtml = items
-        .map((item) => `Court ${item.court}: ${item.startTime} – ${item.endTime}`)
-        .join("<br/>");
-
-      const navigationUrl =
-        typeof ground.latitude === "number" && typeof ground.longitude === "number"
-          ? `https://www.google.com/maps/dir/?api=1&destination=${ground.latitude},${ground.longitude}`
-          : null;
-
       const bodyHtml = confirmationBodyHtml({
         playerName: meta.playerName || "Player",
         groundName: ground.name,
@@ -218,6 +219,50 @@ export async function POST(request) {
         subject: "Your SportsBook Booking is Confirmed",
         text,
         html,
+      });
+    }
+
+    const owner = await User.findOne({ uid: ownerId }).select("email name").lean();
+    if (owner?.email) {
+      const ownerBodyHtml = ownerNewBookingBodyHtml({
+        ownerName: owner.name || "there",
+        playerName: meta.playerName || "A player",
+        playerEmail: meta.playerEmail || "",
+        groundName: ground.name,
+        bookingDate,
+        slotsFormatted: slotsHtml,
+        totalPaid: formatPKR(totalPrice),
+        navigationUrl,
+      });
+      const ownerHtml = sportyEmailWrapper({
+        title: "New Booking on Your Ground",
+        bodyHtml: ownerBodyHtml,
+        type: "confirmation",
+        showHeroImage: true,
+      });
+      const ownerTextLines = [
+        `Hi ${owner.name || "there"},`,
+        "",
+        `${meta.playerName || "A player"} has a new confirmed booking at ${ground.name}.`,
+        "",
+      ];
+      if (meta.playerEmail) {
+        ownerTextLines.push(`Player email: ${meta.playerEmail}`, "");
+      }
+      ownerTextLines.push(
+        `Date: ${bookingDate}`,
+        "Slots:",
+        slotSummary,
+        "",
+        `Total paid: ${formatPKR(totalPrice)}`,
+        "",
+        "You can manage this booking from your owner dashboard."
+      );
+      sendBookingConfirmationEmail({
+        to: owner.email,
+        subject: `New SportsBook booking: ${ground.name} — ${bookingDate}`,
+        text: ownerTextLines.join("\n"),
+        html: ownerHtml,
       });
     }
 

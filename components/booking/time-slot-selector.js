@@ -15,6 +15,7 @@ export function TimeSlotSelector({
   onSlotSelect,
   selectedSlots = [],
   selectedCourts = [],
+  recommendedCount = 0,
   onRefresh,
   isRefreshing = false,
 }) {
@@ -114,6 +115,11 @@ export function TimeSlotSelector({
           <p className="text-sm text-gray-600 mt-2">
             Click on available cells to select/deselect. You can select multiple slots across different courts.
           </p>
+          {recommendedCount > 0 && (
+            <p className="text-sm font-medium text-blue-700 mt-1">
+              Recommended slots available: {recommendedCount}
+            </p>
+          )}
         </CardHeader>
 
         <CardContent>
@@ -152,6 +158,9 @@ export function TimeSlotSelector({
                           <div className="flex items-center gap-1.5 md:gap-2 overflow-hidden">
                             <span className="text-lg">{weatherIcon}</span>
                             <span className="overflow-hidden text-ellipsis">{formattedTime}</span>
+                            {Array.isArray(slot.recommendedCourts) && slot.recommendedCourts.length > 0 && (
+                              <Badge className="bg-blue-600 text-white">Recommended</Badge>
+                            )}
                           </div>
                         </td>
 

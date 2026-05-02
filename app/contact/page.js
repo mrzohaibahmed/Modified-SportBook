@@ -21,13 +21,40 @@ export default function ContactPage() {
     message: "",
   })
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Simulate form submission
-    console.log("Contact form submitted:", formData)
-    setIsSubmitted(true)
-    setTimeout(() => setIsSubmitted(false), 3000)
+    setIsSubmitting(true)
+    setErrorMessage("")
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      })
+      const data = await response.json()
+
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to send your message. Please try again.")
+      }
+
+      setIsSubmitted(true)
+      setFormData({
+        name: "",
+        email: "",
+        subject: "",
+        category: "",
+        message: "",
+      })
+      setTimeout(() => setIsSubmitted(false), 3000)
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to send your message. Please try again.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const contactInfo = [
@@ -135,6 +162,11 @@ export default function ContactPage() {
                       </div>
                     ) : (
                       <form onSubmit={handleSubmit} className="space-y-4">
+                        {errorMessage && (
+                          <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            {errorMessage}
+                          </div>
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <Label htmlFor="name">Full Name *</Label>
@@ -161,7 +193,10 @@ export default function ContactPage() {
 
                         <div>
                           <Label htmlFor="category">Category</Label>
-                          <Select onValueChange={(value) => setFormData({ ...formData, category: value })}>
+                          <Select
+                            value={formData.category}
+                            onValueChange={(value) => setFormData({ ...formData, category: value })}
+                          >
                             <SelectTrigger className="mt-1">
                               <SelectValue placeholder="Select a category" />
                             </SelectTrigger>
@@ -199,8 +234,13 @@ export default function ContactPage() {
                           />
                         </div>
 
-                        <Button type="submit" className="w-full bg-orange hover:bg-orange/90 text-white" size="lg">
-                          Send Message
+                        <Button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full bg-orange hover:bg-orange/90 text-white"
+                          size="lg"
+                        >
+                          {isSubmitting ? "Sending..." : "Send Message"}
                         </Button>
                       </form>
                     )}

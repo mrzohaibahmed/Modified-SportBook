@@ -42,6 +42,7 @@ export default function BookingPage() {
   const [blockedSlots, setBlockedSlots] = useState([]);
   const [activeReservations, setActiveReservations] = useState([]); // non-expired Reservation docs
   const [dateBookings, setDateBookings] = useState([]);
+  const [recommendedSlots, setRecommendedSlots] = useState([]);
   const [lastUpdateTime, setLastUpdateTime] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Multi-select state
@@ -51,6 +52,34 @@ export default function BookingPage() {
   const [reservationGroupId, setReservationGroupId] = useState("");
   const [bookingId, setBookingId] = useState(null);
   const todayStr = getLocalDateString();
+  const shownRecommendationSignatureRef = useRef("");
+
+  const logRecommendationInteraction = async ({
+    action,
+    recommended = [],
+    chosenSlot,
+    metadata = {},
+  }) => {
+    if (!user?.uid || !ground?.id || !selectedDate) return;
+
+    try {
+      await fetch("/api/recommendations/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          playerId: user.uid,
+          groundId: ground.id,
+          date: selectedDate,
+          action,
+          recommendedSlots: recommended,
+          chosenSlot,
+          metadata,
+        }),
+      });
+    } catch {
+      // Non-blocking analytics call.
+    }
+  };
 
   // While the user is on the form step, keep the reservation alive in the background.
   useEffect(() => {
@@ -433,8 +462,78 @@ export default function BookingPage() {
         };
       });
 
-      setTimeSlots(updatedTimeSlots);
+      let recommendedRows = [];
+      try {
+        const recommendationsRes = await fetch(
+          `/api/recommendations/slots?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(
+            selectedDate
+          )}&playerId=${encodeURIComponent(user?.uid || "")}`,
+          {
+            cache: force ? "no-cache" : "default",
+          }
+        );
+        const recommendationsPayload = recommendationsRes.ok
+          ? await recommendationsRes.json().catch(() => ({}))
+          : {};
+        recommendedRows = Array.isArray(recommendationsPayload?.slots)
+          ? recommendationsPayload.slots.filter((slot) => slot?.isRecommended)
+          : [];
+      } catch {
+        recommendedRows = [];
+      }
+
+      const recommendationMap = new Map(
+        recommendedRows.map((slot) => [
+          `${slot.startTime}|${slot.endTime}|${Number(slot.court)}`,
+          {
+            score: slot.score,
+            factors: slot.factors,
+            reason: slot.reason,
+          },
+        ])
+      );
+
+      const enrichedTimeSlots = updatedTimeSlots.map((slot) => {
+        const recommendationByCourt = {};
+        const recommendedCourts = [];
+        for (let courtId = 1; courtId <= numCourts; courtId++) {
+          const key = `${slot.startTime}|${slot.endTime}|${courtId}`;
+          const recommendation = recommendationMap.get(key);
+          if (!recommendation) continue;
+          recommendationByCourt[courtId] = recommendation;
+          recommendedCourts.push(courtId);
+        }
+        return {
+          ...slot,
+          recommendationByCourt,
+          recommendedCourts,
+        };
+      });
+
+      const compactRecommended = recommendedRows.map((slot) => ({
+        startTime: slot.startTime,
+        court: Number(slot.court),
+        score: slot.score,
+      }));
+      setRecommendedSlots(compactRecommended);
+      setTimeSlots(enrichedTimeSlots);
       setLastUpdateTime(new Date());
+
+      const shownSignature = `${selectedDate}:${compactRecommended
+        .map((slot) => `${slot.startTime}-${slot.court}`)
+        .sort()
+        .join(",")}`;
+      if (
+        compactRecommended.length > 0 &&
+        shownSignature !== shownRecommendationSignatureRef.current
+      ) {
+        shownRecommendationSignatureRef.current = shownSignature;
+        logRecommendationInteraction({
+          action: "shown",
+          recommended: compactRecommended,
+          metadata: { source: "booking-page" },
+        });
+      }
     } catch (error) {
       console.error('Error loading time slots and blocks:', error);
       // Fallback to basic time slots (24-hour fallback)
@@ -453,6 +552,7 @@ export default function BookingPage() {
       }
       setTimeSlots(fallbackSlots);
       setActiveReservations([]);
+      setRecommendedSlots([]);
     } finally {
       setIsRefreshing(false);
     }
@@ -651,7 +751,25 @@ export default function BookingPage() {
 
   // Multi-select handler: toggles slot-court selection
   const handleSlotSelect = (slotId, courtId) => {
+    const slot = timeSlots.find((s) => s.id === slotId);
+    const recommendation = slot?.recommendationByCourt?.[courtId];
     const slotKey = `${slotId}-${courtId}`;
+    const isSelecting = !selectedSlots.includes(slotKey);
+
+    if (isSelecting && recommendation && slot?.startTime) {
+      logRecommendationInteraction({
+        action: "selected",
+        recommended: recommendedSlots,
+        chosenSlot: {
+          startTime: slot.startTime,
+          court: Number(courtId),
+          score: recommendation.score,
+          factors: recommendation.factors,
+        },
+        metadata: { source: "booking-page" },
+      });
+    }
+
     setSelectedSlots(prev => {
       if (prev.includes(slotKey)) {
         const next = prev.filter(s => s !== slotKey);
@@ -837,6 +955,34 @@ export default function BookingPage() {
 
       const payload = await response.json().catch(() => ({}));
       if (payload.url) {
+        const selectedRecommended = selectedSlots
+          .map((selectedSlotKey) => {
+            const [slotId, courtIdStr] = selectedSlotKey.split("-");
+            const courtId = Number(courtIdStr);
+            const slot = timeSlots.find((s) => s.id === slotId);
+            const recommendation = slot?.recommendationByCourt?.[courtId];
+            if (!slot?.startTime || !recommendation) return null;
+            return {
+              startTime: slot.startTime,
+              court: courtId,
+              score: recommendation.score,
+              factors: recommendation.factors,
+            };
+          })
+          .filter(Boolean);
+
+        if (selectedRecommended.length > 0) {
+          logRecommendationInteraction({
+            action: "booked",
+            recommended: recommendedSlots,
+            chosenSlot: selectedRecommended[0],
+            metadata: {
+              source: "booking-page",
+              selectedRecommendedCount: selectedRecommended.length,
+            },
+          });
+        }
+
         // Redirect to Stripe Checkout
         window.location.href = payload.url;
       } else {
@@ -984,6 +1130,7 @@ export default function BookingPage() {
                 pricePerHour={ground.price}
                 onSlotSelect={handleSlotSelect}
                 selectedSlots={selectedSlots}
+                recommendedCount={recommendedSlots.length}
                 onRefresh={handleManualRefresh}
                 isRefreshing={isRefreshing}
               />

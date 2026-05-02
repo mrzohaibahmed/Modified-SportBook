@@ -42,17 +42,21 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
 
   const filteredGrounds = grounds
     .filter((ground) => {
+      const nameLower = (ground.name ?? "").toLowerCase()
+      const descLower = (ground.description ?? "").toLowerCase()
+      const addrLower = (ground.address ?? "").toLowerCase()
+      const searchLower = searchTerm.toLowerCase()
+      const locLower = locationTerm.toLowerCase()
+
       const matchesSearch =
-        ground.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ground.description.toLowerCase().includes(searchTerm.toLowerCase())
+        nameLower.includes(searchLower) || descLower.includes(searchLower)
       const matchesSport = sportFilter === "all" || ground.sportType === sportFilter
       const matchesPrice =
         priceFilter === "all" ||
         (priceFilter === "low" && ground.price <= 2000) ||
         (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
         (priceFilter === "high" && ground.price > 3000)
-      const matchesLocation =
-        locationTerm.trim() === "" || ground.address.toLowerCase().includes(locationTerm.toLowerCase())
+      const matchesLocation = locationTerm.trim() === "" || addrLower.includes(locLower)
 
       return matchesSearch && matchesSport && matchesPrice && matchesLocation
     })
