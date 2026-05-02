@@ -45,6 +45,7 @@ export function LoginForm({ onLogin }) {
     if (!formData.email.trim()) nextErrors.email = "This field is required"
     else if (!isEmailFormatValid(formData.email)) nextErrors.email = "Invalid email format"
     if (!formData.password.trim()) nextErrors.password = "This field is required"
+    else if (formData.password.length < 8) nextErrors.password = "Password should be at least 8 characters"
 
     if (nextErrors.email || nextErrors.password) {
       setErrors(nextErrors)
@@ -134,7 +135,9 @@ export function LoginForm({ onLogin }) {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 name="password"
-                autoComplete="current-password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
                 value={formData.password}
                 onChange={(e) => {
                   setFormData({ ...formData, password: e.target.value })

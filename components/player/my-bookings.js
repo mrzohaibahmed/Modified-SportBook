@@ -5,7 +5,40 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { formatPKR } from "@/lib/currency"
 
+const MIN_CANCELLATION_NOTICE_HOURS = 2
+
 export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
+  const toLocalDateTime = (dateStr, timeStr) => {
+    const [year, month, day] = String(dateStr || "").split("-").map(Number)
+    const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
+    if (!year || !month || !day) return null
+    return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0)
+  }
+
+  const toMinutes = (timeStr) => {
+    const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
+    return (Number(hour) || 0) * 60 + (Number(minute) || 0)
+  }
+
+  const getEarliestStartTime = (booking) => {
+    const slots = Array.isArray(booking?.slots) && booking.slots.length > 0
+      ? booking.slots
+      : [{ startTime: booking?.startTime }]
+
+    return slots.reduce((earliest, slot) => {
+      const current = String(slot?.startTime || "00:00")
+      return toMinutes(current) < toMinutes(earliest) ? current : earliest
+    }, "23:59")
+  }
+
+  const canCancelBooking = (booking) => {
+    const earliestStartTime = getEarliestStartTime(booking)
+    const slotStart = toLocalDateTime(booking.date, earliestStartTime)
+    if (!slotStart) return false
+    const minimumNoticeMs = MIN_CANCELLATION_NOTICE_HOURS * 60 * 60 * 1000
+    return slotStart.getTime() - Date.now() >= minimumNoticeMs
+  }
+
   const getStatusColor = (status) => {
     switch (status) {
       case "confirmed":
@@ -120,7 +153,7 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                       )}
                       
                       <div className="flex gap-2">
-                        {booking.status === "confirmed" && (
+                        {booking.status === "confirmed" && canCancelBooking(booking) && (
                           <Button
                             onClick={() => onCancelBooking(booking.id)}
                             variant="outline"
@@ -129,6 +162,11 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
                           >
                             Cancel
                           </Button>
+                        )}
+                        {booking.status === "confirmed" && !canCancelBooking(booking) && (
+                          <p className="text-xs text-red-600">
+                            Cancellation is only allowed at least 2 hours before the selected slot time.
+                          </p>
                         )}
                       </div>
                     </div>

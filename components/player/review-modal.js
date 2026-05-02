@@ -93,6 +93,8 @@ export function ReviewModal({ groundId, groundName, bookingId, onSubmitReview, o
                 placeholder="Share your experience with this ground..."
                 className="mt-1"
                 rows={4}
+                minLength={5}
+                maxLength={1000}
               />
             </div>
 

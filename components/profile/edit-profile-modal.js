@@ -45,6 +45,8 @@ export function EditProfileModal({ user, onClose }) {
                 value={formData.name}
                 onChange={(e) => setFormData({ name: e.target.value })}
                 required
+                minLength={2}
+                maxLength={60}
                 className="mt-1"
                 autoComplete="name"
               />

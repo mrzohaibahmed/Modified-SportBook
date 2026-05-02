@@ -201,6 +201,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
+              minLength={3}
+              maxLength={80}
               className="mt-1"
             />
           </div>
@@ -212,6 +214,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               required
+              minLength={10}
+              maxLength={1000}
               className="mt-1"
               rows={3}
             />
@@ -222,9 +226,13 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
             <div className="mt-1 flex gap-2 items-stretch">
               <div className="flex-1">
                 <Input
+                  id="address"
                   value={formData.address}
                   onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
                   placeholder="Select location from map (or type address)"
+                  required
+                  minLength={3}
+                  maxLength={200}
                   className="w-full"
                 />
               </div>
@@ -255,6 +263,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 required
                 className="mt-1"
                 min="1"
+                max="1000000"
+                step="1"
               />
             </div>
 
@@ -297,6 +307,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 <SelectItem value="Badminton">Badminton</SelectItem>
                 <SelectItem value="Tennis">Tennis</SelectItem>
                 <SelectItem value="Futsal">Futsal</SelectItem>
+                <SelectItem value="Padel">Padel</SelectItem>
                 <SelectItem value="Multi-Sport">Multi-Sport</SelectItem>
               </SelectContent>
             </Select>

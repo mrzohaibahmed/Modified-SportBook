@@ -54,7 +54,7 @@ export function SignupForm({ onSignup }) {
     else if (!isEmailFormatValid(formData.email)) next.email = "Invalid email format"
     if (!formData.password.trim()) next.password = "Password is required"
     if (!formData.confirmPassword.trim()) next.confirmPassword = "This field is required"
-    if (formData.password && formData.password.length < 6) next.password = "Password should be at least 6 characters"
+    if (formData.password && formData.password.length < 8) next.password = "Password should be at least 8 characters"
     if (formData.password !== formData.confirmPassword) next.confirmPassword = "Passwords do not match"
 
     if (next.name || next.email || next.password || next.confirmPassword) {
@@ -122,6 +122,8 @@ export function SignupForm({ onSignup }) {
               type="text"
               name="name"
               autoComplete="off"
+              minLength={2}
+              maxLength={60}
               value={formData.name}
               onChange={(e) => {
                 setFormData({ ...formData, name: e.target.value })
@@ -161,6 +163,8 @@ export function SignupForm({ onSignup }) {
                 type={showPassword ? "text" : "password"}
                 name="password"
                 autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
                 value={formData.password}
                 onChange={(e) => {
                   setFormData({ ...formData, password: e.target.value })
@@ -200,6 +204,8 @@ export function SignupForm({ onSignup }) {
                 type={showConfirmPassword ? "text" : "password"}
                 name="confirmPassword"
                 autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
                 value={formData.confirmPassword}
                 onChange={(e) => {
                   setFormData({ ...formData, confirmPassword: e.target.value })

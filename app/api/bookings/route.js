@@ -8,6 +8,31 @@ import { sendBookingCancellationEmail } from "@/lib/email";
 import { sportyEmailWrapper, cancellationBodyHtml } from "@/lib/email-templates";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 
+const MIN_CANCELLATION_NOTICE_HOURS = 2;
+
+function toLocalDateTime(dateStr, timeStr) {
+  const [year, month, day] = String(dateStr || "").split("-").map(Number);
+  const [hour, minute] = String(timeStr || "00:00").split(":").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0);
+}
+
+function toMinutes(timeStr) {
+  const [hour, minute] = String(timeStr || "00:00").split(":").map(Number);
+  return (Number(hour) || 0) * 60 + (Number(minute) || 0);
+}
+
+function getEarliestSlotStartTime(booking) {
+  const slots = Array.isArray(booking?.slots) && booking.slots.length > 0
+    ? booking.slots
+    : [{ startTime: booking?.startTime }];
+
+  return slots.reduce((earliest, slot) => {
+    const current = String(slot?.startTime || "00:00");
+    return toMinutes(current) < toMinutes(earliest) ? current : earliest;
+  }, "23:59");
+}
+
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
 export async function GET(request) {
@@ -155,8 +180,30 @@ export async function PUT(request) {
     const { id, ...update } = body;
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
 
+    const existingBooking = await Booking.findById(id).lean();
+    if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
+
+    if (update.status === "cancelled") {
+      const earliestStartTime = getEarliestSlotStartTime(existingBooking);
+      const bookingStart = toLocalDateTime(existingBooking.date, earliestStartTime);
+      if (!bookingStart) {
+        return NextResponse.json(
+          { message: "Invalid booking date or time. Unable to process cancellation." },
+          { status: 400 }
+        );
+      }
+
+      const minimumNoticeMs = MIN_CANCELLATION_NOTICE_HOURS * 60 * 60 * 1000;
+      const remainingMs = bookingStart.getTime() - Date.now();
+      if (remainingMs < minimumNoticeMs) {
+        return NextResponse.json(
+          { message: "Booking can only be cancelled at least 2 hours before the selected slot time." },
+          { status: 400 }
+        );
+      }
+    }
+
     const updated = await Booking.findByIdAndUpdate(id, update, { new: true }).lean();
-    if (!updated) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
 
     // Send cancellation email when status is set to cancelled
     if (update.status === "cancelled") {

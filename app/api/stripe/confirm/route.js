@@ -225,10 +225,12 @@ export async function POST(request) {
 
     const owner = await User.findOne({ uid: ownerId }).select("email name").lean();
     if (owner?.email) {
+      const specialRequirement = String(meta.specialRequests || "").trim();
       const ownerBodyHtml = ownerNewBookingBodyHtml({
         ownerName: owner.name || "there",
         playerName: meta.playerName || "A player",
         playerEmail: meta.playerEmail || "",
+        specialRequirement,
         groundName: ground.name,
         bookingDate,
         slotsFormatted: slotsHtml,
@@ -249,6 +251,9 @@ export async function POST(request) {
       ];
       if (meta.playerEmail) {
         ownerTextLines.push(`Player email: ${meta.playerEmail}`, "");
+      }
+      if (specialRequirement) {
+        ownerTextLines.push(`Special requirement: ${specialRequirement}`, "");
       }
       ownerTextLines.push(
         `Date: ${bookingDate}`,

@@ -98,6 +98,9 @@ export function BookingForm({
                   setFormData({ ...formData, playerName: e.target.value })
                 }
                 required
+                minLength={2}
+                maxLength={60}
+                autoComplete="name"
                 className="mt-1"
               />
             </div>
@@ -111,6 +114,9 @@ export function BookingForm({
                   setFormData({ ...formData, playerEmail: e.target.value })
                 }
                 required
+                inputMode="email"
+                maxLength={254}
+                autoComplete="email"
                 className="mt-1"
               />
             </div>
@@ -129,6 +135,7 @@ export function BookingForm({
               }
               className="mt-1"
               rows={3}
+              maxLength={500}
               placeholder="Any special equipment needs, accessibility requirements, etc."
             />
           </div>

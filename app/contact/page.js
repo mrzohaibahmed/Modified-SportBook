@@ -175,6 +175,9 @@ export default function ContactPage() {
                               value={formData.name}
                               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                               required
+                              minLength={2}
+                              maxLength={60}
+                              autoComplete="name"
                               className="mt-1"
                             />
                           </div>
@@ -186,6 +189,9 @@ export default function ContactPage() {
                               value={formData.email}
                               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                               required
+                              inputMode="email"
+                              maxLength={254}
+                              autoComplete="email"
                               className="mt-1"
                             />
                           </div>
@@ -217,6 +223,8 @@ export default function ContactPage() {
                             value={formData.subject}
                             onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                             required
+                            minLength={3}
+                            maxLength={120}
                             className="mt-1"
                           />
                         </div>
@@ -228,6 +236,8 @@ export default function ContactPage() {
                             value={formData.message}
                             onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                             required
+                            minLength={10}
+                            maxLength={2000}
                             className="mt-1"
                             rows={5}
                             placeholder="Tell us how we can help you..."

@@ -162,6 +162,8 @@ export function BlockTimeModal({ groundId, groundName, ownerId, onBlock, onClose
                 value={blockData.reason}
                 onChange={(e) => setBlockData({ ...blockData, reason: e.target.value })}
                 required
+                minLength={5}
+                maxLength={300}
                 className="mt-1"
                 rows={3}
                 placeholder="e.g., Maintenance, Private event, Equipment repair..."
