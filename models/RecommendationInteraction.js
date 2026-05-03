@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const recommendedSlotSchema = new mongoose.Schema(
   {
     startTime: { type: String, required: true },
-    court: { type: Number, required: true },
+    court: { type: Number },
     score: { type: Number },
   },
   { _id: false }

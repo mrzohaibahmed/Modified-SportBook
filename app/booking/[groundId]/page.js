@@ -496,7 +496,7 @@ export default function BookingPage() {
 
       const recommendationMap = new Map(
         recommendedRows.map((slot) => [
-          `${slot.startTime}|${slot.endTime}|${Number(slot.court)}`,
+          `${slot.startTime}|${slot.endTime}`,
           {
             score: slot.score,
             factors: slot.factors,
@@ -506,25 +506,16 @@ export default function BookingPage() {
       );
 
       const enrichedTimeSlots = updatedTimeSlots.map((slot) => {
-        const recommendationByCourt = {};
-        const recommendedCourts = [];
-        for (let courtId = 1; courtId <= numCourts; courtId++) {
-          const key = `${slot.startTime}|${slot.endTime}|${courtId}`;
-          const recommendation = recommendationMap.get(key);
-          if (!recommendation) continue;
-          recommendationByCourt[courtId] = recommendation;
-          recommendedCourts.push(courtId);
-        }
+        const recommendation = recommendationMap.get(`${slot.startTime}|${slot.endTime}`) || null;
         return {
           ...slot,
-          recommendationByCourt,
-          recommendedCourts,
+          slotRecommendation: recommendation,
+          isRecommendedSlot: !!recommendation,
         };
       });
 
       const compactRecommended = recommendedRows.map((slot) => ({
         startTime: slot.startTime,
-        court: Number(slot.court),
         score: slot.score,
       }));
       setRecommendedSlots(compactRecommended);
@@ -532,7 +523,7 @@ export default function BookingPage() {
       setLastUpdateTime(new Date());
 
       const shownSignature = `${bookingDate}:${compactRecommended
-        .map((slot) => `${slot.startTime}-${slot.court}`)
+        .map((slot) => slot.startTime)
         .sort()
         .join(",")}`;
       if (
@@ -769,7 +760,7 @@ export default function BookingPage() {
   // Multi-select handler: toggles slot-court selection
   const handleSlotSelect = (slotId, courtId) => {
     const slot = timeSlots.find((s) => s.id === slotId);
-    const recommendation = slot?.recommendationByCourt?.[courtId];
+    const recommendation = slot?.slotRecommendation;
     const slotKey = `${slotId}-${courtId}`;
     const isSelecting = !selectedSlots.includes(slotKey);
 
@@ -1020,7 +1011,7 @@ export default function BookingPage() {
             const [slotId, courtIdStr] = selectedSlotKey.split("-");
             const courtId = Number(courtIdStr);
             const slot = timeSlots.find((s) => s.id === slotId);
-            const recommendation = slot?.recommendationByCourt?.[courtId];
+            const recommendation = slot?.slotRecommendation;
             if (!slot?.startTime || !recommendation) return null;
             return {
               startTime: slot.startTime,

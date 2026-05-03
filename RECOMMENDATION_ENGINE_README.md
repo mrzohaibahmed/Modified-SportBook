@@ -12,14 +12,14 @@ The engine recommends booking slots for a player based on:
 - City weather conditions by hour (`FR08-02`)
 - Ongoing learning from interaction logs (`FR08-04`)
 
-The UI shows a **Recommended** badge in the slot time section (left column) when that slot row contains a recommended court.
+The UI shows a **Recommended** badge in the slot time section (left column) when that slot time is recommended.
 
 ## High-level flow
 
 1. User opens the booking slot page.
 2. Frontend loads slot availability and calls `GET /api/recommendations/slots`.
-3. Backend scores every slot-court pair for the selected date.
-4. Top `N` available pairs are marked `isRecommended: true` (default `N=2`).
+3. Backend scores every slot time for the selected date.
+4. Top `N` available slot times are marked `isRecommended: true` (default `N=2`).
 5. Frontend maps recommendations to slot rows and renders a **Recommended** badge in the time column.
 6. Frontend logs recommendation interactions (`shown`, `selected`, `booked`) to feedback API.
 7. Cron route updates scoring weights from recent interaction outcomes.
@@ -41,11 +41,9 @@ Implemented in `lib/recommendation/slot-recommender.js`.
 
 ### Availability-first behavior
 
-Unavailable slot-court pairs are filtered by:
+Unavailable slot times are filtered by:
 
-- Existing bookings
-- Active time blocks
-- Active reservations by other users
+- Existing bookings/blocks/reservations across courts for that hour
 - Past time for current day
 
 ### Factor scores
@@ -53,7 +51,7 @@ Unavailable slot-court pairs are filtered by:
 - `history`: preference from player’s previously booked start times
 - `peak`: global popularity by start time
 - `weather`: weather suitability from hourly city forecast
-- `availability`: boosts available slots
+- `availability`: boosts slot times with higher court availability ratio (`availableCourts / totalCourts`)
 
 ### Final score
 
@@ -66,7 +64,7 @@ Default weights:
 - `weather: 0.20`
 - `availability: 0.10`
 
-Top 2 available slot-court pairs are recommended by default.
+Top 2 available slot times are recommended by default.
 
 ## Weather source (current implementation)
 
@@ -138,7 +136,7 @@ Behavior:
 
 - **File:** `components/booking/time-slot-selector.js`
 - Badge location: **slot/time section** (left column), not per-court cell.
-- Shows **Recommended** when the row includes one or more recommended courts.
+- Shows **Recommended** when the slot time row is recommended.
 
 ## Files involved (complete list)
 

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { formatPKR } from "@/lib/currency";
 
 export function TimeSlotSelector({
@@ -42,6 +43,8 @@ export function TimeSlotSelector({
     };
     return `${formatTime(startTime)} - ${formatTime(endTime)}`;
   };
+
+  const asPercent = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
 
   // Helper to compute per-slot-per-court availability
   // We check if the specific court is blocked or booked
@@ -171,8 +174,35 @@ export function TimeSlotSelector({
                           <div className="flex items-center gap-1.5 md:gap-2 overflow-hidden">
                             <span className="text-lg">{weatherIcon}</span>
                             <span className="overflow-hidden text-ellipsis">{formattedTime}</span>
-                            {Array.isArray(slot.recommendedCourts) && slot.recommendedCourts.length > 0 && (
-                              <Badge className="bg-orange text-white">Recommended</Badge>
+                            {slot.isRecommendedSlot && slot.slotRecommendation && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex cursor-help">
+                                    <Badge className="bg-orange text-white">Recommended</Badge>
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="w-72 p-3">
+                                  <div className="space-y-3">
+                                    <div className="text-sm font-semibold text-white">Recommendation Scores</div>
+                                    <div className="rounded-md border border-white/20 p-2">
+                                      <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-white/90">
+                                        <span>History:</span>
+                                        <span className="text-right">{asPercent(slot.slotRecommendation.factors?.history)}</span>
+                                        <span>Weather:</span>
+                                        <span className="text-right">{asPercent(slot.slotRecommendation.factors?.weather)}</span>
+                                        <span>Peak Hours:</span>
+                                        <span className="text-right">{asPercent(slot.slotRecommendation.factors?.peak)}</span>
+                                        <span>Availability:</span>
+                                        <span className="text-right">{asPercent(slot.slotRecommendation.factors?.availability)}</span>
+                                        <span className="font-semibold text-white">Total Combined:</span>
+                                        <span className="text-right font-semibold text-white">
+                                          {Number(slot.slotRecommendation.score) || 0}%
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
                             )}
                           </div>
                         </td>
