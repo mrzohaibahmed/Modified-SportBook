@@ -14,22 +14,22 @@ export default function AboutPage() {
 
   const teamMembers = [
     {
-      name: "Sarah Johnson",
-      role: "CEO & Founder",
-      image: "/placeholder.svg?key=sarah",
-      description: "Former professional athlete with 15+ years in sports management.",
+      name: "Faizan Mustafa",
+      role: "Frontend Developer",
+      image: "/placeholder.svg?key=faizan",
+      description: "Works primarily on UI/UX design and frontend development, with contributions to backend integration.",
     },
     {
-      name: "Mike Chen",
-      role: "CTO",
-      image: "/placeholder.svg?key=mike",
-      description: "Tech expert specializing in booking systems and user experience.",
+      name: "Zohaib Ahmed",
+      role: "Backend Developer",
+      image: "/placeholder.svg?key=zohaib",
+      description: "Handles server-side logic, database management, and system architecture.",
     },
     {
-      name: "Emily Rodriguez",
-      role: "Head of Operations",
-      image: "/placeholder.svg?key=emily",
-      description: "Ensures smooth operations and excellent customer service.",
+      name: "Umer Aslam",
+      role: "AI & Full Stack Contributor",
+      image: "/placeholder.svg?key=umer",
+      description: "Developed the chatbot system and contributed to frontend features.",
     },
   ];
 
@@ -186,7 +186,7 @@ export default function AboutPage() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="border-white text-white hover:bg-white hover:text-navy px-8 bg-transparent"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/90 bg-white/5 px-8 text-white backdrop-blur-sm transition-all duration-300 ease-in-out hover:scale-105 hover:border-orange hover:bg-white/10 hover:text-white hover:shadow-lg"
                 >
                   Sign Up Today
                 </Button>

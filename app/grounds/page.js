@@ -11,6 +11,7 @@ export default function GroundsPage() {
   const { user, logout } = useAuth()
   const router = useRouter()
   const [grounds, setGrounds] = useState([])
+  const [isLoadingGrounds, setIsLoadingGrounds] = useState(true)
   const [hasAttemptedResume, setHasAttemptedResume] = useState(false)
   const SESSION_STORAGE_PREFIX = "sportsbook:bookingSession"
 
@@ -72,6 +73,7 @@ export default function GroundsPage() {
 
   useEffect(() => {
     const fetchGroundsAndFavorites = async () => {
+      setIsLoadingGrounds(true)
       try {
         // Fetch all grounds (only show active ones to players)
         const groundsRes = await fetch('/api/grounds');
@@ -184,6 +186,8 @@ export default function GroundsPage() {
           },
         ];
         setGrounds(mockGrounds);
+      } finally {
+        setIsLoadingGrounds(false)
       }
     };
 
@@ -248,6 +252,7 @@ export default function GroundsPage() {
 
           <GroundBrowser
             grounds={grounds}
+            isLoading={isLoadingGrounds}
             onBookGround={handleBookGround}
             onToggleFavorite={handleToggleFavorite}
           />

@@ -24,7 +24,7 @@ const filterSelectTriggerClass = cn(
 
 const filterLabelClass = "text-xs font-medium text-gray-600"
 
-export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
+export function GroundBrowser({ grounds, isLoading = false, onBookGround, onToggleFavorite }) {
   const [searchTerm, setSearchTerm] = useState("")
   const [sportFilter, setSportFilter] = useState("all")
   const [priceFilter, setPriceFilter] = useState("all")
@@ -204,9 +204,28 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
       </Card>
 
       {/* Results */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredGrounds.map((ground) => (
-          <Card key={ground.id} className="overflow-hidden hover:shadow-xl transition-shadow duration-300">
+      {isLoading ? (
+        <Card>
+          <CardContent className="p-12 text-center">
+            <div className="mb-5 flex items-center justify-center gap-2" aria-hidden>
+              <span className="h-3 w-3 rounded-full bg-orange animate-bounce [animation-delay:-0.3s]" />
+              <span className="h-3 w-3 rounded-full bg-orange animate-bounce [animation-delay:-0.15s]" />
+              <span className="h-3 w-3 rounded-full bg-orange animate-bounce" />
+            </div>
+            <div className="relative mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-orange/30 bg-orange/10">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-orange/20 animate-ping" />
+              <span className="relative text-3xl leading-none animate-bounce" aria-hidden>
+                ⚽
+              </span>
+            </div>
+            <h3 className="text-xl font-semibold text-navy mb-2">Loading grounds...</h3>
+            <p className="text-gray-500">Fetching the latest sports venues for you.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredGrounds.map((ground) => (
+            <Card key={ground.id} className="overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="relative">
               <img
                 src={ground.images[0] || "/placeholder.svg"}
@@ -258,11 +277,12 @@ export function GroundBrowser({ grounds, onBookGround, onToggleFavorite }) {
                 </Button>
               </div>
             </CardContent>
-          </Card>
-        ))}
-      </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
-      {filteredGrounds.length === 0 && (
+      {!isLoading && filteredGrounds.length === 0 && (
         <Card>
           <CardContent className="p-12 text-center">
             <div className="text-gray-500 mb-4">
