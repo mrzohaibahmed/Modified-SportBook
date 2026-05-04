@@ -164,29 +164,30 @@ export function PendingGrounds() {
                   </div>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row">
                   <Button
                     onClick={() => {
                       setSelectedGround(ground);
                       setShowDetails(true);
                     }}
                     variant="outline"
-                    className="flex-1 border-accent-blue text-accent-blue hover:bg-accent-blue/10"
+                    className="flex-1 border-2 border-[#2d9cdb] bg-white text-[#2d9cdb] font-semibold shadow-sm transition-colors hover:bg-[#2d9cdb] hover:text-white"
                   >
                     <Eye size={16} className="mr-2" />
                     View Details
                   </Button>
                   <Button
                     onClick={() => handleApprove(ground.id)}
-                    className="flex-1 bg-accent-green hover:bg-accent-green/90 text-white"
+                    variant="outline"
+                    className="flex-1 border-2 border-[#27ae60] bg-white text-[#27ae60] font-semibold shadow-sm transition-colors hover:bg-[#27ae60] hover:text-white"
                   >
                     <Check size={16} className="mr-2" />
                     Approve
                   </Button>
                   <Button
                     onClick={() => handleReject(ground.id)}
-                    variant="destructive"
-                    className="flex-1"
+                    variant="outline"
+                    className="flex-1 border-2 border-red-600 bg-white text-red-600 font-semibold shadow-sm transition-colors hover:bg-red-600 hover:text-white"
                   >
                     <X size={16} className="mr-2" />
                     Reject
@@ -274,11 +275,11 @@ export function PendingGrounds() {
                 </div>
               </div>
 
-              <div className="flex gap-3 pt-4">
+              <div className="flex flex-col gap-3 pt-4 sm:flex-row">
                 <Button
                   onClick={() => setShowDetails(false)}
                   variant="outline"
-                  className="flex-1"
+                  className="flex-1 border-2 border-gray-300 bg-white text-navy font-semibold shadow-sm transition-colors hover:bg-gray-50"
                 >
                   Close
                 </Button>
@@ -287,7 +288,8 @@ export function PendingGrounds() {
                     handleApprove(selectedGround.id);
                     setShowDetails(false);
                   }}
-                  className="flex-1 bg-accent-green hover:bg-accent-green/90 text-white"
+                  variant="outline"
+                  className="flex-1 border-2 border-[#27ae60] bg-white text-[#27ae60] font-semibold shadow-sm transition-colors hover:bg-[#27ae60] hover:text-white"
                 >
                   <Check size={16} className="mr-2" />
                   Approve Ground
@@ -297,8 +299,8 @@ export function PendingGrounds() {
                     handleReject(selectedGround.id);
                     setShowDetails(false);
                   }}
-                  variant="destructive"
-                  className="flex-1"
+                  variant="outline"
+                  className="flex-1 border-2 border-red-600 bg-white text-red-600 font-semibold shadow-sm transition-colors hover:bg-red-600 hover:text-white"
                 >
                   <X size={16} className="mr-2" />
                   Reject Ground

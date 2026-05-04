@@ -514,9 +514,8 @@ export default function OwnerDashboard() {
               <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                 <Button
                   onClick={handleOpenStripeDashboard}
-                  variant="outline"
-                  className="w-full sm:w-auto bg-transparent border-orange text-orange transition-colors hover:bg-orange hover:text-white"
-                  disabled={stripeLoading || !stripeStatus?.hasAccount}
+                  className="w-full sm:w-auto bg-white border-2 border-orange text-orange font-semibold shadow-sm transition-all duration-200 hover:bg-orange hover:text-white hover:border-orange hover:shadow-md"
+                  disabled={stripeLoading}
                   title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
                 >
                   {stripeLoading ? (

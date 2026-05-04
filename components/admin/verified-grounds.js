@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -28,6 +28,7 @@ import {
 export function VerifiedGrounds() {
   const [selectedGround, setSelectedGround] = useState(null);
   const [grounds, setGrounds] = useState([]);
+  const detailsRef = useRef(null);
 
   useEffect(() => {
     const loadVerified = async () => {
@@ -42,6 +43,14 @@ export function VerifiedGrounds() {
     };
     loadVerified();
   }, []);
+
+  useEffect(() => {
+    if (!selectedGround) return;
+    // Admin layout uses an overflow-y container; scroll the details panel into view.
+    requestAnimationFrame(() => {
+      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, [selectedGround]);
 
   return (
     <div className="space-y-6">
@@ -145,6 +154,7 @@ export function VerifiedGrounds() {
                     </td>
                     <td className="py-3 px-4">
                       <button
+                        type="button"
                         onClick={() => setSelectedGround(ground)}
                         className="text-orange hover:underline font-medium"
                       >
@@ -160,82 +170,85 @@ export function VerifiedGrounds() {
       </Card>
 
       {selectedGround && (
-        <Card className="border-2 border-orange">
-          <CardHeader className="bg-orange/5">
-            <CardTitle>{selectedGround.name}</CardTitle>
-            <CardDescription>Ground Details and Performance</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="grid gap-6 md:grid-cols-2">
-              <div>
-                <h3 className="font-semibold mb-4">Owner Information</h3>
-                <div className="space-y-2">
-                  <p className="text-sm">
-                    <span className="text-gray-600">Name:</span>{" "}
-                    {selectedGround.owner}
-                  </p>
-                  <p className="text-sm">
-                    <span className="text-gray-600">Email:</span>{" "}
-                    {selectedGround.ownerEmail}
-                  </p>
+        <div ref={detailsRef} className="scroll-mt-6">
+          <Card className="border-2 border-orange">
+            <CardHeader className="bg-orange/5">
+              <CardTitle>{selectedGround.name}</CardTitle>
+              <CardDescription>Ground Details and Performance</CardDescription>
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="grid gap-6 md:grid-cols-2">
+                <div>
+                  <h3 className="font-semibold mb-4">Owner Information</h3>
+                  <div className="space-y-2">
+                    <p className="text-sm">
+                      <span className="text-gray-600">Name:</span>{" "}
+                      {selectedGround.owner}
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-gray-600">Email:</span>{" "}
+                      {selectedGround.ownerEmail}
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-4">Facility Details</h3>
+                  <div className="space-y-2">
+                    <p className="text-sm">
+                      <span className="text-gray-600">Address:</span>{" "}
+                      {selectedGround.address}
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-gray-600">Courts:</span>{" "}
+                      {selectedGround.courts}
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-gray-600">Price per Hour:</span> PKR{" "}
+                      {selectedGround.price}
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-4">Sports Offered</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedGround.sports.map((sport) => (
+                      <span
+                        key={sport}
+                        className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full"
+                      >
+                        {sport}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-4">Performance Metrics</h3>
+                  <div className="space-y-2">
+                    <p className="text-sm">
+                      <span className="text-gray-600">Total Bookings:</span>{" "}
+                      {selectedGround.bookings}
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-gray-600">Verified:</span>{" "}
+                      <span className="text-green-600 font-semibold">Yes</span>
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-gray-600">Verified Date:</span>{" "}
+                      {selectedGround.verifiedDate}
+                    </p>
+                  </div>
                 </div>
               </div>
-              <div>
-                <h3 className="font-semibold mb-4">Facility Details</h3>
-                <div className="space-y-2">
-                  <p className="text-sm">
-                    <span className="text-gray-600">Address:</span>{" "}
-                    {selectedGround.address}
-                  </p>
-                  <p className="text-sm">
-                    <span className="text-gray-600">Courts:</span>{" "}
-                    {selectedGround.courts}
-                  </p>
-                  <p className="text-sm">
-                    <span className="text-gray-600">Price per Hour:</span> PKR{" "}
-                    {selectedGround.price}
-                  </p>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-4">Sports Offered</h3>
-                <div className="flex flex-wrap gap-2">
-                  {selectedGround.sports.map((sport) => (
-                    <span
-                      key={sport}
-                      className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full"
-                    >
-                      {sport}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-4">Performance Metrics</h3>
-                <div className="space-y-2">
-                  <p className="text-sm">
-                    <span className="text-gray-600">Total Bookings:</span>{" "}
-                    {selectedGround.bookings}
-                  </p>
-                  <p className="text-sm">
-                    <span className="text-gray-600">Verified:</span>{" "}
-                    <span className="text-green-600 font-semibold">Yes</span>
-                  </p>
-                  <p className="text-sm">
-                    <span className="text-gray-600">Verified Date:</span>{" "}
-                    {selectedGround.verifiedDate}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => setSelectedGround(null)}
-              className="mt-6 px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
-            >
-              Close
-            </button>
-          </CardContent>
-        </Card>
+              <button
+                type="button"
+                onClick={() => setSelectedGround(null)}
+                className="mt-6 px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+              >
+                Close
+              </button>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

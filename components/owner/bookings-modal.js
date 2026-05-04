@@ -37,6 +37,13 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
     }
   }
 
+  const isUpcomingBlock = (block) => {
+    if (!block?.date || !block?.endTime) return true
+    const endAt = new Date(`${block.date}T${block.endTime}:00`)
+    if (Number.isNaN(endAt.getTime())) return true
+    return endAt.getTime() > Date.now()
+  }
+
   // Fetch time blocks for this ground
   useEffect(() => {
     const fetchTimeBlocks = async () => {
@@ -44,7 +51,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
         const response = await fetch(`/api/timeblocks?groundId=${groundId}`)
         if (response.ok) {
           const blocks = await response.json()
-          setTimeBlocks(blocks)
+          setTimeBlocks((Array.isArray(blocks) ? blocks : []).filter(isUpcomingBlock))
         }
       } catch (error) {
         console.error('Failed to fetch time blocks:', error)
@@ -96,7 +103,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
         title="Unblock this slot?"
         description="This will make the slot available for booking again."
         confirmText="Unblock"
-        confirmVariantClassName="bg-accent-green hover:bg-accent-green/90 text-white"
+        confirmVariantClassName="bg-emerald-600 hover:bg-emerald-700 text-white"
         onConfirm={confirmUnblock}
       />
       <Card className="w-[95%] sm:w-full max-w-full sm:max-w-4xl max-h-[90vh] overflow-y-auto">

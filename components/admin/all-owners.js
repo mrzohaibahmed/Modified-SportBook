@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
  * @property {string} id
  * @property {string} name
  * @property {string} email
- * @property {string} phone
  * @property {string} registeredDate
  * @property {number} groundsCount
  * @property {number} totalBookings
@@ -60,7 +59,6 @@ export function AllOwners() {
             <tr>
               <th className="px-6 py-4 text-left font-semibold">Name</th>
               <th className="px-6 py-4 text-left font-semibold">Email</th>
-              <th className="px-6 py-4 text-left font-semibold">Phone</th>
               <th className="px-6 py-4 text-center font-semibold">Grounds</th>
               <th className="px-6 py-4 text-center font-semibold">
                 Total Bookings
@@ -75,8 +73,9 @@ export function AllOwners() {
                 <td className="px-6 py-4 font-semibold text-navy">
                   {owner.name}
                 </td>
-                <td className="px-6 py-4 text-gray-600">{owner.email}</td>
-                <td className="px-6 py-4 text-gray-600">{owner.phone}</td>
+                <td className="px-6 py-4 text-gray-600 max-w-[520px] whitespace-normal break-words">
+                  {owner.email}
+                </td>
                 <td className="px-6 py-4 text-center font-semibold text-navy">
                   {owner.groundsCount}
                 </td>
