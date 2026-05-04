@@ -421,6 +421,12 @@ export default function BookingPage() {
           block.startTime === slot.startTime && block.endTime === slot.endTime
         );
         const blockedCourts = new Set(blockedForTime.map(b => b.court));
+        const blockedReasonsByCourt = blockedForTime.reduce((acc, block) => {
+          if (typeof block?.court === "number") {
+            acc[block.court] = block.reason || "Not available";
+          }
+          return acc;
+        }, {});
 
         // Extract booked courts from bookings - handle both old and new format
         const bookedCourts = new Set();
@@ -467,6 +473,7 @@ export default function BookingPage() {
           isAvailable: !isPastSlot && freeCourts > 0,
           isBlocked: isAnyBlocked && freeCourts === 0,
           blockReason: isAnyBlocked ? blockedForTime[0]?.reason : undefined,
+          blockedReasonsByCourt,
           blockedCourts: Array.from(blockedCourts), // Store which courts are blocked
           bookedCourts: Array.from(bookedCourts), // Store which courts are booked
           reservedCourtsByYou: Array.from(reservedCourtsByYou),

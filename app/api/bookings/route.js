@@ -5,7 +5,7 @@ import Ground from "@/models/Ground";
 import TimeBlock from "@/models/TimeBlock";
 import User from "@/models/User";
 import { sendBookingCancellationEmail } from "@/lib/email";
-import { sportyEmailWrapper, cancellationBodyHtml } from "@/lib/email-templates";
+import { sportyEmailWrapper, cancellationBodyHtml, ownerCancellationBodyHtml } from "@/lib/email-templates";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2;
@@ -208,12 +208,14 @@ export async function PUT(request) {
     // Send cancellation email when status is set to cancelled
     if (update.status === "cancelled") {
       const player = await User.findOne({ uid: updated.playerId }).lean();
-      const to = player?.email;
-      if (to) {
-        const bookingDate = new Date(updated.date).toLocaleDateString();
-        const slots = updated.slots || [];
-        const slotLines = slots.map((s) => `Court ${s.court}: ${s.startTime} - ${s.endTime}`).join("\n");
-        const slotsHtml = slots.map((s) => `Court ${s.court}: ${s.startTime} – ${s.endTime}`).join("<br/>");
+      const owner = await User.findOne({ uid: updated.ownerId }).lean();
+      const bookingDate = new Date(updated.date).toLocaleDateString();
+      const slots = updated.slots || [];
+      const slotLines = slots.map((s) => `Court ${s.court}: ${s.startTime} - ${s.endTime}`).join("\n");
+      const slotsHtml = slots.map((s) => `Court ${s.court}: ${s.startTime} – ${s.endTime}`).join("<br/>");
+
+      const playerTo = player?.email;
+      if (playerTo) {
         const bodyHtml = cancellationBodyHtml({
           groundName: updated.groundName,
           bookingDate,
@@ -236,10 +238,47 @@ export async function PUT(request) {
           "If you did not request this, please contact support.",
         ].join("\n");
         sendBookingCancellationEmail({
-          to,
+          to: playerTo,
           subject: "Your SportsBook Booking Was Cancelled",
           text,
           html,
+        });
+      }
+
+      const ownerTo = owner?.email;
+      if (ownerTo) {
+        const ownerBodyHtml = ownerCancellationBodyHtml({
+          ownerName: owner?.name || "there",
+          playerName: player?.name || "A player",
+          playerEmail: player?.email || "",
+          groundName: updated.groundName,
+          bookingDate,
+          slotsFormatted: slotsHtml,
+        });
+        const ownerHtml = sportyEmailWrapper({
+          title: "Booking Cancelled",
+          bodyHtml: ownerBodyHtml,
+          type: "cancellation",
+          showHeroImage: true,
+        });
+        const ownerText = [
+          `Hi ${owner?.name || "there"},`,
+          "",
+          `${player?.name || "A player"} cancelled a confirmed booking for your ground.`,
+          ...(player?.email ? [`Player email: ${player.email}`, ""] : []),
+          `Ground: ${updated.groundName}`,
+          `Date: ${bookingDate}`,
+          "Cancelled slots:",
+          slotLines,
+          "",
+          "You can review your updated schedule from the owner dashboard.",
+        ].join("\n");
+
+        sendBookingCancellationEmail({
+          to: ownerTo,
+          subject: `Booking cancelled: ${updated.groundName} — ${bookingDate}`,
+          text: ownerText,
+          html: ownerHtml,
         });
       }
     }

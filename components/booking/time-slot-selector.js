@@ -21,7 +21,7 @@ export function TimeSlotSelector({
   onCancel,
   isRefreshing = false,
 }) {
-  const [hoveredSlot, setHoveredSlot] = useState(null);
+  const [hoveredCell, setHoveredCell] = useState(null);
 
   const getWeatherIcon = (hour) => {
     if (hour >= 0 && hour < 6) return "🌙"; // Night
@@ -218,6 +218,8 @@ export function TimeSlotSelector({
                           const isReservedByOthers =
                             slot.reservedCourtsByOthers && slot.reservedCourtsByOthers.includes(court.id);
                           const isPast = !!slot.isPastSlot;
+                          const blockReasonForCourt =
+                            slot.blockedReasonsByCourt?.[court.id] || slot.blockReason || "Not available";
 
                           // Determine availability per cell using both slot and court availability
                           const available =
@@ -257,51 +259,55 @@ export function TimeSlotSelector({
 
                           return (
                             <td key={court.id} className="border border-gray-300 px-2 py-1.5 md:py-2 text-center whitespace-nowrap overflow-hidden text-ellipsis">
-                              <Button
-                                onClick={() => {
-                                  if (!available) return;
-                                  // toggle selection via parent callback
-                                  onSlotSelect(slot.id, court.id);
-                                }}
-                                disabled={!available}
-                                className={`w-full max-w-full h-10 md:h-12 px-1 md:px-2 py-1.5 md:py-2 text-xs font-medium whitespace-nowrap overflow-hidden text-ellipsis transition-all ${btnClasses}`}
-                                title={
-                                  isSelected 
-                                    ? "Click to deselect" 
-                                    : isPast
-                                    ? "This time has already passed"
-                                    : isBlocked 
-                                    ? `Blocked: ${slot.blockReason || "Not available"}` 
-                                    : isBooked 
-                                    ? "This slot is already booked by another user" 
-                                    : isReservedByOthers
-                                    ? "This slot is currently reserved by another user"
-                                    : isReservedByYou
-                                    ? "This slot is reserved by you"
-                                    : available 
-                                    ? "Click to select this time slot" 
-                                    : "Not available"
-                                }
-                                onMouseEnter={() => setHoveredSlot(slot.id)}
-                                onMouseLeave={() => setHoveredSlot(null)}
-                              >
-                                {cellLabel}
-                              </Button>
-
-                              {/* Show block reason on hover */}
-                              {hoveredSlot === slot.id && isBlocked && slot.blockReason && (
-                                <div className="mt-2 text-xs text-red-600">{slot.blockReason}</div>
-                              )}
-                              
-                              {/* Show booking info on hover */}
-                              {hoveredSlot === slot.id && isBooked && !isBlocked && (
-                                <div className="mt-2 text-xs text-gray-600">This slot has been booked</div>
-                              )}
-
-                              {/* Show reservation info on hover */}
-                              {hoveredSlot === slot.id && isReservedByOthers && (
-                                <div className="mt-2 text-xs text-red-600">Reserved by another player</div>
-                              )}
+                              <Tooltip open={hoveredCell === slotKey}>
+                                <TooltipTrigger asChild>
+                                  <div
+                                    className="w-full"
+                                    onMouseEnter={() => setHoveredCell(slotKey)}
+                                    onMouseLeave={() => setHoveredCell(null)}
+                                    onFocus={() => setHoveredCell(slotKey)}
+                                    onBlur={() => setHoveredCell(null)}
+                                  >
+                                    <Button
+                                      onClick={() => {
+                                        if (!available) return;
+                                        // toggle selection via parent callback
+                                        onSlotSelect(slot.id, court.id);
+                                      }}
+                                      disabled={!available}
+                                      className={`w-full max-w-full h-10 md:h-12 px-1 md:px-2 py-1.5 md:py-2 text-xs font-medium whitespace-nowrap overflow-hidden text-ellipsis transition-all ${btnClasses}`}
+                                      title={
+                                        isSelected 
+                                          ? "Click to deselect" 
+                                          : isPast
+                                          ? "This time has already passed"
+                                          : isBlocked 
+                                          ? `Blocked: ${blockReasonForCourt}` 
+                                          : isBooked 
+                                          ? "This slot is already booked by another user" 
+                                          : isReservedByOthers
+                                          ? "This slot is currently reserved by another user"
+                                          : isReservedByYou
+                                          ? "This slot is reserved by you"
+                                          : available 
+                                          ? "Click to select this time slot" 
+                                          : "Not available"
+                                      }
+                                    >
+                                      {cellLabel}
+                                    </Button>
+                                  </div>
+                                </TooltipTrigger>
+                                {(isBlocked || isBooked || isReservedByOthers) && (
+                                  <TooltipContent side="top" className="max-w-xs text-xs">
+                                    {isBlocked
+                                      ? `Blocked: ${blockReasonForCourt}`
+                                      : isBooked
+                                      ? "This slot has already been booked."
+                                      : "This slot is reserved by another player."}
+                                  </TooltipContent>
+                                )}
+                              </Tooltip>
                             </td>
                           );
                         })}
