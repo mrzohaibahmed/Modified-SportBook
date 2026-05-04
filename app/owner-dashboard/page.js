@@ -466,6 +466,32 @@ export default function OwnerDashboard() {
     ? bookings.filter((b) => b.groundId === selectedGroundForBookings)
     : []
 
+  const validBookingsForStats = bookings.filter(
+    (booking) => booking.status !== "cancelled" && booking.status !== "canceled"
+  )
+
+  const totalValidBookings =
+    new Set(
+      validBookingsForStats
+        .map((booking) => booking.bookingId || booking.id)
+        .filter(Boolean)
+    ).size || validBookingsForStats.filter((booking) => !booking.isGrouped).length
+
+  const totalValidRevenue = validBookingsForStats
+    .filter((booking, idx, arr) => {
+      // For grouped bookings, only count once per unique bookingId.
+      if (booking.isGrouped) {
+        const firstIdx = arr.findIndex((x) => x.bookingId === booking.bookingId)
+        return idx === firstIdx
+      }
+      return true
+    })
+    .reduce(
+      (sum, booking) =>
+        sum + (booking.slotCount ? booking.totalPrice * booking.slotCount : booking.totalPrice),
+      0
+    )
+
   return (
     <div className="min-h-screen flex flex-col">
       <ConfirmDialog
@@ -565,7 +591,7 @@ export default function OwnerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-blue mb-2">
-                  {new Set(bookings.map(b => b.bookingId || b.id).filter(Boolean)).size || bookings.filter(b => !b.isGrouped).length}
+                  {totalValidBookings}
                 </div>
                 <div className="text-sm text-gray-600">Total Bookings</div>
               </CardContent>
@@ -574,17 +600,7 @@ export default function OwnerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-green mb-2">
-                  {formatPKR(bookings
-                    .filter((b, idx, arr) => {
-                      // For grouped bookings, only count once per unique bookingId
-                      if (b.isGrouped) {
-                        const firstIdx = arr.findIndex(x => x.bookingId === b.bookingId);
-                        return idx === firstIdx;
-                      }
-                      return true;
-                    })
-                    .reduce((sum, b) => sum + (b.slotCount ? (b.totalPrice * b.slotCount) : b.totalPrice), 0)
-                  )}
+                  {formatPKR(totalValidRevenue)}
                 </div>
                 <div className="text-sm text-gray-600">Total Revenue</div>
               </CardContent>

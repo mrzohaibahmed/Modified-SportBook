@@ -11,6 +11,12 @@ export async function GET() {
     // Group by year-month based on booking date (YYYY-MM-DD)
     const monthlyAgg = await Booking.aggregate([
       {
+        // Exclude cancelled bookings so revenue only reflects valid/active bookings.
+        $match: {
+          status: { $nin: ["cancelled", "canceled"] },
+        },
+      },
+      {
         $project: {
           totalPrice: 1,
           date: 1,
@@ -24,24 +30,28 @@ export async function GET() {
           bookings: { $sum: 1 },
         },
       },
-      { $sort: { _id: 1 } },
+      // Latest months first (YYYY-MM sorts correctly as strings), then take 6.
+      { $sort: { _id: -1 } },
       { $limit: 6 },
     ]);
 
-    const monthly = monthlyAgg.map((m) => {
-      const totalRevenue = m.totalRevenue || 0;
-      const bookings = m.bookings || 0;
-      const systemCommission = totalRevenue * SYSTEM_COMMISSION_RATE;
-      const ownerEarnings = totalRevenue - systemCommission;
+    // Oldest → newest so line/bar charts read left-to-right in time order.
+    const monthly = [...monthlyAgg]
+      .reverse()
+      .map((m) => {
+        const totalRevenue = m.totalRevenue || 0;
+        const bookings = m.bookings || 0;
+        const systemCommission = totalRevenue * SYSTEM_COMMISSION_RATE;
+        const ownerEarnings = totalRevenue - systemCommission;
 
-      return {
-        month: m._id,
-        totalRevenue,
-        systemCommission,
-        ownerEarnings,
-        bookings,
-      };
-    });
+        return {
+          month: m._id,
+          totalRevenue,
+          systemCommission,
+          ownerEarnings,
+          bookings,
+        };
+      });
 
     const totals = monthly.reduce(
       (acc, m) => {

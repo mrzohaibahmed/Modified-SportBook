@@ -7,6 +7,9 @@ import Booking from "@/models/Booking";
 export async function GET() {
   try {
     await connectToDatabase();
+    const validBookingStatusFilter = {
+      status: { $nin: ["cancelled", "canceled"] },
+    };
 
     const [pendingGrounds, verifiedGrounds, ownerCount, playerCount] =
       await Promise.all([
@@ -27,6 +30,7 @@ export async function GET() {
 
     const [revenueAgg, newBookingsToday, activeUsersAgg] = await Promise.all([
       Booking.aggregate([
+        { $match: validBookingStatusFilter },
         {
           $group: {
             _id: null,

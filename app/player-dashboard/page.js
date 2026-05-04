@@ -261,6 +261,12 @@ export default function PlayerDashboard() {
     showSuccess("Profile updated successfully")
   }
 
+  const totalSpent = bookings.reduce((sum, booking) => {
+    const isValidSpentStatus =
+      booking.status === "confirmed" || booking.status === "completed"
+    return isValidSpentStatus ? sum + (booking.totalPrice || 0) : sum
+  }, 0)
+
   return (
     <div className="min-h-screen flex flex-col">
       <ConfirmDialog
@@ -316,7 +322,7 @@ export default function PlayerDashboard() {
             <Card>
               <CardContent className="p-6 text-center">
                 <div className="text-3xl font-bold text-accent-purple mb-2">
-                  {formatPKR(bookings.reduce((sum, b) => sum + b.totalPrice, 0))}
+                  {formatPKR(totalSpent)}
                 </div>
                 <div className="text-sm text-gray-600">Total Spent</div>
               </CardContent>

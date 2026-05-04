@@ -61,19 +61,19 @@ export default function ContactPage() {
     {
       icon: "📧",
       title: "Email Us",
-      details: "info@sportbook.com",
+      details: "sportbook46@gmail.com",
       description: "Get in touch for general inquiries",
     },
     {
       icon: "📞",
       title: "Call Us",
-      details: "+1 (555) 123-4567",
+      details: "03331873588 03008842674 03101450645",
       description: "Available Mon-Fri, 9AM-6PM EST",
     },
     {
       icon: "📍",
       title: "Visit Us",
-      details: "123 Sports Avenue, City, State 12345",
+      details: "Office No. 2, 6th Floor, 63 Building, Dream Gardens, Lahore, Pakistan",
       description: "Our headquarters and main office",
     },
     {
@@ -83,6 +83,14 @@ export default function ContactPage() {
       description: "Use the chat widget on any page",
     },
   ]
+
+  /** Google Maps embed for headquarters (matches "Visit Us" address above). */
+  const OFFICE_MAP_EMBED_SRC =
+    "https://www.google.com/maps?q=Office+No.+2%2C+6th+Floor%2C+63+Building%2C+Dream+Gardens%2C+Lahore%2C+Pakistan&output=embed"
+
+  const scrollToContactForm = () => {
+    document.getElementById("contact-form")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 
   const faqItems = [
     {
@@ -144,7 +152,7 @@ export default function ContactPage() {
           <div className="container mx-auto px-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
               {/* Contact Form */}
-              <div>
+              <div id="contact-form" className="scroll-mt-28">
                 <Card>
                   <CardHeader className="bg-navy text-white rounded-t-lg">
                     <CardTitle className="text-2xl">Send us a Message</CardTitle>
@@ -278,7 +286,13 @@ export default function ContactPage() {
                     <p className="text-gray-600 mb-4">
                       Can't find what you're looking for? Our support team is here to help.
                     </p>
-                    <Button className="bg-navy hover:bg-navy/90 text-white">Contact Support</Button>
+                    <Button
+                      type="button"
+                      className="bg-navy hover:bg-navy/90 text-white"
+                      onClick={scrollToContactForm}
+                    >
+                      Contact Support
+                    </Button>
                   </CardContent>
                 </Card>
               </div>
@@ -286,22 +300,27 @@ export default function ContactPage() {
           </div>
         </section>
 
-        {/* Map Section (Placeholder) */}
+        {/* Map — headquarters location */}
         <section className="py-20 bg-muted-gray">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-3xl font-bold text-navy mb-4">Find Us</h2>
-              <p className="text-xl text-gray-600">Visit our headquarters or any of our partner locations</p>
+              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                Office No. 2, 6th Floor, 63 Building, Dream Gardens, Lahore, Pakistan
+              </p>
             </div>
 
-            <Card className="max-w-4xl mx-auto">
+            <Card className="max-w-4xl mx-auto overflow-hidden">
               <CardContent className="p-0">
-                <div className="bg-gray-200 h-96 flex items-center justify-center rounded-lg">
-                  <div className="text-center text-gray-500">
-                    <div className="text-4xl mb-4">🗺️</div>
-                    <p className="text-lg">Interactive Map</p>
-                    <p className="text-sm">Map integration would be implemented here</p>
-                  </div>
+                <div className="relative w-full aspect-[16/10] min-h-[280px] md:min-h-[360px] rounded-b-lg">
+                  <iframe
+                    title="SportBook office location — Dream Gardens, Lahore"
+                    src={OFFICE_MAP_EMBED_SRC}
+                    className="absolute inset-0 h-full w-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
                 </div>
               </CardContent>
             </Card>

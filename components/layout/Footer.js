@@ -40,9 +40,9 @@ export function Footer() {
           <div>
             <h4 className="text-base font-semibold mb-3">Contact Info</h4>
             <div className="text-sm text-gray-300 space-y-1.5">
-              <p>Email: info@sportbook.com</p>
-              <p>Phone: +1 (555) 123-4567</p>
-              <p>Address: 123 Sports Ave, City, State 12345</p>
+              <p>Email: sportbook46@gmail.com</p>
+              <p>Phone: 03331873588, 03008842674, 03101450645</p>
+              <p>Address: Office No. 2, 6th Floor, 63 Building, Dream Gardens, Lahore, Pakistan</p>
             </div>
           </div>
         </div>
