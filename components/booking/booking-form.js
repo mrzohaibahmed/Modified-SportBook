@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { showWarning } from "@/lib/toast"
 import { formatPKR } from "@/lib/currency"
+import { useAuth } from "@/contexts/auth-context"
 
 export function BookingForm({
   groundName,
@@ -20,12 +21,22 @@ export function BookingForm({
   onSubmitBooking,
   onCancel,
 }) {
+  const { user } = useAuth()
   const [formData, setFormData] = useState({
     playerName: "",
     playerEmail: "",
     specialRequests: "",
     agreedToTerms: false,
   })
+
+  useEffect(() => {
+    if (!user) return
+    setFormData((prev) => ({
+      ...prev,
+      playerName: prev.playerName || user.name || "",
+      playerEmail: prev.playerEmail || user.email || "",
+    }))
+  }, [user])
 
   const handleSubmit = (e) => {
     e.preventDefault()

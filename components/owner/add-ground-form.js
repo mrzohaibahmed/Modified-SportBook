@@ -72,6 +72,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [isAddressResolving, setIsAddressResolving] = useState(false)
+  const skipNextGeocodeRef = useRef(false)
   const fileInputRef = useRef(null)
 
   useEffect(() => {
@@ -95,6 +96,10 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     let cancelled = false
     const q = String(formData.address || "").trim()
     if (q.length < 3) return
+    if (skipNextGeocodeRef.current) {
+      skipNextGeocodeRef.current = false
+      return
+    }
 
     const t = setTimeout(async () => {
       setIsAddressResolving(true)
@@ -379,14 +384,16 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
         }
         searchAddress={formData.address}
         onClose={() => setIsMapModalOpen(false)}
-        onSelectLocation={({ address, latitude, longitude }) =>
+        onSelectLocation={({ address, latitude, longitude }) => {
+          // Address came from map selection; do not re-run forward geocoding.
+          skipNextGeocodeRef.current = true
           setFormData((prev) => ({
             ...prev,
             address: address || prev.address,
             latitude: latitude?.toString() || prev.latitude,
             longitude: longitude?.toString() || prev.longitude,
           }))
-        }
+        }}
       />
     </>
   )

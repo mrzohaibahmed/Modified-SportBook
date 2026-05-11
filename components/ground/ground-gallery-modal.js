@@ -44,6 +44,17 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
           <div className="relative bg-gray-900">
             <img src={currentImage || "/placeholder.svg"} alt={ground.name} className="w-full h-56 sm:h-96 object-cover" />
 
+            {/* Close button (top) */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/70"
+              aria-label="Close"
+              title="Close"
+            >
+              ✕
+            </button>
+
             {/* Image Navigation */}
             {hasMultipleImages && (
               <>

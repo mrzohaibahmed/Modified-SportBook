@@ -172,9 +172,9 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All prices</SelectItem>
-                  <SelectItem value="low">Under PKR 2,000</SelectItem>
-                  <SelectItem value="medium">PKR 2,000 - PKR 3,000</SelectItem>
-                  <SelectItem value="high">Over PKR 3,000</SelectItem>
+                  <SelectItem value="low">Under PKR 2,000 /hour</SelectItem>
+                  <SelectItem value="medium">PKR 2,000 - PKR 3,000 /hour</SelectItem>
+                  <SelectItem value="high">Over PKR 3,000 /hour</SelectItem>
                 </SelectContent>
               </Select>
             </div>

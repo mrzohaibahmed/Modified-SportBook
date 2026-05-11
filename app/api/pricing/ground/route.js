@@ -51,7 +51,7 @@ function computeDynamicPrice(basePrice, weather, now = new Date()) {
   }
 
   // Rule 2: Evening peak (7:00 PM – 11:00 PM), every day
-  if (hour >= 9 && hour <= 10) {
+  if (hour >= 19 && hour <= 23) {
     multiplier += 0.25;
     factors.push("Evening peak (7–11 PM) +25%");
   }

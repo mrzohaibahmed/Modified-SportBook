@@ -246,7 +246,7 @@ export function PopularGrounds() {
               variant="outline"
               className="rounded-xl border-2 border-navy bg-transparent text-navy transition-all duration-300 ease-in-out hover:scale-105 hover:bg-navy hover:text-white hover:shadow-md"
             >
-              View All Grounds
+              View 
             </Button>
           </Link>
         </div>

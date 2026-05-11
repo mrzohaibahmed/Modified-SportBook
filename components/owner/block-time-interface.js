@@ -212,6 +212,7 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
         setSelectedSlots([])
         setBlockReason("")
         setRefreshNonce((n) => n + 1)
+        onClose?.()
       } else if (successCount > 0) {
         showWarning(`Partially successful: ${successCount} slot(s) blocked, ${errorCount} failed.`)
         setRefreshNonce((n) => n + 1)
@@ -240,10 +241,24 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
       />
       <Card className="w-[95%] sm:w-full max-w-full sm:max-w-6xl max-h-[90vh] mt-8 mb-8 flex flex-col overflow-y-auto">
         <CardHeader className="bg-navy text-white rounded-t-lg sticky top-0 z-10">
-          <CardTitle>Block Time Slots - {groundName}</CardTitle>
-          <p className="text-sm text-gray-200 mt-2">
-            Booked and blocked cells are shown and cannot be blocked again. Green cells can be blocked.
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <CardTitle>Block Time Slots - {groundName}</CardTitle>
+              <p className="text-sm text-gray-200 mt-2">
+                Booked and blocked cells are shown and cannot be blocked again. Green cells can be blocked.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="shrink-0 text-white hover:bg-white/20 hover:text-white"
+              aria-label="Close block time form"
+            >
+              ✕
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-4 sm:p-6 space-y-6 overflow-y-auto">
