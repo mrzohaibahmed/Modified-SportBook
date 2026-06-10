@@ -79,7 +79,7 @@ export function AuthProvider({ children }) {
   };
 
   // 🟢 SIGNUP
-  const signup = async ({ email, password, name, role }) => {
+  const signup = async ({ email, password, name, role, cnic, cnicFrontImage, cnicBackImage }) => {
     setIsLoading(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -102,6 +102,15 @@ export function AuthProvider({ children }) {
       // Save pending data locally until verified login
       localStorage.setItem("pending_user_role", role);
       localStorage.setItem("pending_user_name", name);
+      if (role === "owner") {
+        localStorage.setItem("pending_user_cnic", cnic || "");
+        localStorage.setItem("pending_user_cnic_front", cnicFrontImage || "");
+        localStorage.setItem("pending_user_cnic_back", cnicBackImage || "");
+      } else {
+        localStorage.removeItem("pending_user_cnic");
+        localStorage.removeItem("pending_user_cnic_front");
+        localStorage.removeItem("pending_user_cnic_back");
+      }
 
       // Force logout until verification
       await signOut(auth);
@@ -161,15 +170,26 @@ export function AuthProvider({ children }) {
         const pendingName =
           localStorage.getItem("pending_user_name") || "";
 
-        userFromDb = await saveUserToMongo({
+        const userPayload = {
           uid: firebaseUser.uid,
           name: firebaseUser.displayName || pendingName,
           email: firebaseUser.email,
           role: pendingRole,
-        });
+        };
+
+        if (pendingRole === "owner") {
+          userPayload.cnic = localStorage.getItem("pending_user_cnic") || "";
+          userPayload.cnicFrontImage = localStorage.getItem("pending_user_cnic_front") || "";
+          userPayload.cnicBackImage = localStorage.getItem("pending_user_cnic_back") || "";
+        }
+
+        userFromDb = await saveUserToMongo(userPayload);
 
         localStorage.removeItem("pending_user_role");
         localStorage.removeItem("pending_user_name");
+        localStorage.removeItem("pending_user_cnic");
+        localStorage.removeItem("pending_user_cnic_front");
+        localStorage.removeItem("pending_user_cnic_back");
       }
 
       const loggedInUser = {

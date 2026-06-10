@@ -174,6 +174,8 @@ export default function OwnerDashboard() {
           sportType: ground.sportType,
           courts: ground.numberOfCourts,
           images: ground.images,
+          businessRegistrationCertificate: ground.businessRegistrationCertificate || "",
+          utilityBillCopy: ground.utilityBillCopy || "",
           rating: ground.rating || 0,
           isActive: ground.isActive,
         }))
@@ -302,6 +304,8 @@ export default function OwnerDashboard() {
             numberOfCourts: groundData.courts,
             sportType: groundData.sportType,
             images: groundData.images || [],
+            businessRegistrationCertificate: groundData.businessRegistrationCertificate,
+            utilityBillCopy: groundData.utilityBillCopy,
           }),
         })
 
@@ -318,6 +322,8 @@ export default function OwnerDashboard() {
             sportType: result.ground.sportType,
             courts: result.ground.numberOfCourts,
             images: result.ground.images,
+            businessRegistrationCertificate: result.ground.businessRegistrationCertificate || "",
+            utilityBillCopy: result.ground.utilityBillCopy || "",
             rating: result.ground.rating || 0,
             isActive: result.ground.isActive,
           }
@@ -350,6 +356,8 @@ export default function OwnerDashboard() {
             numberOfCourts: groundData.courts,
             sportType: groundData.sportType,
             images: groundData.images || [],
+            businessRegistrationCertificate: groundData.businessRegistrationCertificate,
+            utilityBillCopy: groundData.utilityBillCopy,
           }),
         })
 
@@ -366,6 +374,8 @@ export default function OwnerDashboard() {
             sportType: result.ground.sportType,
             courts: result.ground.numberOfCourts,
             images: result.ground.images,
+            businessRegistrationCertificate: result.ground.businessRegistrationCertificate || "",
+            utilityBillCopy: result.ground.utilityBillCopy || "",
             rating: result.ground.rating || 0,
             isActive: result.ground.isActive,
           }

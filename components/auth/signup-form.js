@@ -1,15 +1,25 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff, Upload, X } from "lucide-react"
 import { mapAuthError } from "@/lib/mapAuthError"
 import { showError } from "@/lib/toast"
+
+const MAX_CNIC_IMAGE_SIZE = 1.5 * 1024 * 1024 // 1.5 MB
+const CNIC_REGEX = /^\d{5}-\d{7}-\d$/
+
+const formatCnic = (value) => {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 13)
+  if (digits.length <= 5) return digits
+  if (digits.length <= 12) return `${digits.slice(0, 5)}-${digits.slice(5)}`
+  return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`
+}
 
 export function SignupForm({ onSignup }) {
   const [formData, setFormData] = useState({
@@ -18,8 +28,22 @@ export function SignupForm({ onSignup }) {
     password: "",
     confirmPassword: "",
     role: "player",
+    cnic: "",
+    cnicFrontImage: "",
+    cnicBackImage: "",
   })
-  const [errors, setErrors] = useState({ name: "", email: "", password: "", confirmPassword: "", general: "" })
+  const [errors, setErrors] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    cnic: "",
+    cnicFrontImage: "",
+    cnicBackImage: "",
+    general: "",
+  })
+  const cnicFrontInputRef = useRef(null)
+  const cnicBackInputRef = useRef(null)
   const [verificationNotice, setVerificationNotice] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -44,11 +68,49 @@ export function SignupForm({ onSignup }) {
       .map((r) => r.label)
   }
 
+  const readImageFile = (file, field) => {
+    if (!file.type.startsWith("image/")) {
+      setErrors((p) => ({ ...p, [field]: "Please upload a valid image file" }))
+      return
+    }
+    if (file.size > MAX_CNIC_IMAGE_SIZE) {
+      setErrors((p) => ({ ...p, [field]: "Image must be smaller than 1.5 MB" }))
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      setFormData((prev) => ({ ...prev, [field]: event.target?.result || "" }))
+      setErrors((p) => ({ ...p, [field]: "", general: "" }))
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleCnicImageUpload = (e, field, inputRef) => {
+    const file = e.target.files?.[0]
+    if (file) readImageFile(file, field)
+    if (inputRef.current) inputRef.current.value = ""
+  }
+
+  const clearCnicImage = (field, inputRef) => {
+    setFormData((prev) => ({ ...prev, [field]: "" }))
+    setErrors((p) => ({ ...p, [field]: "" }))
+    if (inputRef.current) inputRef.current.value = ""
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     e.stopPropagation()
 
-    const next = { name: "", email: "", password: "", confirmPassword: "", general: "" }
+    const next = {
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      cnic: "",
+      cnicFrontImage: "",
+      cnicBackImage: "",
+      general: "",
+    }
     if (!formData.name.trim()) next.name = "This field is required"
     if (!formData.email.trim()) next.email = "This field is required"
     else if (!isEmailFormatValid(formData.email)) next.email = "Invalid email format"
@@ -57,21 +119,51 @@ export function SignupForm({ onSignup }) {
     if (formData.password && formData.password.length < 8) next.password = "Password should be at least 8 characters"
     if (formData.password !== formData.confirmPassword) next.confirmPassword = "Passwords do not match"
 
-    if (next.name || next.email || next.password || next.confirmPassword) {
+    if (formData.role === "owner") {
+      if (!formData.cnic.trim()) next.cnic = "CNIC is required for ground owners"
+      else if (!CNIC_REGEX.test(formData.cnic.trim())) next.cnic = "Enter a valid CNIC (e.g. 12345-1234567-1)"
+      if (!formData.cnicFrontImage) next.cnicFrontImage = "CNIC front image is required"
+      if (!formData.cnicBackImage) next.cnicBackImage = "CNIC back image is required"
+    }
+
+    if (
+      next.name ||
+      next.email ||
+      next.password ||
+      next.confirmPassword ||
+      next.cnic ||
+      next.cnicFrontImage ||
+      next.cnicBackImage
+    ) {
       setErrors(next)
       return
     }
 
-    setErrors({ name: "", email: "", password: "", confirmPassword: "", general: "" })
+    setErrors({
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      cnic: "",
+      cnicFrontImage: "",
+      cnicBackImage: "",
+      general: "",
+    })
     setVerificationNotice("")
     setLoading(true)
     try {
-      const result = await onSignup({
+      const signupPayload = {
         name: formData.name,
         email: formData.email,
         password: formData.password,
         role: formData.role,
-      })
+      }
+      if (formData.role === "owner") {
+        signupPayload.cnic = formData.cnic.trim()
+        signupPayload.cnicFrontImage = formData.cnicFrontImage
+        signupPayload.cnicBackImage = formData.cnicBackImage
+      }
+      const result = await onSignup(signupPayload)
       if (result?.verificationSent) {
         setVerificationNotice(
           "A verification email has been sent to your inbox. Please open it and verify your email before logging in."
@@ -232,7 +324,15 @@ export function SignupForm({ onSignup }) {
             <Label className="text-base font-medium">I am a:</Label>
             <RadioGroup
               value={formData.role}
-              onValueChange={(value) => setFormData({ ...formData, role: value })}
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  role: value,
+                  ...(value === "player"
+                    ? { cnic: "", cnicFrontImage: "", cnicBackImage: "" }
+                    : {}),
+                }))
+              }
               className="mt-2"
             >
               <div className="flex items-center space-x-2">
@@ -245,6 +345,113 @@ export function SignupForm({ onSignup }) {
               </div>
             </RadioGroup>
           </div>
+
+          {formData.role === "owner" && (
+            <div className="space-y-3.5 rounded-lg border border-orange/20 bg-orange/5 p-4">
+              <p className="text-sm font-medium text-navy">Owner Verification</p>
+
+              <div>
+                <Label htmlFor="cnic">CNIC Number</Label>
+                <Input
+                  id="cnic"
+                  type="text"
+                  name="cnic"
+                  placeholder="12345-1234567-1"
+                  value={formData.cnic}
+                  onChange={(e) => {
+                    setFormData({ ...formData, cnic: formatCnic(e.target.value) })
+                    setErrors((p) => ({ ...p, cnic: "", general: "" }))
+                  }}
+                  className={`mt-1 ${errors.cnic ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                />
+                {errors.cnic && <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.cnic}</p>}
+              </div>
+
+              <div>
+                <Label>CNIC Front Image</Label>
+                <input
+                  ref={cnicFrontInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleCnicImageUpload(e, "cnicFrontImage", cnicFrontInputRef)}
+                />
+                {formData.cnicFrontImage ? (
+                  <div className="relative mt-2">
+                    <img
+                      src={formData.cnicFrontImage}
+                      alt="CNIC front"
+                      className="h-32 w-full rounded-lg border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => clearCnicImage("cnicFrontImage", cnicFrontInputRef)}
+                      className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                      aria-label="Remove CNIC front image"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => cnicFrontInputRef.current?.click()}
+                    className={`mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy ${
+                      errors.cnicFrontImage ? "border-red-500" : "border-gray-300"
+                    }`}
+                  >
+                    <Upload size={16} />
+                    Upload CNIC front side
+                  </button>
+                )}
+                {errors.cnicFrontImage && (
+                  <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.cnicFrontImage}</p>
+                )}
+              </div>
+
+              <div>
+                <Label>CNIC Back Image</Label>
+                <input
+                  ref={cnicBackInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleCnicImageUpload(e, "cnicBackImage", cnicBackInputRef)}
+                />
+                {formData.cnicBackImage ? (
+                  <div className="relative mt-2">
+                    <img
+                      src={formData.cnicBackImage}
+                      alt="CNIC back"
+                      className="h-32 w-full rounded-lg border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => clearCnicImage("cnicBackImage", cnicBackInputRef)}
+                      className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                      aria-label="Remove CNIC back image"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => cnicBackInputRef.current?.click()}
+                    className={`mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy ${
+                      errors.cnicBackImage ? "border-red-500" : "border-gray-300"
+                    }`}
+                  >
+                    <Upload size={16} />
+                    Upload CNIC back side
+                  </button>
+                )}
+                {errors.cnicBackImage && (
+                  <p className="mt-1.5 text-[11px] leading-4 text-red-600">{errors.cnicBackImage}</p>
+                )}
+              </div>
+            </div>
+          )}
 
           <Button
             type="submit"

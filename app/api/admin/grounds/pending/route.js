@@ -35,6 +35,8 @@ export async function GET() {
         pricePerHour: g.pricePerHour,
         submittedDate: created,
         images: Array.isArray(g.images) ? g.images : [],
+        businessRegistrationCertificate: g.businessRegistrationCertificate || "",
+        utilityBillCopy: g.utilityBillCopy || "",
       };
     });
 

@@ -12,6 +12,7 @@ import { AllOwners } from "@/components/admin/all-owners";
 import { AllPlayers } from "@/components/admin/all-players";
 import { VerifiedGrounds } from "@/components/admin/verified-grounds";
 import { RevenueAnalytics } from "@/components/admin/revenue-analytics";
+import { BookingDetails } from "@/components/admin/booking-details";
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
@@ -40,6 +41,7 @@ export default function AdminDashboard() {
             {activeTab === "owners" && <AllOwners />}
             {activeTab === "players" && <AllPlayers />}
             {activeTab === "verified-grounds" && <VerifiedGrounds />}
+            {activeTab === "bookings" && <BookingDetails />}
             {activeTab === "revenue" && <RevenueAnalytics />}
           </div>
         </main>

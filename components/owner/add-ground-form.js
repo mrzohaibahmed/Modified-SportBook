@@ -8,8 +8,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MapSelectorModal } from "@/components/map/MapSelectorModal"
-import { MapPin } from "lucide-react"
+import { MapPin, Upload, X, FileText } from "lucide-react"
 import { showWarning } from "@/lib/toast"
+
+const MAX_DOC_SIZE = 2 * 1024 * 1024 // 2 MB
 
 const GEOAPIFY_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY
 const LAHORE_LAT_MIN = 31.15
@@ -68,12 +70,16 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     sportType: "",
     courts: "1",
     images: [],
+    businessRegistrationCertificate: "",
+    utilityBillCopy: "",
   })
 
   const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [isAddressResolving, setIsAddressResolving] = useState(false)
   const skipNextGeocodeRef = useRef(false)
   const fileInputRef = useRef(null)
+  const businessCertInputRef = useRef(null)
+  const utilityBillInputRef = useRef(null)
 
   useEffect(() => {
     if (initialData) {
@@ -87,6 +93,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
         sportType: initialData.sportType || "",
         courts: initialData.courts?.toString() || "1",
         images: initialData.images || [],
+        businessRegistrationCertificate: initialData.businessRegistrationCertificate || "",
+        utilityBillCopy: initialData.utilityBillCopy || "",
       })
     }
   }, [initialData])
@@ -144,6 +152,17 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     return;
   }
 
+  if (!initialData) {
+    if (!formData.businessRegistrationCertificate) {
+      showWarning("Business Registration Certificate is required.")
+      return
+    }
+    if (!formData.utilityBillCopy) {
+      showWarning("A recent utility bill copy is required as location proof.")
+      return
+    }
+  }
+
   const lat = Number(formData.latitude)
   const lng = Number(formData.longitude)
   if (!isLahoreByText(formData.address) && !isLahoreByCoords(lat, lng)) {
@@ -161,6 +180,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
     courts: Number(formData.courts),
     sportType: formData.sportType,
     images: formData.images.length > 0 ? formData.images : ["/placeholder.svg?key=default"],
+    businessRegistrationCertificate: formData.businessRegistrationCertificate,
+    utilityBillCopy: formData.utilityBillCopy,
   });
 };
 
@@ -189,6 +210,57 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   const handleImageAdd = () => {
     fileInputRef.current?.click()
+  }
+
+  const readDocumentFile = (file, field) => {
+    const isImage = file.type.startsWith("image/")
+    const isPdf = file.type === "application/pdf"
+    if (!isImage && !isPdf) {
+      showWarning("Please upload an image or PDF file.")
+      return
+    }
+    if (file.size > MAX_DOC_SIZE) {
+      showWarning("Document must be smaller than 2 MB.")
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      setFormData((prev) => ({
+        ...prev,
+        [field]: event.target?.result || "",
+      }))
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleDocumentUpload = (e, field, inputRef) => {
+    const file = e.target.files?.[0]
+    if (file) readDocumentFile(file, field)
+    if (inputRef.current) inputRef.current.value = ""
+  }
+
+  const clearDocument = (field, inputRef) => {
+    setFormData((prev) => ({ ...prev, [field]: "" }))
+    if (inputRef.current) inputRef.current.value = ""
+  }
+
+  const renderDocumentPreview = (dataUrl, label) => {
+    if (!dataUrl) return null
+    if (dataUrl.startsWith("data:application/pdf")) {
+      return (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted-gray p-3 text-sm text-navy">
+          <FileText size={20} className="text-orange shrink-0" />
+          <span>{label} (PDF uploaded)</span>
+        </div>
+      )
+    }
+    return (
+      <img
+        src={dataUrl}
+        alt={label}
+        className="h-40 w-full rounded-lg border object-cover"
+      />
+    )
   }
 
   return (
@@ -316,6 +388,88 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 <SelectItem value="Multi-Sport">Multi-Sport</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-4 rounded-lg border border-orange/20 bg-orange/5 p-4">
+            <div>
+              <p className="text-sm font-medium text-navy">Verification Documents</p>
+              <p className="text-xs text-gray-600 mt-1">
+                Required for new grounds. Upload clear copies of your business registration and a recent utility bill matching the ground location.
+              </p>
+            </div>
+
+            <div>
+              <Label>Business Registration Certificate</Label>
+              <input
+                ref={businessCertInputRef}
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(e) =>
+                  handleDocumentUpload(e, "businessRegistrationCertificate", businessCertInputRef)
+                }
+              />
+              {formData.businessRegistrationCertificate ? (
+                <div className="relative mt-2">
+                  {renderDocumentPreview(
+                    formData.businessRegistrationCertificate,
+                    "Business Registration Certificate"
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      clearDocument("businessRegistrationCertificate", businessCertInputRef)
+                    }
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                    aria-label="Remove business registration certificate"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => businessCertInputRef.current?.click()}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
+                >
+                  <Upload size={16} />
+                  Upload Business Registration Certificate
+                </button>
+              )}
+            </div>
+
+            <div>
+              <Label>Recent Utility Bill (Location Proof)</Label>
+              <input
+                ref={utilityBillInputRef}
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(e) => handleDocumentUpload(e, "utilityBillCopy", utilityBillInputRef)}
+              />
+              {formData.utilityBillCopy ? (
+                <div className="relative mt-2">
+                  {renderDocumentPreview(formData.utilityBillCopy, "Utility Bill")}
+                  <button
+                    type="button"
+                    onClick={() => clearDocument("utilityBillCopy", utilityBillInputRef)}
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                    aria-label="Remove utility bill"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => utilityBillInputRef.current?.click()}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
+                >
+                  <Upload size={16} />
+                  Upload Utility Bill Copy
+                </button>
+              )}
+            </div>
           </div>
 
           <div>

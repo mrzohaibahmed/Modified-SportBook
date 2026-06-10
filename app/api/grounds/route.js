@@ -69,11 +69,23 @@ export async function POST(request) {
       numberOfCourts,
       sportType,
       images,
+      businessRegistrationCertificate,
+      utilityBillCopy,
     } = body;
 
     if (!ownerId || !name || !address || !pricePerHour || !sportType) {
       return NextResponse.json(
         { message: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    if (!businessRegistrationCertificate || !utilityBillCopy) {
+      return NextResponse.json(
+        {
+          message:
+            "Business Registration Certificate and utility bill copy are required.",
+        },
         { status: 400 }
       );
     }
@@ -96,6 +108,8 @@ export async function POST(request) {
       numberOfCourts,
       sportType,
       images,
+      businessRegistrationCertificate,
+      utilityBillCopy,
       // New grounds must be approved by admin before going live
       isActive: false,
     });
@@ -160,6 +174,12 @@ export async function PUT(request) {
     }
     assignIfValid("sportType", rest.sportType, (v) => typeof v === "string" && v.trim().length > 0);
     if (Array.isArray(rest.images)) patch.images = rest.images;
+    if (typeof rest.businessRegistrationCertificate === "string" && rest.businessRegistrationCertificate) {
+      patch.businessRegistrationCertificate = rest.businessRegistrationCertificate;
+    }
+    if (typeof rest.utilityBillCopy === "string" && rest.utilityBillCopy) {
+      patch.utilityBillCopy = rest.utilityBillCopy;
+    }
     if (typeof rest.isActive === "boolean") patch.isActive = rest.isActive;
 
     const nextAddress = patch.address ?? existing.address;

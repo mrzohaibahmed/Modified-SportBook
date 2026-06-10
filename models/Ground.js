@@ -11,6 +11,8 @@ const groundSchema = new mongoose.Schema({
   numberOfCourts: { type: Number, default: 1 },
   sportType: { type: String, required: true },
   images: { type: [String], default: [] },
+  businessRegistrationCertificate: { type: String },
+  utilityBillCopy: { type: String },
   rating: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },

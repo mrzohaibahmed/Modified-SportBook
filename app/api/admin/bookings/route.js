@@ -1,0 +1,117 @@
+import { NextResponse } from "next/server";
+import { connectToDatabase } from "@/lib/mongodb";
+import Booking from "@/models/Booking";
+import User from "@/models/User";
+
+const SYSTEM_COMMISSION_RATE = 0.1;
+
+function formatSlots(slots) {
+  if (!Array.isArray(slots) || slots.length === 0) return "—";
+  return slots
+    .map((s) => `Court ${s.court}: ${s.startTime}–${s.endTime}`)
+    .join(", ");
+}
+
+function getPaymentStatus(booking) {
+  if (booking.status === "cancelled") return "cancelled";
+  if (booking.paymentIntentId) return "paid";
+  if (booking.status === "confirmed" || booking.status === "completed") return "confirmed";
+  return "pending";
+}
+
+export async function GET() {
+  try {
+    await connectToDatabase();
+
+    const bookings = await Booking.find().sort({ createdAt: -1 }).lean();
+
+    const userIds = [
+      ...new Set(
+        bookings.flatMap((b) => [b.playerId, b.ownerId]).filter(Boolean)
+      ),
+    ];
+
+    const users = userIds.length
+      ? await User.find({ uid: { $in: userIds } })
+          .select("uid name email")
+          .lean()
+      : [];
+
+    const userByUid = Object.fromEntries(users.map((u) => [u.uid, u]));
+
+    const resultBookings = bookings.map((b) => {
+      const totalPrice = Number(b.totalPrice || 0);
+      const platformFee = Math.round(totalPrice * SYSTEM_COMMISSION_RATE);
+      const ownerPayout = totalPrice - platformFee;
+      const player = userByUid[b.playerId];
+      const owner = userByUid[b.ownerId];
+      const paymentStatus = getPaymentStatus(b);
+      const createdAt =
+        b.createdAt instanceof Date
+          ? b.createdAt.toISOString()
+          : b.createdAt || "";
+
+      return {
+        id: b._id.toString(),
+        bookingId: b._id.toString().slice(-8).toUpperCase(),
+        groundName: b.groundName || "—",
+        playerName: player?.name || "Unknown Player",
+        playerEmail: player?.email || "—",
+        ownerName: owner?.name || "Unknown Owner",
+        ownerEmail: owner?.email || "—",
+        bookingDate: b.date || "—",
+        slots: b.slots || [],
+        slotsSummary: formatSlots(b.slots),
+        totalPrice,
+        platformFee,
+        ownerPayout,
+        commissionRate: SYSTEM_COMMISSION_RATE,
+        paymentMethod: b.paymentIntentId ? "Stripe" : "Manual",
+        paymentStatus,
+        transactionId: b.paymentIntentId || "",
+        bookingStatus: b.status || "pending",
+        transactionDate: createdAt
+          ? createdAt.split("T")[0]
+          : "—",
+        transactionTime: createdAt
+          ? new Date(createdAt).toLocaleTimeString("en-PK", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "—",
+        createdAt,
+        updatedAt:
+          b.updatedAt instanceof Date
+            ? b.updatedAt.toISOString()
+            : b.updatedAt || "",
+      };
+    });
+
+    const activeBookings = resultBookings.filter(
+      (b) => b.bookingStatus !== "cancelled"
+    );
+
+    const summary = {
+      totalBookings: resultBookings.length,
+      paidBookings: resultBookings.filter((b) => b.paymentStatus === "paid")
+        .length,
+      cancelledBookings: resultBookings.filter(
+        (b) => b.bookingStatus === "cancelled"
+      ).length,
+      totalRevenue: activeBookings.reduce((sum, b) => sum + b.totalPrice, 0),
+      totalCommission: activeBookings.reduce((sum, b) => sum + b.platformFee, 0),
+      totalOwnerPayout: activeBookings.reduce((sum, b) => sum + b.ownerPayout, 0),
+    };
+
+    return NextResponse.json(
+      { bookings: resultBookings, summary },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("❌ Error loading admin bookings:", error);
+    return NextResponse.json(
+      { message: "Failed to load bookings", error: error.message },
+      { status: 500 }
+    );
+  }
+}

@@ -16,6 +16,9 @@ import { Button } from "@/components/ui/button";
  * @property {string} id
  * @property {string} name
  * @property {string} email
+ * @property {string} cnic
+ * @property {string} cnicFrontImage
+ * @property {string} cnicBackImage
  * @property {string} registeredDate
  * @property {number} groundsCount
  * @property {number} totalBookings
@@ -24,6 +27,8 @@ import { Button } from "@/components/ui/button";
 
 export function AllOwners() {
   const [owners, setOwners] = useState([]);
+  const [selectedOwner, setSelectedOwner] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [summary, setSummary] = useState({
     totalOwners: 0,
     activeOwners: 0,
@@ -47,6 +52,11 @@ export function AllOwners() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const openOwnerDetails = (owner) => {
+    setSelectedOwner(owner);
+    setShowDetails(true);
+  };
+
   return (
     <div>
       <h1 className="text-3xl font-bold text-navy mb-8">
@@ -59,6 +69,7 @@ export function AllOwners() {
             <tr>
               <th className="px-6 py-4 text-left font-semibold">Name</th>
               <th className="px-6 py-4 text-left font-semibold">Email</th>
+              <th className="px-6 py-4 text-left font-semibold">CNIC</th>
               <th className="px-6 py-4 text-center font-semibold">Grounds</th>
               <th className="px-6 py-4 text-center font-semibold">
                 Total Bookings
@@ -75,6 +86,9 @@ export function AllOwners() {
                 </td>
                 <td className="px-6 py-4 text-gray-600 max-w-[520px] whitespace-normal break-words">
                   {owner.email}
+                </td>
+                <td className="px-6 py-4 text-gray-600">
+                  {owner.cnic || "—"}
                 </td>
                 <td className="px-6 py-4 text-center font-semibold text-navy">
                   {owner.groundsCount}
@@ -97,6 +111,7 @@ export function AllOwners() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    onClick={() => openOwnerDetails(owner)}
                     className="text-accent-blue hover:text-accent-blue hover:bg-accent-blue/10"
                   >
                     <Eye size={16} />
@@ -141,6 +156,88 @@ export function AllOwners() {
           </div>
         </CardContent>
       </Card>
+
+      {showDetails && selectedOwner && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <Card className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <CardHeader>
+              <CardTitle>{selectedOwner.name}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <h4 className="font-semibold text-navy mb-2">Owner Information</h4>
+                <p className="text-gray-600">Email: {selectedOwner.email}</p>
+                <p className="text-gray-600">
+                  CNIC: {selectedOwner.cnic || "Not provided"}
+                </p>
+                <p className="text-gray-600">
+                  Registered: {selectedOwner.registeredDate || "—"}
+                </p>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-navy mb-2">Activity</h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="bg-muted-gray p-3 rounded">
+                    <p className="text-gray-600">Grounds</p>
+                    <p className="font-semibold text-navy">
+                      {selectedOwner.groundsCount}
+                    </p>
+                  </div>
+                  <div className="bg-muted-gray p-3 rounded">
+                    <p className="text-gray-600">Total Bookings</p>
+                    <p className="font-semibold text-navy">
+                      {selectedOwner.totalBookings}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-navy mb-2">CNIC Documents</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-600 mb-2">Front Side</p>
+                    {selectedOwner.cnicFrontImage ? (
+                      <img
+                        src={selectedOwner.cnicFrontImage}
+                        alt={`${selectedOwner.name} CNIC front`}
+                        className="h-48 w-full rounded-lg border object-cover"
+                      />
+                    ) : (
+                      <div className="h-48 w-full rounded-lg border bg-muted-gray flex items-center justify-center text-gray-400 text-sm">
+                        Not uploaded
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600 mb-2">Back Side</p>
+                    {selectedOwner.cnicBackImage ? (
+                      <img
+                        src={selectedOwner.cnicBackImage}
+                        alt={`${selectedOwner.name} CNIC back`}
+                        className="h-48 w-full rounded-lg border object-cover"
+                      />
+                    ) : (
+                      <div className="h-48 w-full rounded-lg border bg-muted-gray flex items-center justify-center text-gray-400 text-sm">
+                        Not uploaded
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                onClick={() => setShowDetails(false)}
+                variant="outline"
+                className="w-full border-2 border-gray-300 bg-white text-navy font-semibold shadow-sm transition-colors hover:bg-gray-50"
+              >
+                Close
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

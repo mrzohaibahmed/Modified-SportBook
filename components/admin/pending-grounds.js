@@ -9,8 +9,94 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye, Check, X, AlertCircle } from "lucide-react";
+import { Eye, Check, X, AlertCircle, FileText } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast";
+
+function isDisplayableImage(src) {
+  return (
+    typeof src === "string" &&
+    (src.startsWith("data:image") ||
+      src.startsWith("http") ||
+      src.startsWith("/"))
+  );
+}
+
+function DocumentPreview({ dataUrl, label, onImageClick }) {
+  if (!dataUrl) {
+    return (
+      <div className="h-40 rounded-lg border bg-muted-gray flex items-center justify-center text-gray-400 text-sm">
+        Not uploaded
+      </div>
+    );
+  }
+
+  if (dataUrl.startsWith("data:application/pdf")) {
+    return (
+      <a
+        href={dataUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="h-40 rounded-lg border bg-muted-gray flex flex-col items-center justify-center gap-2 text-navy hover:bg-gray-100 transition-colors"
+      >
+        <FileText size={32} className="text-orange" />
+        <span className="text-sm font-medium">{label} (PDF)</span>
+        <span className="text-xs text-gray-500">Click to open</span>
+      </a>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onImageClick?.({ src: dataUrl, alt: label })}
+      className="group relative h-40 w-full overflow-hidden rounded-lg border cursor-zoom-in"
+      aria-label={`Enlarge ${label}`}
+    >
+      <img
+        src={dataUrl}
+        alt={label}
+        className="h-full w-full object-cover transition-transform group-hover:scale-105"
+      />
+      <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-xs font-medium text-white opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+        Click to enlarge
+      </span>
+    </button>
+  );
+}
+
+function ImageLightbox({ image, onClose }) {
+  if (!image?.src) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enlarged image preview"
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
+        aria-label="Close enlarged image"
+      >
+        <X size={24} />
+      </button>
+      <img
+        src={image.src}
+        alt={image.alt || "Enlarged preview"}
+        className="max-h-[90vh] max-w-full object-contain"
+        onClick={(e) => e.stopPropagation()}
+      />
+      {image.alt && (
+        <p className="absolute bottom-4 left-1/2 max-w-[90vw] -translate-x-1/2 rounded-lg bg-black/50 px-4 py-2 text-center text-sm text-white">
+          {image.alt}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /**
  * @typedef {Object} PendingGround
@@ -24,12 +110,20 @@ import { showError, showSuccess } from "@/lib/toast";
  * @property {number} pricePerHour
  * @property {string} submittedDate
  * @property {string[]} images
+ * @property {string} businessRegistrationCertificate
+ * @property {string} utilityBillCopy
  */
 
 export function PendingGrounds() {
   const [selectedGround, setSelectedGround] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [enlargedImage, setEnlargedImage] = useState(null);
   const [pendingGrounds, setPendingGrounds] = useState([]);
+
+  const closeDetails = () => {
+    setShowDetails(false);
+    setEnlargedImage(null);
+  };
 
   useEffect(() => {
     const loadPending = async () => {
@@ -161,6 +255,18 @@ export function PendingGrounds() {
                         {ground.images.length} uploaded
                       </p>
                     </div>
+                    <div>
+                      <p className="text-gray-600">Business Certificate</p>
+                      <p className="font-semibold text-navy">
+                        {ground.businessRegistrationCertificate ? "Uploaded" : "Missing"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-gray-600">Utility Bill</p>
+                      <p className="font-semibold text-navy">
+                        {ground.utilityBillCopy ? "Uploaded" : "Missing"}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -260,16 +366,60 @@ export function PendingGrounds() {
               </div>
 
               <div>
+                <h4 className="font-semibold text-navy mb-2">Verification Documents</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-600 mb-2">Business Registration Certificate</p>
+                    <DocumentPreview
+                      dataUrl={selectedGround.businessRegistrationCertificate}
+                      label="Business Registration Certificate"
+                      onImageClick={setEnlargedImage}
+                    />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600 mb-2">Utility Bill (Location Proof)</p>
+                    <DocumentPreview
+                      dataUrl={selectedGround.utilityBillCopy}
+                      label="Utility Bill"
+                      onImageClick={setEnlargedImage}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
                 <h4 className="font-semibold text-navy mb-2">
-                  Uploaded Images ({selectedGround.images.length})
+                  Ground Images ({selectedGround.images.length})
                 </h4>
                 <div className="grid grid-cols-2 gap-3">
                   {selectedGround.images.map((image, index) => (
-                    <div
-                      key={index}
-                      className="bg-muted-gray h-40 rounded-lg flex items-center justify-center"
-                    >
-                      <p className="text-gray-400">{image}</p>
+                    <div key={index} className="bg-muted-gray h-40 rounded-lg overflow-hidden">
+                      {isDisplayableImage(image) ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEnlargedImage({
+                              src: image,
+                              alt: `${selectedGround.name} — Image ${index + 1}`,
+                            })
+                          }
+                          className="group relative h-full w-full cursor-zoom-in"
+                          aria-label={`Enlarge ground image ${index + 1}`}
+                        >
+                          <img
+                            src={image}
+                            alt={`Ground ${index + 1}`}
+                            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-xs font-medium text-white opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+                            Click to enlarge
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="h-full flex items-center justify-center text-gray-400 text-sm px-2 text-center">
+                          {image}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -277,7 +427,7 @@ export function PendingGrounds() {
 
               <div className="flex flex-col gap-3 pt-4 sm:flex-row">
                 <Button
-                  onClick={() => setShowDetails(false)}
+                  onClick={closeDetails}
                   variant="outline"
                   className="flex-1 border-2 border-gray-300 bg-white text-navy font-semibold shadow-sm transition-colors hover:bg-gray-50"
                 >
@@ -286,7 +436,7 @@ export function PendingGrounds() {
                 <Button
                   onClick={() => {
                     handleApprove(selectedGround.id);
-                    setShowDetails(false);
+                    closeDetails();
                   }}
                   variant="outline"
                   className="flex-1 border-2 border-[#27ae60] bg-white text-[#27ae60] font-semibold shadow-sm transition-colors hover:bg-[#27ae60] hover:text-white"
@@ -297,7 +447,7 @@ export function PendingGrounds() {
                 <Button
                   onClick={() => {
                     handleReject(selectedGround.id);
-                    setShowDetails(false);
+                    closeDetails();
                   }}
                   variant="outline"
                   className="flex-1 border-2 border-red-600 bg-white text-red-600 font-semibold shadow-sm transition-colors hover:bg-red-600 hover:text-white"
@@ -310,6 +460,8 @@ export function PendingGrounds() {
           </Card>
         </div>
       )}
+
+      <ImageLightbox image={enlargedImage} onClose={() => setEnlargedImage(null)} />
     </div>
   );
 }

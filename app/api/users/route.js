@@ -20,7 +20,7 @@ function escapeRegex(s) {
 export async function POST(req) {
   try {
     const body = await req.json();
-    let { uid, name, email, role } = body;
+    let { uid, name, email, role, cnic, cnicFrontImage, cnicBackImage } = body;
 
     if (!uid || typeof uid !== "string") {
       return new Response(JSON.stringify({ message: "uid is required" }), { status: 400 });
@@ -33,6 +33,9 @@ export async function POST(req) {
       role = "player";
     }
     if (typeof name !== "string") name = "";
+    if (typeof cnic !== "string") cnic = "";
+    if (typeof cnicFrontImage !== "string") cnicFrontImage = "";
+    if (typeof cnicBackImage !== "string") cnicBackImage = "";
 
     await connectToDatabase();
 
@@ -82,7 +85,13 @@ export async function POST(req) {
       }
     }
 
-    user = await User.create({ uid, name, email, role, stripeAccountId });
+    const userData = { uid, name, email, role, stripeAccountId };
+    if (role === "owner") {
+      userData.cnic = cnic;
+      userData.cnicFrontImage = cnicFrontImage;
+      userData.cnicBackImage = cnicBackImage;
+    }
+    user = await User.create(userData);
     return new Response(JSON.stringify(user), { status: 201 });
   } catch (error) {
     console.error("POST /api/users error:", error);

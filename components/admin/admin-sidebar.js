@@ -7,6 +7,7 @@ import {
   TrendingUp,
   CheckCircle2,
   Home,
+  CalendarCheck,
 } from "lucide-react";
 
 /**
@@ -21,6 +22,7 @@ export function AdminSidebar({ activeTab, setActiveTab }) {
     { id: "verified-grounds", label: "Verified Grounds", icon: CheckCircle2 },
     { id: "owners", label: "All Owners", icon: Users },
     { id: "players", label: "All Players", icon: Users },
+    { id: "bookings", label: "Booking Details", icon: CalendarCheck },
     { id: "revenue", label: "Revenue & Analytics", icon: TrendingUp },
   ];
 
