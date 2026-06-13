@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -9,51 +9,175 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  CalendarCheck,
+  Eye,
+  X,
+  MapPin,
+  User,
+  Building2,
+  Clock,
+  CreditCard,
+  FileText,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 import { formatPKR } from "@/lib/currency";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminEmptyState } from "@/components/admin/admin-empty-state";
+import { AdminPagination } from "@/components/admin/admin-pagination";
+import {
+  AdminTable,
+  AdminTableBody,
+  AdminTableCell,
+  AdminTableHead,
+  AdminTableHeaderCell,
+  AdminTableHeaderRow,
+  AdminTableRow,
+  AdminTableWrapper,
+} from "@/components/admin/admin-data-table";
+import { paginateItems } from "@/lib/admin-table-utils";
+import { cn } from "@/lib/utils";
+
+const filterFieldClass =
+  "h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-navy shadow-sm transition-[border-color,box-shadow] duration-200 placeholder:text-gray-400 focus-visible:border-orange focus-visible:ring-2 focus-visible:ring-orange/25 focus-visible:outline-none";
+
+const filterSelectTriggerClass = cn(
+  filterFieldClass,
+  "min-w-0 flex w-full justify-between gap-2 font-normal data-[placeholder]:text-gray-400 [&>span]:truncate"
+);
+
+const filterLabelClass = "text-xs font-medium text-gray-600";
+
+const EMPTY_FILTERS = {
+  bookingId: "",
+  playerName: "",
+  groundName: "",
+  status: "all",
+  fromDate: "",
+  toDate: "",
+};
 
 function statusBadgeClass(status) {
   switch (status) {
     case "paid":
     case "confirmed":
     case "completed":
-      return "bg-emerald-600 text-white";
+      return "bg-emerald-600 text-white hover:bg-emerald-600";
     case "cancelled":
-      return "bg-red-600 text-white";
+      return "bg-red-600 text-white hover:bg-red-600";
     case "pending":
-      return "bg-amber-500 text-white";
+      return "bg-amber-500 text-white hover:bg-amber-500";
     default:
-      return "bg-gray-400 text-white";
+      return "bg-gray-400 text-white hover:bg-gray-400";
   }
 }
 
 function bookingStatusBadgeClass(status) {
   switch (status) {
     case "confirmed":
-      return "bg-emerald-600 text-white";
+      return "bg-emerald-600 text-white hover:bg-emerald-600";
     case "completed":
-      return "bg-accent-blue text-white";
+      return "bg-accent-blue text-white hover:bg-accent-blue";
     case "cancelled":
-      return "bg-red-600 text-white";
+      return "bg-red-600 text-white hover:bg-red-600";
     case "pending":
-      return "bg-amber-500 text-white";
+      return "bg-amber-500 text-white hover:bg-amber-500";
     default:
-      return "bg-gray-400 text-white";
+      return "bg-gray-400 text-white hover:bg-gray-400";
   }
+}
+
+function filterBookings(bookings, filters) {
+  return bookings.filter((booking) => {
+    const bookingIdQuery = filters.bookingId.trim().toLowerCase();
+    const playerQuery = filters.playerName.trim().toLowerCase();
+    const groundQuery = filters.groundName.trim().toLowerCase();
+
+    if (bookingIdQuery) {
+      const id = String(booking.bookingId || "").toLowerCase();
+      if (!id.includes(bookingIdQuery.replace("#", ""))) return false;
+    }
+
+    if (playerQuery) {
+      const name = String(booking.playerName || "").toLowerCase();
+      if (!name.includes(playerQuery)) return false;
+    }
+
+    if (groundQuery) {
+      const ground = String(booking.groundName || "").toLowerCase();
+      if (!ground.includes(groundQuery)) return false;
+    }
+
+    if (filters.status !== "all") {
+      if (String(booking.bookingStatus || "").toLowerCase() !== filters.status) {
+        return false;
+      }
+    }
+
+    const bookingDate = String(booking.bookingDate || "");
+
+    if (filters.fromDate && bookingDate < filters.fromDate) return false;
+    if (filters.toDate && bookingDate > filters.toDate) return false;
+
+    return true;
+  });
+}
+
+function ModalSection({ icon: Icon, title, children, className }) {
+  return (
+    <section
+      className={cn(
+        "rounded-xl border border-gray-200/80 bg-white p-4 shadow-sm",
+        className
+      )}
+    >
+      <div className="mb-3 flex items-center gap-2 border-b border-gray-100 pb-3">
+        <div className="flex size-8 items-center justify-center rounded-lg bg-navy/5 text-navy">
+          <Icon className="size-4" aria-hidden />
+        </div>
+        <h4 className="text-sm font-semibold text-navy">{title}</h4>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function DetailField({ label, value, className, mono }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-1 text-sm font-medium text-navy break-words",
+          mono && "font-mono text-xs"
+        )}
+      >
+        {value || "—"}
+      </p>
+    </div>
+  );
 }
 
 export function BookingDetails() {
   const [bookings, setBookings] = useState([]);
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
-  const [summary, setSummary] = useState({
-    totalBookings: 0,
-    paidBookings: 0,
-    cancelledBookings: 0,
-    totalRevenue: 0,
-    totalCommission: 0,
-    totalOwnerPayout: 0,
-  });
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const loadBookings = async () => {
@@ -62,250 +186,411 @@ export function BookingDetails() {
         if (!res.ok) return;
         const data = await res.json();
         setBookings(data.bookings || []);
-        setSummary(data.summary || summary);
       } catch (e) {
         console.error("Failed to load bookings", e);
       }
     };
     loadBookings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const filteredBookings = useMemo(
+    () => filterBookings(bookings, appliedFilters),
+    [bookings, appliedFilters]
+  );
+
+  const pagination = useMemo(
+    () => paginateItems(filteredBookings, currentPage, pageSize),
+    [filteredBookings, currentPage, pageSize]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [appliedFilters, pageSize]);
 
   const openDetails = (booking) => {
     setSelectedBooking(booking);
     setShowDetails(true);
   };
 
+  const closeDetails = () => {
+    setShowDetails(false);
+    setSelectedBooking(null);
+  };
+
+  const handleFilterChange = (field, value) => {
+    setDraftFilters((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const applyFilters = () => {
+    setAppliedFilters({ ...draftFilters });
+    setCurrentPage(1);
+  };
+
+  const resetFilters = () => {
+    setDraftFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setCurrentPage(1);
+  };
+
   return (
     <div>
-      <h1 className="text-3xl font-bold text-navy mb-8">Booking Details</h1>
+      <AdminPageHeader
+        title="Booking Details"
+        description="Review platform bookings, payment status, and transaction summaries."
+        icon={CalendarCheck}
+      />
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[1200px]">
-          <thead className="bg-navy text-white">
-            <tr>
-              <th className="px-4 py-4 text-left font-semibold">Booking ID</th>
-              <th className="px-4 py-4 text-left font-semibold">Ground</th>
-              <th className="px-4 py-4 text-left font-semibold">Player</th>
-              <th className="px-4 py-4 text-left font-semibold">Owner</th>
-              <th className="px-4 py-4 text-left font-semibold">Date</th>
-              <th className="px-4 py-4 text-left font-semibold">Slots</th>
-              <th className="px-4 py-4 text-right font-semibold">Total</th>
-              <th className="px-4 py-4 text-right font-semibold">Commission</th>
-              <th className="px-4 py-4 text-right font-semibold">Owner Payout</th>
-              <th className="px-4 py-4 text-center font-semibold">Payment</th>
-              <th className="px-4 py-4 text-center font-semibold">Status</th>
-              <th className="px-4 py-4 text-center font-semibold">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.length === 0 ? (
-              <tr>
-                <td colSpan={12} className="px-6 py-8 text-center text-gray-500">
-                  No bookings found
-                </td>
-              </tr>
-            ) : (
-              bookings.map((booking) => (
-                <tr key={booking.id} className="border-b hover:bg-muted-gray">
-                  <td className="px-4 py-4 font-mono text-sm text-navy">
-                    #{booking.bookingId}
-                  </td>
-                  <td className="px-4 py-4 font-semibold text-navy max-w-[160px] whitespace-normal break-words">
-                    {booking.groundName}
-                  </td>
-                  <td className="px-4 py-4 max-w-[180px]">
-                    <p className="font-medium text-navy">{booking.playerName}</p>
-                    <p className="text-xs text-gray-500 break-all">{booking.playerEmail}</p>
-                  </td>
-                  <td className="px-4 py-4 max-w-[180px]">
-                    <p className="font-medium text-navy">{booking.ownerName}</p>
-                    <p className="text-xs text-gray-500 break-all">{booking.ownerEmail}</p>
-                  </td>
-                  <td className="px-4 py-4 text-gray-600 whitespace-nowrap">
-                    {booking.bookingDate}
-                  </td>
-                  <td className="px-4 py-4 text-sm text-gray-600 max-w-[200px] whitespace-normal break-words">
-                    {booking.slotsSummary}
-                  </td>
-                  <td className="px-4 py-4 text-right font-semibold text-navy whitespace-nowrap">
-                    {formatPKR(booking.totalPrice)}
-                  </td>
-                  <td className="px-4 py-4 text-right font-semibold text-orange whitespace-nowrap">
-                    {formatPKR(booking.platformFee)}
-                  </td>
-                  <td className="px-4 py-4 text-right font-semibold text-accent-green whitespace-nowrap">
-                    {formatPKR(booking.ownerPayout)}
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <Badge className={statusBadgeClass(booking.paymentStatus)}>
-                      {booking.paymentStatus}
-                    </Badge>
-                    <p className="mt-1 text-[10px] text-gray-500">{booking.paymentMethod}</p>
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <Badge className={bookingStatusBadgeClass(booking.bookingStatus)}>
-                      {booking.bookingStatus}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDetails(booking)}
-                      className="text-accent-blue hover:text-accent-blue hover:bg-accent-blue/10"
-                    >
-                      <Eye size={16} />
-                    </Button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Transaction Summary</CardTitle>
+      <Card className="mb-6 overflow-hidden border-gray-200/80 bg-white shadow-sm">
+        <CardHeader className="flex flex-col gap-2 space-y-0 border-b border-gray-100 bg-muted-gray/40 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
+          <CardTitle className="text-base font-semibold text-navy">
+            Filter Bookings
+          </CardTitle>
+          <div
+            className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end"
+            role="group"
+            aria-label="Filter actions"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={resetFilters}
+              className="h-9 gap-1.5 border-gray-200 bg-white text-navy shadow-sm hover:bg-gray-50"
+            >
+              <RotateCcw className="size-3.5 sm:size-4" aria-hidden />
+              Reset Filters
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={applyFilters}
+              className="h-9 gap-1.5 bg-orange text-white shadow-sm hover:bg-orange/90"
+            >
+              <Search className="size-3.5 sm:size-4" aria-hidden />
+              Search
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Total Bookings</p>
-              <p className="text-2xl font-bold text-navy">{summary.totalBookings}</p>
+        <CardContent className="px-4 pb-3 pt-2.5 sm:px-5">
+          <div
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+            role="search"
+            aria-label="Filter bookings"
+          >
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="filter-booking-id" className={filterLabelClass}>
+                Booking ID
+              </Label>
+              <Input
+                id="filter-booking-id"
+                value={draftFilters.bookingId}
+                onChange={(e) => handleFilterChange("bookingId", e.target.value)}
+                placeholder="Search booking ID…"
+                className={filterFieldClass}
+              />
             </div>
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Paid (Stripe)</p>
-              <p className="text-2xl font-bold text-accent-green">{summary.paidBookings}</p>
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="filter-player-name" className={filterLabelClass}>
+                Player Name
+              </Label>
+              <Input
+                id="filter-player-name"
+                value={draftFilters.playerName}
+                onChange={(e) => handleFilterChange("playerName", e.target.value)}
+                placeholder="Search player name…"
+                className={filterFieldClass}
+              />
             </div>
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Cancelled</p>
-              <p className="text-2xl font-bold text-red-600">{summary.cancelledBookings}</p>
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="filter-ground-name" className={filterLabelClass}>
+                Ground Name
+              </Label>
+              <Input
+                id="filter-ground-name"
+                value={draftFilters.groundName}
+                onChange={(e) => handleFilterChange("groundName", e.target.value)}
+                placeholder="Search ground name…"
+                className={filterFieldClass}
+              />
             </div>
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Total Revenue</p>
-              <p className="text-xl font-bold text-navy">{formatPKR(summary.totalRevenue)}</p>
+
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="filter-status" className={filterLabelClass}>
+                Booking Status
+              </Label>
+              <Select
+                value={draftFilters.status}
+                onValueChange={(value) => handleFilterChange("status", value)}
+              >
+                <SelectTrigger id="filter-status" className={filterSelectTriggerClass}>
+                  <SelectValue placeholder="All statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="confirmed">Confirmed</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Platform Commission</p>
-              <p className="text-xl font-bold text-orange">{formatPKR(summary.totalCommission)}</p>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-end gap-x-4 gap-y-2 border-t border-gray-100 pt-2.5">
+            <p className="w-full pb-0.5 text-xs font-semibold uppercase tracking-wide text-navy/70 sm:w-auto sm:pb-2">
+              Date Range
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="filter-from-date" className={filterLabelClass}>
+                From
+              </Label>
+              <Input
+                id="filter-from-date"
+                type="date"
+                value={draftFilters.fromDate}
+                onChange={(e) => handleFilterChange("fromDate", e.target.value)}
+                className={cn(filterFieldClass, "w-[9.75rem]")}
+              />
             </div>
-            <div className="bg-muted-gray p-4 rounded-lg text-center">
-              <p className="text-gray-600 text-sm">Owner Payouts</p>
-              <p className="text-xl font-bold text-accent-green">{formatPKR(summary.totalOwnerPayout)}</p>
+            <div className="space-y-1">
+              <Label htmlFor="filter-to-date" className={filterLabelClass}>
+                To
+              </Label>
+              <Input
+                id="filter-to-date"
+                type="date"
+                value={draftFilters.toDate}
+                onChange={(e) => handleFilterChange("toDate", e.target.value)}
+                className={cn(filterFieldClass, "w-[9.75rem]")}
+              />
             </div>
           </div>
         </CardContent>
       </Card>
 
+      <AdminTableWrapper>
+        <AdminTable>
+          <AdminTableHead>
+            <AdminTableHeaderRow>
+              <AdminTableHeaderCell>Booking ID</AdminTableHeaderCell>
+              <AdminTableHeaderCell>Ground Name</AdminTableHeaderCell>
+              <AdminTableHeaderCell>Player Name</AdminTableHeaderCell>
+              <AdminTableHeaderCell>Booking Date</AdminTableHeaderCell>
+              <AdminTableHeaderCell align="right">Total Amount</AdminTableHeaderCell>
+              <AdminTableHeaderCell align="center">Status</AdminTableHeaderCell>
+              <AdminTableHeaderCell align="center">Action</AdminTableHeaderCell>
+            </AdminTableHeaderRow>
+          </AdminTableHead>
+          <AdminTableBody>
+            {filteredBookings.length === 0 ? (
+              <AdminTableRow>
+                <AdminTableCell colSpan={7} className="p-0">
+                  <AdminEmptyState
+                    icon={CalendarCheck}
+                    title={bookings.length === 0 ? "No bookings found" : "No matching bookings"}
+                    description={
+                      bookings.length === 0
+                        ? "Bookings will appear here once players start reserving grounds on the platform."
+                        : "Try adjusting your filters or reset them to see all bookings."
+                    }
+                  />
+                </AdminTableCell>
+              </AdminTableRow>
+            ) : (
+              pagination.paginatedItems.map((booking) => (
+                <AdminTableRow key={booking.id}>
+                  <AdminTableCell className="font-mono text-xs font-semibold text-navy">
+                    #{booking.bookingId}
+                  </AdminTableCell>
+                  <AdminTableCell className="max-w-[180px] font-medium text-navy">
+                    <span className="line-clamp-2">{booking.groundName}</span>
+                  </AdminTableCell>
+                  <AdminTableCell className="font-medium text-navy">
+                    {booking.playerName}
+                  </AdminTableCell>
+                  <AdminTableCell className="whitespace-nowrap text-gray-600">
+                    {booking.bookingDate}
+                  </AdminTableCell>
+                  <AdminTableCell align="right" className="font-semibold text-navy">
+                    {formatPKR(booking.totalPrice)}
+                  </AdminTableCell>
+                  <AdminTableCell align="center">
+                    <Badge className={bookingStatusBadgeClass(booking.bookingStatus)}>
+                      {booking.bookingStatus}
+                    </Badge>
+                  </AdminTableCell>
+                  <AdminTableCell align="center">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openDetails(booking)}
+                      className="h-8 gap-1.5 border-gray-200 bg-white text-accent-blue shadow-sm transition-all hover:border-accent-blue/30 hover:bg-accent-blue/5 hover:text-accent-blue"
+                    >
+                      <Eye size={14} aria-hidden />
+                      View
+                    </Button>
+                  </AdminTableCell>
+                </AdminTableRow>
+              ))
+            )}
+          </AdminTableBody>
+        </AdminTable>
+
+        <div className="px-5 pb-4">
+          <AdminPagination
+            totalItems={pagination.totalItems}
+            pageSize={pageSize}
+            currentPage={pagination.currentPage}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            totalPages={pagination.totalPages}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
+      </AdminTableWrapper>
+
       {showDetails && selectedBooking && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <Card className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <CardHeader>
-              <CardTitle>Transaction Details — #{selectedBooking.bookingId}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <h4 className="font-semibold text-navy mb-2">Booking Information</h4>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Ground</p>
-                    <p className="font-semibold text-navy">{selectedBooking.groundName}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Booking Date</p>
-                    <p className="font-semibold text-navy">{selectedBooking.bookingDate}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Booking Status</p>
-                    <Badge className={bookingStatusBadgeClass(selectedBooking.bookingStatus)}>
-                      {selectedBooking.bookingStatus}
-                    </Badge>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Transaction Date</p>
-                    <p className="font-semibold text-navy">
-                      {selectedBooking.transactionDate} at {selectedBooking.transactionTime}
-                    </p>
-                  </div>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 p-4 backdrop-blur-[2px]"
+          onClick={closeDetails}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-detail-title"
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-gray-100 bg-gradient-to-r from-navy/[0.03] to-orange/[0.04] px-6 py-5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-orange">
+                  Booking Details
+                </p>
+                <h2
+                  id="booking-detail-title"
+                  className="mt-1 text-xl font-bold text-navy"
+                >
+                  #{selectedBooking.bookingId}
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Badge className={bookingStatusBadgeClass(selectedBooking.bookingStatus)}>
+                    {selectedBooking.bookingStatus}
+                  </Badge>
+                  <Badge className={statusBadgeClass(selectedBooking.paymentStatus)}>
+                    Payment: {selectedBooking.paymentStatus}
+                  </Badge>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={closeDetails}
+                className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-navy"
+                aria-label="Close booking details"
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-              <div>
-                <h4 className="font-semibold text-navy mb-2">Participants</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Player</p>
-                    <p className="font-semibold text-navy">{selectedBooking.playerName}</p>
-                    <p className="text-gray-500 break-all">{selectedBooking.playerEmail}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Owner</p>
-                    <p className="font-semibold text-navy">{selectedBooking.ownerName}</p>
-                    <p className="text-gray-500 break-all">{selectedBooking.ownerEmail}</p>
-                  </div>
+            <div className="space-y-4 overflow-y-auto px-6 py-5">
+              <ModalSection icon={FileText} title="Booking Information">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DetailField label="Booking ID" value={`#${selectedBooking.bookingId}`} mono />
+                  <DetailField label="Booking Date" value={selectedBooking.bookingDate} />
+                  <DetailField
+                    label="Booking Creation Date"
+                    value={
+                      selectedBooking.transactionDate !== "—"
+                        ? `${selectedBooking.transactionDate}${selectedBooking.transactionTime !== "—" ? ` at ${selectedBooking.transactionTime}` : ""}`
+                        : "—"
+                    }
+                  />
+                  <DetailField label="Booking Status" value={selectedBooking.bookingStatus} />
                 </div>
-              </div>
+              </ModalSection>
 
-              <div>
-                <h4 className="font-semibold text-navy mb-2">Time Slots</h4>
-                <div className="space-y-2">
-                  {selectedBooking.slots?.length > 0 ? (
-                    selectedBooking.slots.map((slot, index) => (
-                      <div key={index} className="bg-muted-gray p-3 rounded text-sm">
-                        Court {slot.court}: {slot.startTime} – {slot.endTime}
+              <ModalSection icon={MapPin} title="Ground Information">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DetailField label="Ground Name" value={selectedBooking.groundName} />
+                  <DetailField label="Ground Type" value="Not available" />
+                  <DetailField label="Ground Location" value="Not available" className="sm:col-span-2" />
+                </div>
+              </ModalSection>
+
+              <ModalSection icon={User} title="Player Information">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DetailField label="Player Name" value={selectedBooking.playerName} />
+                  <DetailField label="Player Email" value={selectedBooking.playerEmail} />
+                  <DetailField label="Player Contact Number" value="Not available" className="sm:col-span-2" />
+                </div>
+              </ModalSection>
+
+              <ModalSection icon={Building2} title="Owner Information">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DetailField label="Owner Name" value={selectedBooking.ownerName} />
+                  <DetailField label="Owner Email" value={selectedBooking.ownerEmail} />
+                </div>
+              </ModalSection>
+
+              <ModalSection icon={Clock} title="Slot Information">
+                {selectedBooking.slots?.length > 0 ? (
+                  <div className="space-y-2">
+                    {selectedBooking.slots.map((slot, index) => (
+                      <div
+                        key={index}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 bg-muted-gray/50 px-4 py-3 text-sm"
+                      >
+                        <span className="font-medium text-navy">
+                          Court {slot.court}
+                        </span>
+                        <span className="text-gray-600">
+                          {slot.startTime} – {slot.endTime}
+                        </span>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-gray-500 text-sm">No slot details</p>
-                  )}
-                </div>
-              </div>
+                    ))}
+                    {selectedBooking.slotsSummary && (
+                      <p className="pt-1 text-xs text-gray-500">
+                        Summary: {selectedBooking.slotsSummary}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500">No slot details available</p>
+                )}
+              </ModalSection>
 
-              <div>
-                <h4 className="font-semibold text-navy mb-2">Payment & Transaction</h4>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Total Amount</p>
-                    <p className="font-semibold text-navy">{formatPKR(selectedBooking.totalPrice)}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Platform Commission (10%)</p>
-                    <p className="font-semibold text-orange">{formatPKR(selectedBooking.platformFee)}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Owner Payout (90%)</p>
-                    <p className="font-semibold text-accent-green">{formatPKR(selectedBooking.ownerPayout)}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Payment Method</p>
-                    <p className="font-semibold text-navy">{selectedBooking.paymentMethod}</p>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded">
-                    <p className="text-gray-600">Payment Status</p>
-                    <Badge className={statusBadgeClass(selectedBooking.paymentStatus)}>
-                      {selectedBooking.paymentStatus}
-                    </Badge>
-                  </div>
-                  <div className="bg-muted-gray p-3 rounded col-span-2">
-                    <p className="text-gray-600">Transaction ID (Stripe Payment Intent)</p>
-                    <p className="font-mono text-xs text-navy break-all">
-                      {selectedBooking.transactionId || "Not available (manual booking)"}
-                    </p>
-                  </div>
+              <ModalSection icon={CreditCard} title="Payment Information">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DetailField label="Total Amount" value={formatPKR(selectedBooking.totalPrice)} />
+                  <DetailField label="Platform Commission (10%)" value={formatPKR(selectedBooking.platformFee)} />
+                  <DetailField label="Owner Payout (90%)" value={formatPKR(selectedBooking.ownerPayout)} />
+                  <DetailField label="Payment Status" value={selectedBooking.paymentStatus} />
+                  <DetailField label="Payment Method" value={selectedBooking.paymentMethod} />
+                  <DetailField
+                    label="Transaction ID"
+                    value={selectedBooking.transactionId || "Not available (manual booking)"}
+                    mono
+                    className="sm:col-span-2"
+                  />
                 </div>
-              </div>
+              </ModalSection>
+            </div>
 
+            <div className="border-t border-gray-100 bg-gray-50/80 px-6 py-4">
               <Button
-                onClick={() => setShowDetails(false)}
+                onClick={closeDetails}
                 variant="outline"
-                className="w-full border-2 border-gray-300 bg-white text-navy font-semibold shadow-sm transition-colors hover:bg-gray-50"
+                className="w-full border-gray-200 bg-white font-semibold text-navy shadow-sm hover:bg-gray-50"
               >
                 Close
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
     </div>

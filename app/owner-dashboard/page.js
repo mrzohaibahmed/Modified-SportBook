@@ -13,6 +13,7 @@ import { BlockTimeInterface } from "@/components/owner/block-time-interface"
 import { BookingsModal } from "@/components/owner/bookings-modal"
 import { ReviewsModal } from "@/components/owner/reviews-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
+import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-window"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDashboardDisplayName } from "@/lib/display-name"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
@@ -34,6 +35,9 @@ export default function OwnerDashboard() {
   const [stripeLoading, setStripeLoading] = useState(false)
   const [dynamicPricingEnabled, setDynamicPricingEnabled] = useState(false)
   const [deleteDialog, setDeleteDialog] = useState({ open: false, groundId: null })
+  const [messengerOpen, setMessengerOpen] = useState(false)
+  const [messengerBookingId, setMessengerBookingId] = useState(null)
+  const [chatUnread, setChatUnread] = useState(0)
 
   // Ref for smooth scrolling to Add Ground form
   const formRef = useRef(null)
@@ -230,6 +234,7 @@ export default function OwnerDashboard() {
               // Legacy booking format
               transformedBookings.push({
                 id: b._id,
+                bookingId: b._id,
                 playerName: b.playerName || b.playerId,
                 playerEmail: b.playerEmail || "",
                 date: b.date,
@@ -278,6 +283,28 @@ export default function OwnerDashboard() {
       router.push("/player-dashboard")
     }
   }, [user, router])
+
+  useEffect(() => {
+    if (!user?.uid) return
+    const loadUnread = async () => {
+      try {
+        const res = await fetch(`/api/conversations?ownerId=${encodeURIComponent(user.uid)}`)
+        if (res.ok) {
+          const data = await res.json()
+          const count = (Array.isArray(data) ? data : []).reduce(
+            (sum, c) => sum + (c.ownerUnreadCount || 0),
+            0
+          )
+          setChatUnread(count)
+        }
+      } catch (e) {
+        console.error("Failed to load chat unread count", e)
+      }
+    }
+    loadUnread()
+    const interval = setInterval(loadUnread, 15000)
+    return () => clearInterval(interval)
+  }, [user?.uid, messengerOpen])
 
   if (!user || user.role !== "owner") {
     return null
@@ -466,6 +493,11 @@ export default function OwnerDashboard() {
   const handleCancelForm = () => {
     setShowAddForm(false)
     setEditingGround(null)
+  }
+
+  const handleMessagePlayer = (booking) => {
+    setMessengerBookingId(booking.bookingId || booking.id)
+    setMessengerOpen(true)
   }
 
   const selectedGround = selectedGroundForBookings
@@ -677,6 +709,7 @@ export default function OwnerDashboard() {
           groundName={selectedGround.name}
           bookings={groundBookings}
           onClose={() => setSelectedGroundForBookings(null)}
+          onMessagePlayer={handleMessagePlayer}
         />
       )}
 
@@ -706,6 +739,29 @@ export default function OwnerDashboard() {
 
       {showEditProfile && user && (
         <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
+      )}
+
+      {!messengerOpen && user && (
+        <MessengerLauncher
+          unreadCount={chatUnread}
+          onClick={() => {
+            setMessengerBookingId(null)
+            setMessengerOpen(true)
+          }}
+        />
+      )}
+
+      {user && (
+        <MessengerWindow
+          isOpen={messengerOpen}
+          onClose={() => {
+            setMessengerOpen(false)
+            setMessengerBookingId(null)
+          }}
+          userId={user.uid}
+          userRole="owner"
+          activeBookingId={messengerBookingId}
+        />
       )}
     </div>
   )

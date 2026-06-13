@@ -12,7 +12,34 @@ import {
   Building2,
   TrendingUp,
   AlertCircle,
+  LayoutDashboard,
 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { cn } from "@/lib/utils";
+
+function OverviewStatCard({ title, value, subtitle, icon: Icon, accentClass, borderClass, gradientClass }) {
+  return (
+    <Card
+      className={cn(
+        "overflow-hidden border-l-4 bg-white shadow-sm transition-all duration-200 hover:shadow-md",
+        borderClass
+      )}
+    >
+      <CardHeader className={cn("space-y-0 px-4 py-3 pb-2", gradientClass)}>
+        <CardTitle
+          className={cn("flex items-center gap-2 text-sm font-semibold", accentClass)}
+        >
+          <Icon className="size-4 shrink-0" aria-hidden />
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="px-4 pb-4 pt-0">
+        <div className="text-2xl font-bold text-navy lg:text-3xl">{value}</div>
+        <p className="mt-1 text-xs font-medium text-gray-600">{subtitle}</p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export function AdminStatistics() {
   const [stats, setStats] = useState({
@@ -51,151 +78,105 @@ export function AdminStatistics() {
 
   return (
     <div>
-      <h1 className="text-4xl font-bold text-navy mb-2">Dashboard Overview</h1>
-      <p className="text-gray-600 mb-8 font-medium">
-        Monitor and manage all platform activities
-      </p>
+      <AdminPageHeader
+        title="Dashboard Overview"
+        description="Monitor and manage all platform activities."
+        icon={LayoutDashboard}
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        {/* Pending Grounds Card */}
-        <Card className="border-l-4 border-orange hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-orange/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-orange font-bold text-lg">
-              <AlertCircle size={22} />
-              Pending Grounds
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-5xl font-bold text-navy">
-              {stats.pendingGrounds}
-            </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
-              Awaiting verification
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Total Owners Card */}
-        <Card className="border-l-4 border-blue-500 hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-blue-500/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-blue-600 font-bold text-lg">
-              <Building2 size={22} />
-              Total Owners
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-5xl font-bold text-navy">
-              {stats.totalOwners}
-            </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
-              Registered owners
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Total Players Card */}
-        <Card className="border-l-4 border-green-500 hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-green-500/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-green-600 font-bold text-lg">
-              <Users size={22} />
-              Total Players
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-5xl font-bold text-navy">
-              {stats.totalPlayers}
-            </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
-              Active players
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Verified Grounds Card */}
-        <Card className="border-l-4 border-green-500 hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-green-500/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-green-600 font-bold text-lg">
-              <Building2 size={22} />
-              Verified Grounds
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-5xl font-bold text-navy">
-              {stats.verifiedGrounds}
-            </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
-              Active on platform
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Total Bookings Card */}
-        <Card className="border-l-4 border-blue-500 hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-blue-500/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-blue-600 font-bold text-lg">
-              <TrendingUp size={22} />
-              Total Bookings
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-5xl font-bold text-navy">
-              {stats.totalBookings}
-            </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
-              All-time bookings
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Total Revenue Card */}
-        <Card className="border-l-4 border-orange hover:shadow-xl transition-all bg-white">
-          <CardHeader className="pb-4 bg-gradient-to-r from-orange/5 to-transparent">
-            <CardTitle className="flex items-center gap-2 text-orange font-bold text-lg">
-              <TrendingUp size={22} />
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:mb-8 lg:grid-cols-3 lg:gap-5">
+        <OverviewStatCard
+          title="Pending Grounds"
+          value={stats.pendingGrounds}
+          subtitle="Awaiting verification"
+          icon={AlertCircle}
+          accentClass="text-orange"
+          borderClass="border-orange"
+          gradientClass="bg-gradient-to-r from-orange/5 to-transparent"
+        />
+        <OverviewStatCard
+          title="Total Owners"
+          value={stats.totalOwners}
+          subtitle="Registered owners"
+          icon={Building2}
+          accentClass="text-blue-600"
+          borderClass="border-blue-500"
+          gradientClass="bg-gradient-to-r from-blue-500/5 to-transparent"
+        />
+        <OverviewStatCard
+          title="Total Players"
+          value={stats.totalPlayers}
+          subtitle="Active players"
+          icon={Users}
+          accentClass="text-green-600"
+          borderClass="border-green-500"
+          gradientClass="bg-gradient-to-r from-green-500/5 to-transparent"
+        />
+        <OverviewStatCard
+          title="Verified Grounds"
+          value={stats.verifiedGrounds}
+          subtitle="Active on platform"
+          icon={Building2}
+          accentClass="text-green-600"
+          borderClass="border-green-500"
+          gradientClass="bg-gradient-to-r from-green-500/5 to-transparent"
+        />
+        <OverviewStatCard
+          title="Total Bookings"
+          value={stats.totalBookings}
+          subtitle="All-time bookings"
+          icon={TrendingUp}
+          accentClass="text-blue-600"
+          borderClass="border-blue-500"
+          gradientClass="bg-gradient-to-r from-blue-500/5 to-transparent"
+        />
+        <Card className="overflow-hidden border-l-4 border-orange bg-white shadow-sm transition-all duration-200 hover:shadow-md">
+          <CardHeader className="space-y-0 bg-gradient-to-r from-orange/5 to-transparent px-4 py-3 pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-orange">
+              <TrendingUp className="size-4 shrink-0" aria-hidden />
               Total Revenue
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-4">
-            <div className="text-3xl font-bold text-navy">
+          <CardContent className="px-4 pb-4 pt-0">
+            <div className="text-xl font-bold text-navy lg:text-2xl">
               {formatPKR(stats.totalRevenue)}
             </div>
-            <p className="text-sm text-gray-600 mt-3 font-medium">
+            <p className="mt-1 text-xs font-medium text-gray-600">
               Gross booking volume
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Activity Summary */}
-      <Card className="border-0 shadow-md">
-        <CardHeader className="pb-4 border-b border-gray-200">
-          <CardTitle className="text-xl font-bold text-navy">
+      <Card className="overflow-hidden border-gray-200/80 bg-white shadow-sm">
+        <CardHeader className="border-b border-gray-100 px-4 py-3 pb-3 lg:px-6 lg:pb-4">
+          <CardTitle className="text-sm font-semibold text-navy lg:text-base">
             Recent Activity Summary
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-6">
-          <div className="space-y-3">
-            <div className="flex justify-between items-center p-5 bg-orange/5 border border-orange/20 rounded-lg hover:bg-orange/10 transition-colors">
-              <span className="text-navy font-semibold">
+        <CardContent className="px-4 py-4 lg:px-6 lg:pt-5">
+          <div className="space-y-2.5 lg:space-y-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-orange/20 bg-orange/5 p-3 transition-colors hover:bg-orange/10 lg:p-4">
+              <span className="text-sm font-semibold text-navy lg:text-base">
                 New bookings today
               </span>
-              <span className="text-orange font-bold text-2xl">
+              <span className="text-xl font-bold text-orange lg:text-2xl">
                 {stats.newBookingsToday}
               </span>
             </div>
-            <div className="flex justify-between items-center p-5 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
-              <span className="text-navy font-semibold">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 transition-colors hover:bg-red-100/80 lg:p-4">
+              <span className="text-sm font-semibold text-navy lg:text-base">
                 Grounds pending approval
               </span>
-              <span className="text-red-600 font-bold text-2xl">
+              <span className="text-xl font-bold text-red-600 lg:text-2xl">
                 {stats.pendingGrounds}
               </span>
             </div>
-            <div className="flex justify-between items-center p-5 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
-              <span className="text-navy font-semibold">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-3 transition-colors hover:bg-green-100/80 lg:p-4">
+              <span className="text-sm font-semibold text-navy lg:text-base">
                 Active users (last 7 days)
               </span>
-              <span className="text-green-600 font-bold text-2xl">
+              <span className="text-xl font-bold text-green-600 lg:text-2xl">
                 {stats.activeUsersRecent}
               </span>
             </div>
@@ -205,4 +186,3 @@ export function AdminStatistics() {
     </div>
   );
 }
-

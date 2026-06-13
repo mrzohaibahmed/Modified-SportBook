@@ -24,6 +24,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { motion } from "framer-motion";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { TrendingUp } from "lucide-react";
+import { formatPKR } from "@/lib/currency";
 
 /**
  * @typedef {Object} RevenueData
@@ -149,6 +152,12 @@ export function RevenueAnalytics() {
       initial="hidden"
       animate="show"
     >
+      <AdminPageHeader
+        title="Revenue & Analytics"
+        description="Track platform revenue, commission earnings, and booking trends over time."
+        icon={TrendingUp}
+      />
+
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -157,8 +166,8 @@ export function RevenueAnalytics() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              PKR {(totalRevenue / 100000).toFixed(1)}L
+            <div className="text-2xl font-bold text-navy">
+              {formatPKR(totalRevenue)}
             </div>
             <p className="text-xs text-gray-500">All bookings combined</p>
           </CardContent>
@@ -166,12 +175,12 @@ export function RevenueAnalytics() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              System Commission
+              Platform Commission
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              PKR {(totalSystemCommission / 100000).toFixed(1)}L
+            <div className="text-2xl font-bold text-orange">
+              {formatPKR(totalSystemCommission)}
             </div>
             <p className="text-xs text-gray-500">
               {commissionPercentage}% of total revenue
@@ -181,12 +190,12 @@ export function RevenueAnalytics() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Owner Earnings
+              Owner Payouts
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              PKR {(totalOwnerEarnings / 100000).toFixed(1)}L
+            <div className="text-2xl font-bold text-accent-green">
+              {formatPKR(totalOwnerEarnings)}
             </div>
             <p className="text-xs text-gray-500">Distributed to owners</p>
           </CardContent>

@@ -1,299 +1,193 @@
 "use client"
 
-import { Card, CardContent } from "@/components/ui/card"
+import { useMemo, useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { formatPKR } from "@/lib/currency"
+import { AdminEmptyState } from "@/components/admin/admin-empty-state"
+import { DashboardSectionHeader } from "@/components/dashboard/dashboard-section-header"
+import { PlayerBookingCard } from "@/components/dashboard/player-booking-card"
+import { paginateItems, getVisiblePages } from "@/lib/admin-table-utils"
+import { cn } from "@/lib/utils"
+import { Calendar, ChevronLeft, ChevronRight, History } from "lucide-react"
 
-const MIN_CANCELLATION_NOTICE_HOURS = 2
+const PAST_BOOKINGS_PER_PAGE = 5
 
-export function MyBookings({ bookings, onCancelBooking, onLeaveReview }) {
-  const toLocalDateTime = (dateStr, timeStr) => {
-    const [year, month, day] = String(dateStr || "").split("-").map(Number)
-    const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
-    if (!year || !month || !day) return null
-    return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0)
-  }
+function PastBookingsPagination({
+  totalItems,
+  currentPage,
+  totalPages,
+  startIndex,
+  endIndex,
+  onPageChange,
+}) {
+  if (totalItems <= PAST_BOOKINGS_PER_PAGE) return null
 
-  const toMinutes = (timeStr) => {
-    const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
-    return (Number(hour) || 0) * 60 + (Number(minute) || 0)
-  }
-
-  const getEarliestStartTime = (booking) => {
-    const slots = Array.isArray(booking?.slots) && booking.slots.length > 0
-      ? booking.slots
-      : [{ startTime: booking?.startTime }]
-
-    return slots.reduce((earliest, slot) => {
-      const current = String(slot?.startTime || "00:00")
-      return toMinutes(current) < toMinutes(earliest) ? current : earliest
-    }, "23:59")
-  }
-
-  const canCancelBooking = (booking) => {
-    const earliestStartTime = getEarliestStartTime(booking)
-    const slotStart = toLocalDateTime(booking.date, earliestStartTime)
-    if (!slotStart) return false
-    const minimumNoticeMs = MIN_CANCELLATION_NOTICE_HOURS * 60 * 60 * 1000
-    return slotStart.getTime() - Date.now() >= minimumNoticeMs
-  }
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "confirmed":
-        return "bg-emerald-600 text-white"
-      case "pending":
-        return "bg-orange text-white"
-      case "cancelled":
-        return "bg-red-600 text-white"
-      case "completed":
-        return "bg-accent-blue text-white"
-      default:
-        return "bg-gray-500 text-white"
-    }
-  }
-
-  const upcomingBookings = bookings.filter(
-    (b) => b.status === "confirmed" || b.status === "pending"
-  )
-  const pastBookings = bookings.filter(
-    (b) => b.status === "completed" || b.status === "cancelled"
-  )
+  const visiblePages = getVisiblePages(currentPage, totalPages)
 
   return (
-    <div className="space-y-8">
-      {/* Upcoming Bookings */}
-      <div>
-        <h2 className="text-2xl font-bold text-navy mb-6">Upcoming Bookings</h2>
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200/80 bg-white px-4 py-4 shadow-sm sm:flex-row sm:justify-between">
+      <p className="text-sm text-gray-600">
+        Showing <span className="font-semibold text-navy">{startIndex}–{endIndex}</span> of{" "}
+        <span className="font-semibold text-navy">{totalItems}</span> past bookings
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={currentPage <= 1}
+          onClick={() => onPageChange(currentPage - 1)}
+          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="size-4" />
+          <span className="hidden sm:inline">Previous</span>
+        </Button>
+        {visiblePages.map((page, index) =>
+          page === "ellipsis" ? (
+            <span key={`ellipsis-${index}`} className="px-1.5 text-sm text-gray-400">
+              …
+            </span>
+          ) : (
+            <Button
+              key={page}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onPageChange(page)}
+              className={cn(
+                "h-9 min-w-9 px-3",
+                page === currentPage
+                  ? "border-orange bg-orange text-white hover:bg-orange hover:text-white"
+                  : "border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5"
+              )}
+              aria-label={`Page ${page}`}
+              aria-current={page === currentPage ? "page" : undefined}
+            >
+              {page}
+            </Button>
+          )
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={currentPage >= totalPages}
+          onClick={() => onPageChange(currentPage + 1)}
+          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          aria-label="Next page"
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function MyBookings({ bookings, onCancelBooking, onLeaveReview, onMessageOwner }) {
+  const [pastPage, setPastPage] = useState(1)
+
+  const upcomingBookings = useMemo(
+    () =>
+      bookings.filter((b) => b.status === "confirmed" || b.status === "pending"),
+    [bookings]
+  )
+
+  const pastBookings = useMemo(
+    () =>
+      [...bookings]
+        .filter((b) => b.status === "completed" || b.status === "cancelled")
+        .sort((a, b) => {
+          const byDate = String(b.date || "").localeCompare(String(a.date || ""))
+          if (byDate !== 0) return byDate
+          return String(b.id || "").localeCompare(String(a.id || ""))
+        }),
+    [bookings]
+  )
+
+  const pastPagination = useMemo(
+    () => paginateItems(pastBookings, pastPage, PAST_BOOKINGS_PER_PAGE),
+    [pastBookings, pastPage]
+  )
+
+  useEffect(() => {
+    setPastPage(1)
+  }, [pastBookings.length])
+
+  return (
+    <div className="space-y-10">
+      <section>
+        <DashboardSectionHeader
+          title="Upcoming Bookings"
+          description="Your confirmed and pending reservations at a glance."
+        />
+
         {upcomingBookings.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <div className="text-gray-500 mb-4">
-                <svg
-                  className="w-12 h-12 mx-auto mb-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1}
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                No upcoming bookings
-              </h3>
-              <p className="text-gray-500">
-                Book a ground to see your reservations here
-              </p>
-            </CardContent>
-          </Card>
+          <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-sm">
+            <AdminEmptyState
+              icon={Calendar}
+              title="No upcoming bookings"
+              description="Book a ground to see your reservations here."
+            />
+          </div>
         ) : (
           <div className="space-y-4">
             {upcomingBookings.map((booking) => (
-              <Card key={booking.id} className="border-l-4 border-l-orange">
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4">
-                    <img
-                      src={booking.groundImage || "/placeholder.svg"}
-                      alt={booking.groundName}
-                      className="w-20 h-20 object-cover rounded-lg"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <h3 className="text-lg font-semibold text-navy">
-                            {booking.groundName}
-                          </h3>
-                          <Badge className={getStatusColor(booking.status)}>
-                            {booking.status.charAt(0).toUpperCase() +
-                              booking.status.slice(1)}
-                          </Badge>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-semibold text-orange">
-                            {formatPKR(booking.totalPrice)}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-sm text-gray-600 mb-3">
-                        <span className="font-medium">Date:</span> {new Date(booking.date).toLocaleDateString()}
-                      </div>
-                      
-                      {/* Display all slots if booking has multiple slots */}
-                      {booking.slotCount > 1 ? (
-                        <div className="mb-3">
-                          <p className="font-medium text-sm text-gray-700 mb-2">
-                            {booking.slotCount} Time Slots:
-                          </p>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {booking.slots?.map((slot, idx) => (
-                              <div key={idx} className="text-xs bg-gray-50 p-2 rounded">
-                                <span className="font-medium">Slot {idx + 1}:</span> {slot.startTime} - {slot.endTime} 
-                                <span className="ml-2">Court {slot.court}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm mb-4">
-                          <div>
-                            <span className="font-medium">Time:</span>
-                            <p>{booking.slots?.[0]?.startTime || booking.startTime} - {booking.slots?.[0]?.endTime || booking.endTime}</p>
-                          </div>
-                          <div>
-                            <span className="font-medium">Court:</span>
-                            <p>Court {booking.slots?.[0]?.court || booking.court}</p>
-                          </div>
-                        </div>
-                      )}
-                      
-                      <div className="flex gap-2">
-                        {booking.status === "confirmed" && canCancelBooking(booking) && (
-                          <Button
-                            onClick={() => onCancelBooking(booking.id)}
-                            variant="outline"
-                            size="sm"
-                            className="text-red-600 border-red-600 hover:bg-red-600 hover:text-white"
-                          >
-                            Cancel
-                          </Button>
-                        )}
-                        {booking.status === "confirmed" && !canCancelBooking(booking) && (
-                          <p className="text-xs text-red-600">
-                            Cancellation is only allowed at least 2 hours before the selected slot time.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <PlayerBookingCard
+                key={booking.id}
+                booking={booking}
+                variant="upcoming"
+                onCancelBooking={onCancelBooking}
+                onLeaveReview={onLeaveReview}
+                onMessageOwner={onMessageOwner}
+              />
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Past Bookings */}
-      <div>
-        <h2 className="text-2xl font-bold text-navy mb-6">Past Bookings</h2>
+      <section>
+        <DashboardSectionHeader
+          title="Past Bookings"
+          description={
+            pastBookings.length > PAST_BOOKINGS_PER_PAGE
+              ? `Showing ${PAST_BOOKINGS_PER_PAGE} bookings per page, newest first.`
+              : "Completed and cancelled bookings from your history."
+          }
+        />
+
         {pastBookings.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <div className="text-gray-500 mb-4">
-                <svg
-                  className="w-12 h-12 mx-auto mb-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                No past bookings
-              </h3>
-              <p className="text-gray-500">
-                Your booking history will appear here
-              </p>
-            </CardContent>
-          </Card>
+          <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-sm">
+            <AdminEmptyState
+              icon={History}
+              title="No past bookings"
+              description="Your booking history will appear here."
+            />
+          </div>
         ) : (
           <div className="space-y-4">
-            {pastBookings.map((booking) => (
-              <Card key={booking.id} className="border-l-4 border-l-gray-300">
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4">
-                    <img
-                      src={booking.groundImage || "/placeholder.svg"}
-                      alt={booking.groundName}
-                      className="w-20 h-20 object-cover rounded-lg opacity-75"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <h3 className="text-lg font-semibold text-navy">
-                            {booking.groundName}
-                          </h3>
-                          <Badge className={getStatusColor(booking.status)}>
-                            {booking.status.charAt(0).toUpperCase() +
-                              booking.status.slice(1)}
-                          </Badge>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-semibold text-gray-600">
-                            {formatPKR(booking.totalPrice)}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-sm text-gray-600 mb-3">
-                        <span className="font-medium">Date:</span> {new Date(booking.date).toLocaleDateString()}
-                      </div>
-                      
-                      {/* Display all slots if booking has multiple slots */}
-                      {booking.slotCount > 1 ? (
-                        <div className="mb-3">
-                          <p className="font-medium text-sm text-gray-700 mb-2">
-                            {booking.slotCount} Time Slots:
-                          </p>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {booking.slots?.map((slot, idx) => (
-                              <div key={idx} className="text-xs bg-gray-50 p-2 rounded">
-                                <span className="font-medium">Slot {idx + 1}:</span> {slot.startTime} - {slot.endTime} 
-                                <span className="ml-2">Court {slot.court}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm mb-4">
-                          <div>
-                            <span className="font-medium">Time:</span>
-                            <p>{booking.slots?.[0]?.startTime || booking.startTime} - {booking.slots?.[0]?.endTime || booking.endTime}</p>
-                          </div>
-                          <div>
-                            <span className="font-medium">Court:</span>
-                            <p>Court {booking.slots?.[0]?.court || booking.court}</p>
-                          </div>
-                        </div>
-                      )}
-                      
-                      <div className="flex gap-2">
-                        {booking.status === "completed" &&
-                          booking.canReview && (
-                            <Button
-                              onClick={() =>
-                                onLeaveReview(
-                                  booking.id,
-                                  booking.groundId,
-                                  booking.groundName
-                                )
-                              }
-                              variant="outline"
-                              size="sm"
-                              className="text-accent-blue border-accent-blue hover:bg-accent-blue hover:text-white"
-                            >
-                              Leave Review
-                            </Button>
-                          )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+            {pastPagination.paginatedItems.map((booking) => (
+              <PlayerBookingCard
+                key={booking.id}
+                booking={booking}
+                variant="past"
+                onCancelBooking={onCancelBooking}
+                onLeaveReview={onLeaveReview}
+                onMessageOwner={onMessageOwner}
+              />
             ))}
+
+            <PastBookingsPagination
+              totalItems={pastPagination.totalItems}
+              currentPage={pastPagination.currentPage}
+              totalPages={pastPagination.totalPages}
+              startIndex={pastPagination.startIndex}
+              endIndex={pastPagination.endIndex}
+              onPageChange={setPastPage}
+            />
           </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }

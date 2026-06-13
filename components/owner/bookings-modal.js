@@ -3,12 +3,21 @@
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { showError, showSuccess } from "@/lib/toast"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { formatPKR } from "@/lib/currency"
+import { AdminEmptyState } from "@/components/admin/admin-empty-state"
+import { OwnerBlockedSlotCard, OwnerBookingCard } from "@/components/dashboard/owner-booking-card"
+import { ReviewCard } from "@/components/dashboard/review-card"
+import { CalendarCheck, CalendarX, MessageSquare, X } from "lucide-react"
+import { cn } from "@/lib/utils"
 
-export function BookingsModal({ groundId, groundName, bookings, onClose }) {
+const TABS = [
+  { id: "bookings", label: "Bookings" },
+  { id: "blocks", label: "Blocked Slots" },
+  { id: "feedback", label: "Feedback" },
+]
+
+export function BookingsModal({ groundId, groundName, bookings, onClose, onMessagePlayer }) {
   const [timeBlocks, setTimeBlocks] = useState([])
   const [reviews, setReviews] = useState([])
   const [reviewsLoading, setReviewsLoading] = useState(false)
@@ -44,7 +53,6 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
     return endAt.getTime() > Date.now()
   }
 
-  // Fetch time blocks for this ground
   useEffect(() => {
     const fetchTimeBlocks = async () => {
       try {
@@ -54,16 +62,15 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
           setTimeBlocks((Array.isArray(blocks) ? blocks : []).filter(isUpcomingBlock))
         }
       } catch (error) {
-        console.error('Failed to fetch time blocks:', error)
+        console.error("Failed to fetch time blocks:", error)
       }
     }
-    
+
     if (groundId) {
       fetchTimeBlocks()
     }
   }, [groundId])
 
-  // Fetch reviews when modal opens (so Feedback count is ready)
   useEffect(() => {
     const fetchReviews = async () => {
       if (!groundId) return
@@ -82,21 +89,15 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
     }
     fetchReviews()
   }, [groundId])
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "confirmed":
-        return "bg-accent-green text-white"
-      case "pending":
-        return "bg-orange text-white"
-      case "cancelled":
-        return "bg-red-600 text-white"
-      default:
-        return "bg-gray-500 text-white"
-    }
+
+  const tabCounts = {
+    bookings: bookings.length,
+    blocks: timeBlocks.length,
+    feedback: reviewsLoading ? "…" : reviews.length,
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 backdrop-blur-[2px] sm:items-center">
       <ConfirmDialog
         open={unblockDialog.open}
         onOpenChange={(open) => setUnblockDialog((s) => ({ ...s, open }))}
@@ -106,173 +107,101 @@ export function BookingsModal({ groundId, groundName, bookings, onClose }) {
         confirmVariantClassName="bg-emerald-600 hover:bg-emerald-700 text-white"
         onConfirm={confirmUnblock}
       />
-      <Card className="w-[95%] sm:w-full max-w-full sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-        <CardHeader className="bg-navy text-white rounded-t-lg">
-          <div className="flex items-center justify-between">
-            <CardTitle>Bookings & Blocks - {groundName}</CardTitle>
-            <Button onClick={onClose} variant="ghost" size="sm" className="text-white hover:bg-white/20">
-              ✕
+
+      <Card className="my-auto flex w-[95%] max-w-4xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-0 py-0 shadow-2xl sm:w-full">
+        <CardHeader className="shrink-0 space-y-4 rounded-t-2xl border-b border-white/10 bg-navy px-4 py-4 text-white sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle className="text-lg font-bold sm:text-xl">
+                Bookings & Blocks
+              </CardTitle>
+              <p className="mt-1 truncate text-sm text-white/75">{groundName}</p>
+            </div>
+            <Button
+              onClick={onClose}
+              variant="ghost"
+              size="sm"
+              className="shrink-0 text-white hover:bg-white/15 hover:text-white"
+              aria-label="Close"
+            >
+              <X className="size-5" />
             </Button>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 mt-4 flex-wrap">
-            <Button
-              variant={activeTab === "bookings" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("bookings")}
-              className={activeTab === "bookings" ? "bg-orange hover:bg-orange/90" : "bg-transparent border-white text-white hover:bg-white/20"}
-            >
-              Bookings ({bookings.length})
-            </Button>
-            <Button
-              variant={activeTab === "blocks" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("blocks")}
-              className={activeTab === "blocks" ? "bg-orange hover:bg-orange/90" : "bg-transparent border-white text-white hover:bg-white/20"}
-            >
-              Blocked Slots ({timeBlocks.length})
-            </Button>
-            <Button
-              variant={activeTab === "feedback" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("feedback")}
-              className={activeTab === "feedback" ? "bg-orange hover:bg-orange/90" : "bg-transparent border-white text-white hover:bg-white/20"}
-            >
-              Feedback ({reviewsLoading ? "…" : reviews.length})
-            </Button>
+
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((tab) => (
+              <Button
+                key={tab.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "h-9 rounded-full border px-4 text-sm font-medium transition-colors",
+                  activeTab === tab.id
+                    ? "border-orange bg-orange text-white hover:bg-orange/90 hover:text-white"
+                    : "border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                )}
+              >
+                {tab.label} ({tabCounts[tab.id]})
+              </Button>
+            ))}
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6 overflow-y-auto">
+
+        <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
           {activeTab === "bookings" ? (
             bookings.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <p>No bookings found for this ground.</p>
-              </div>
+              <AdminEmptyState
+                icon={CalendarCheck}
+                title="No bookings found"
+                description="Bookings for this ground will appear here once players reserve slots."
+              />
             ) : (
               <div className="space-y-4">
                 {bookings.map((booking) => (
-                  <Card key={booking.id} className="border-l-4 border-l-orange">
-                    <CardContent className="p-4">
-                      <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-3">
-                            <h4 className="font-semibold text-navy">{booking.playerName}</h4>
-                            <Badge className={getStatusColor(booking.status)}>
-                              {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                            </Badge>
-                          </div>
-                          <p className="text-sm text-gray-600">{booking.playerEmail}</p>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                            <div>
-                              <span className="font-medium">Date:</span>
-                              <p>{new Date(booking.date).toLocaleDateString()}</p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Time:</span>
-                              <p>
-                                {booking.startTime} - {booking.endTime}
-                              </p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Court:</span>
-                              <p>Court {booking.court}</p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Total:</span>
-                              <p className="text-orange font-semibold">{formatPKR(booking.totalPrice)}</p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <OwnerBookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onMessagePlayer={onMessagePlayer}
+                  />
                 ))}
               </div>
             )
           ) : activeTab === "feedback" ? (
             reviewsLoading ? (
-              <div className="text-center py-8 text-gray-500">
-                <p>Loading feedback...</p>
+              <div className="flex items-center justify-center py-12 text-sm text-gray-500">
+                Loading feedback...
               </div>
             ) : reviews.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <p>No reviews yet for this ground.</p>
-              </div>
+              <AdminEmptyState
+                icon={MessageSquare}
+                title="No reviews yet"
+                description="Player feedback will appear here after completed bookings."
+              />
             ) : (
               <div className="space-y-4">
-                {reviews.map((r) => (
-                  <Card key={r._id} className="border-l-4 border-l-yellow-400">
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-semibold text-navy">{r.playerName || "Anonymous"}</span>
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: r.rating }, (_, i) => (
-                            <span key={i} className="text-yellow-500 text-lg">★</span>
-                          ))}
-                          <span className="text-sm text-gray-600 ml-1">{r.rating}/5</span>
-                        </div>
-                      </div>
-                      {r.comment && <p className="text-sm text-gray-700 mb-2">{r.comment}</p>}
-                      <p className="text-xs text-gray-500">
-                        {new Date(r.createdAt).toLocaleDateString()}
-                      </p>
-                    </CardContent>
-                  </Card>
+                {reviews.map((review) => (
+                  <ReviewCard key={review._id} review={review} />
                 ))}
               </div>
             )
+          ) : timeBlocks.length === 0 ? (
+            <AdminEmptyState
+              icon={CalendarX}
+              title="No blocked slots"
+              description="Blocked time slots for this ground will be listed here."
+            />
           ) : (
-            timeBlocks.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <p>No blocked time slots for this ground.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {timeBlocks.map((block) => (
-                  <Card key={block._id} className="border-l-4 border-l-red-500">
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-2 flex-1">
-                          <div className="flex items-center gap-3">
-                            <h4 className="font-semibold text-navy">Blocked Slot</h4>
-                            <Badge className="bg-red-600 text-white">
-                              Blocked
-                            </Badge>
-                          </div>
-                          <p className="text-sm text-gray-600">{block.reason}</p>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                            <div>
-                              <span className="font-medium">Date:</span>
-                              <p>{block.date ? new Date(block.date + 'T00:00:00').toLocaleDateString() : 'N/A'}</p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Time:</span>
-                              <p>
-                                {block.startTime} - {block.endTime}
-                              </p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Court:</span>
-                              <p>Court {block.court}</p>
-                            </div>
-                            <div>
-                              <span className="font-medium">Created:</span>
-                              <p>{new Date(block.createdAt).toLocaleDateString()}</p>
-                            </div>
-                          </div>
-                        </div>
-                        <Button
-                          onClick={() => setUnblockDialog({ open: true, block })}
-                          variant="outline"
-                          className="w-auto sm:w-auto self-start sm:ml-4 border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
-                        >
-                          Unblock
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )
+            <div className="space-y-4">
+              {timeBlocks.map((block) => (
+                <OwnerBlockedSlotCard
+                  key={block._id}
+                  block={block}
+                  onUnblock={(item) => setUnblockDialog({ open: true, block: item })}
+                />
+              ))}
+            </div>
           )}
         </CardContent>
       </Card>

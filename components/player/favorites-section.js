@@ -1,11 +1,16 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState } from "react"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { formatPKR } from "@/lib/currency"
+import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
+import { GroundListingCard } from "@/components/ground/ground-listing-card"
+import { cn } from "@/lib/utils"
 
 export function FavoritesSection({ favoriteGrounds, onBookGround, onRemoveFavorite }) {
+  const [selectedGround, setSelectedGround] = useState(null)
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false)
+
   return (
     <div className="space-y-6">
       <div>
@@ -38,57 +43,58 @@ export function FavoritesSection({ favoriteGrounds, onBookGround, onRemoveFavori
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {favoriteGrounds.map((ground) => (
-            <Card
-              key={ground.id}
-              className="overflow-hidden hover:shadow-xl transition-shadow duration-300"
-            >
-              <div className="relative">
-                <img
-                  src={ground.images[0] || "/placeholder.svg"}
-                  alt={ground.name}
-                  className="w-full h-48 object-cover"
-                />
-                <Badge className="absolute top-3 left-3 bg-orange text-white">
-                  {ground.sportType}
-                </Badge>
-                <Button
-                  onClick={() => onRemoveFavorite(ground.id)}
-                  variant="ghost"
-                  size="sm"
-                  className="absolute top-3 right-3 text-red-500 hover:bg-white/20"
-                >
-                  ❤️
-                </Button>
-              </div>
-              <CardHeader>
-                <CardTitle className="text-navy">{ground.name}</CardTitle>
-                <div className="flex items-center justify-between text-sm text-gray-600">
-                  <span>📍 {ground.address.split(",")[0]}</span>
-                  <span>⭐ {ground.rating}</span>
+        <>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {favoriteGrounds.map((ground) => (
+              <GroundListingCard
+                key={ground.id}
+                ground={ground}
+                topRight={
+                  <Button
+                    onClick={() => onRemoveFavorite(ground.id)}
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "absolute right-3 top-3 size-9 rounded-full p-0 backdrop-blur-sm",
+                      "bg-white/90 text-red-500 hover:bg-white hover:text-red-500"
+                    )}
+                  >
+                    ❤️
+                  </Button>
+                }
+              >
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      setSelectedGround(ground)
+                      setIsGalleryOpen(true)
+                    }}
+                    variant="outline"
+                    className="flex-1 border-navy text-navy hover:bg-navy/10"
+                  >
+                    View Ground
+                  </Button>
+                  <Button
+                    onClick={() => onBookGround(ground.id)}
+                    className="flex-1 bg-navy hover:bg-navy/90 text-white"
+                  >
+                    Book Now
+                  </Button>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600 mb-4 line-clamp-2">
-                  {ground.description}
-                </p>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-lg font-semibold text-orange">
-                    {formatPKR(ground.price)}/hour
-                  </span>
-                  <span className="text-sm text-gray-600">{ground.courts} courts</span>
-                </div>
-                <Button
-                  onClick={() => onBookGround(ground.id)}
-                  className="w-full bg-navy hover:bg-navy/90 text-white"
-                >
-                  Book Now
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </GroundListingCard>
+            ))}
+          </div>
+
+          <GroundGalleryModal
+            ground={selectedGround}
+            isOpen={isGalleryOpen}
+            onClose={() => {
+              setIsGalleryOpen(false)
+              setSelectedGround(null)
+            }}
+            onBookNow={onBookGround}
+          />
+        </>
       )}
     </div>
   )

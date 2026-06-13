@@ -9,8 +9,10 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye, Check, X, AlertCircle, FileText } from "lucide-react";
+import { Eye, Check, X, FileText } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 
 function isDisplayableImage(src) {
   return (
@@ -187,18 +189,20 @@ export function PendingGrounds() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold text-navy mb-8">
-        Pending Grounds Verification
-      </h1>
+      <AdminPageHeader
+        title="Pending Grounds Verification"
+        description="Review submitted grounds, verify documents, and approve or reject listings."
+        icon={Eye}
+      />
 
-      <div className="grid gap-6">
+      <div className="grid gap-5">
         {pendingGrounds.length > 0 ? (
           pendingGrounds.map((ground) => (
             <Card
               key={ground.id}
-              className="hover:shadow-lg transition-shadow border-orange/20"
+              className="overflow-hidden border-gray-200/80 bg-white shadow-sm transition-all duration-200 hover:border-orange/25 hover:shadow-md"
             >
-              <CardContent className="p-6">
+              <CardContent className="p-5 sm:p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h3 className="text-xl font-bold text-navy mb-2">
@@ -231,7 +235,7 @@ export function PendingGrounds() {
                   <Badge className="bg-orange text-white">Pending</Badge>
                 </div>
 
-                <div className="bg-muted-gray p-4 rounded-lg mb-4">
+                <div className="mb-4 rounded-xl border border-gray-100 bg-muted-gray/50 p-4">
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <p className="text-gray-600">Owner Name</p>
@@ -303,10 +307,13 @@ export function PendingGrounds() {
             </Card>
           ))
         ) : (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <AlertCircle size={32} className="mx-auto text-gray-400 mb-3" />
-              <p className="text-gray-600">No pending grounds to verify</p>
+          <Card className="overflow-hidden border-gray-200/80 bg-white shadow-sm">
+            <CardContent className="p-0">
+              <AdminEmptyState
+                icon={Check}
+                title="No pending grounds to verify"
+                description="All submitted grounds have been reviewed. New submissions will appear here."
+              />
             </CardContent>
           </Card>
         )}
@@ -314,8 +321,8 @@ export function PendingGrounds() {
 
       {/* Ground Details Modal */}
       {showDetails && selectedGround && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <Card className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 p-4 backdrop-blur-[2px]">
+          <Card className="max-h-[90vh] w-full max-w-2xl overflow-y-auto border-gray-200/80 shadow-2xl">
             <CardHeader>
               <CardTitle>{selectedGround.name}</CardTitle>
             </CardHeader>

@@ -10,8 +10,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MapSelectorModal } from "@/components/map/MapSelectorModal"
 import { MapPin, Upload, X, FileText } from "lucide-react"
 import { showWarning } from "@/lib/toast"
+import { cn } from "@/lib/utils"
 
 const MAX_DOC_SIZE = 2 * 1024 * 1024 // 2 MB
+
+const formFieldClass =
+  "h-10 rounded-md border border-gray-200 bg-white px-3 text-sm text-navy shadow-sm transition-[border-color,box-shadow] duration-200 placeholder:text-gray-400 focus-visible:border-orange focus-visible:ring-2 focus-visible:ring-orange/25 focus-visible:outline-none"
+
+const formLabelClass = "text-xs font-medium text-gray-600 sm:text-sm"
+
+function FormSection({ title, children, className }) {
+  return (
+    <div className={cn("space-y-3", className)}>
+      {title && (
+        <p className="border-b border-gray-100 pb-1.5 text-xs font-semibold uppercase tracking-wide text-navy/70">
+          {title}
+        </p>
+      )}
+      {children}
+    </div>
+  )
+}
 
 const GEOAPIFY_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY
 const LAHORE_LAT_MIN = 31.15
@@ -258,248 +277,247 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
       <img
         src={dataUrl}
         alt={label}
-        className="h-40 w-full rounded-lg border object-cover"
+        className="h-32 w-full rounded-lg border object-cover"
       />
     )
   }
 
   return (
     <>
-      <Card className="max-w-2xl mx-auto">
-        <CardHeader className="bg-navy text-white rounded-t-lg">
-          <CardTitle className="text-2xl">{initialData ? "Edit Ground" : "Add New Ground"}</CardTitle>
+      <Card className="mx-auto w-full max-w-2xl gap-0 overflow-hidden rounded-xl border border-gray-200/80 bg-white p-0 py-0 shadow-md">
+        <CardHeader className="rounded-t-xl bg-navy px-4 py-3 text-white">
+          <CardTitle className="text-lg font-semibold">
+            {initialData ? "Edit Ground" : "Add New Ground"}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="p-6">
+        <CardContent className="p-4 sm:p-5">
           <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="name">Ground Name</Label>
-            <Input
-              id="name"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              required
-              minLength={3}
-              maxLength={80}
-              className="mt-1"
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              required
-              minLength={10}
-              maxLength={1000}
-              className="mt-1"
-              rows={3}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="address">Address</Label>
-            <div className="mt-1 flex gap-2 items-stretch">
-              <div className="flex-1">
+            <FormSection title="Basic Information">
+              <div className="space-y-1">
+                <Label htmlFor="name" className={formLabelClass}>Ground Name</Label>
                 <Input
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
-                  placeholder="Select location from map (or type address)"
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   required
                   minLength={3}
-                  maxLength={200}
-                  className="w-full"
+                  maxLength={80}
+                  className={formFieldClass}
                 />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="bg-transparent"
-                onClick={() => setIsMapModalOpen(true)}
-                title="Pick from map"
-              >
-                <MapPin />
-              </Button>
-            </div>
-            {isAddressResolving && (
-              <p className="mt-1 text-xs text-gray-500">Matching address and filling coordinates...</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="price">Price per Hour (PKR)</Label>
-              <Input
-                id="price"
-                type="number"
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                required
-                className="mt-1"
-                min="1"
-                max="1000000"
-                step="1"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="courts">Number of Courts</Label>
-              <Select value={formData.courts} onValueChange={(value) => setFormData({ ...formData, courts: value })}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select courts" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">1 Court</SelectItem>
-                  <SelectItem value="2">2 Courts</SelectItem>
-                  <SelectItem value="3">3 Courts</SelectItem>
-                  <SelectItem value="4">4 Courts</SelectItem>
-                  <SelectItem value="5">5 Courts</SelectItem>
-                  <SelectItem value="6">6 Courts</SelectItem>
-                  <SelectItem value="7">7 Courts</SelectItem>
-                  <SelectItem value="8">8 Courts</SelectItem>
-                  <SelectItem value="9">9 Courts</SelectItem>
-                  <SelectItem value="10">10 Courts</SelectItem>
-                  <SelectItem value="11">11 Courts</SelectItem>
-                  <SelectItem value="12">12 Courts</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="sportType">Sport Type</Label>
-            <Select
-              value={formData.sportType}
-              onValueChange={(value) => setFormData({ ...formData, sportType: value })}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Select sport type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Cricket">Cricket</SelectItem>
-                <SelectItem value="Football">Football</SelectItem>
-                <SelectItem value="Badminton">Badminton</SelectItem>
-                <SelectItem value="Tennis">Tennis</SelectItem>
-                <SelectItem value="Futsal">Futsal</SelectItem>
-                <SelectItem value="Padel">Padel</SelectItem>
-                <SelectItem value="Multi-Sport">Multi-Sport</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-4 rounded-lg border border-orange/20 bg-orange/5 p-4">
-            <div>
-              <p className="text-sm font-medium text-navy">Verification Documents</p>
-              <p className="text-xs text-gray-600 mt-1">
-                Required for new grounds. Upload clear copies of your business registration and a recent utility bill matching the ground location.
-              </p>
-            </div>
-
-            <div>
-              <Label>Business Registration Certificate</Label>
-              <input
-                ref={businessCertInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) =>
-                  handleDocumentUpload(e, "businessRegistrationCertificate", businessCertInputRef)
-                }
-              />
-              {formData.businessRegistrationCertificate ? (
-                <div className="relative mt-2">
-                  {renderDocumentPreview(
-                    formData.businessRegistrationCertificate,
-                    "Business Registration Certificate"
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      clearDocument("businessRegistrationCertificate", businessCertInputRef)
-                    }
-                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
-                    aria-label="Remove business registration certificate"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => businessCertInputRef.current?.click()}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
+              <div className="space-y-1">
+                <Label htmlFor="description" className={formLabelClass}>Description</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  required
+                  minLength={10}
+                  maxLength={1000}
+                  className={cn(formFieldClass, "min-h-[72px] resize-y py-2")}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sportType" className={formLabelClass}>Sport Type</Label>
+                <Select
+                  value={formData.sportType}
+                  onValueChange={(value) => setFormData({ ...formData, sportType: value })}
                 >
-                  <Upload size={16} />
-                  Upload Business Registration Certificate
-                </button>
-              )}
-            </div>
+                  <SelectTrigger className={formFieldClass}>
+                    <SelectValue placeholder="Select sport type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Cricket">Cricket</SelectItem>
+                    <SelectItem value="Football">Football</SelectItem>
+                    <SelectItem value="Badminton">Badminton</SelectItem>
+                    <SelectItem value="Tennis">Tennis</SelectItem>
+                    <SelectItem value="Futsal">Futsal</SelectItem>
+                    <SelectItem value="Padel">Padel</SelectItem>
+                    <SelectItem value="Multi-Sport">Multi-Sport</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </FormSection>
 
-            <div>
-              <Label>Recent Utility Bill (Location Proof)</Label>
-              <input
-                ref={utilityBillInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) => handleDocumentUpload(e, "utilityBillCopy", utilityBillInputRef)}
-              />
-              {formData.utilityBillCopy ? (
-                <div className="relative mt-2">
-                  {renderDocumentPreview(formData.utilityBillCopy, "Utility Bill")}
-                  <button
-                    type="button"
-                    onClick={() => clearDocument("utilityBillCopy", utilityBillInputRef)}
-                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
-                    aria-label="Remove utility bill"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => utilityBillInputRef.current?.click()}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
-                >
-                  <Upload size={16} />
-                  Upload Utility Bill Copy
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <Label>Ground Images</Label>
-            <div className="mt-2 space-y-2">
-              {formData.images.map((image, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <img
-                    src={image || "/placeholder.svg"}
-                    alt={`Ground ${index + 1}`}
-                    className="w-16 h-16 object-cover rounded"
+            <FormSection title="Location">
+              <div className="space-y-1">
+                <Label htmlFor="address" className={formLabelClass}>Address</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="address"
+                    value={formData.address}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                    placeholder="Select location from map (or type address)"
+                    required
+                    minLength={3}
+                    maxLength={200}
+                    className={cn(formFieldClass, "min-w-0 flex-1")}
                   />
-                  <span className="text-sm text-gray-600 flex-1">
-                    {image.startsWith("data:") ? `Image ${index + 1} (from device)` : image}
-                  </span>
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setFormData({
-                        ...formData,
-                        images: formData.images.filter((_, i) => i !== index),
-                      })
-                    }
+                    size="icon"
+                    className="shrink-0 border-navy text-navy hover:bg-navy/10"
+                    onClick={() => setIsMapModalOpen(true)}
+                    title="Pick from map"
                   >
-                    Remove
+                    <MapPin className="size-4" />
                   </Button>
                 </div>
-              ))}
+                {isAddressResolving && (
+                  <p className="text-xs text-gray-500">Matching address and filling coordinates...</p>
+                )}
+              </div>
+            </FormSection>
+
+            <FormSection title="Pricing & Capacity">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="price" className={formLabelClass}>Price per Hour (PKR)</Label>
+                  <Input
+                    id="price"
+                    type="number"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    required
+                    className={formFieldClass}
+                    min="1"
+                    max="1000000"
+                    step="1"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="courts" className={formLabelClass}>Number of Courts</Label>
+                  <Select
+                    value={formData.courts}
+                    onValueChange={(value) => setFormData({ ...formData, courts: value })}
+                  >
+                    <SelectTrigger className={formFieldClass}>
+                      <SelectValue placeholder="Select courts" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {n} Court{n > 1 ? "s" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </FormSection>
+
+            <FormSection title="Verification Documents" className="rounded-lg border border-orange/20 bg-orange/5 p-3">
+              <p className="text-xs text-gray-600">
+                {initialData
+                  ? "Upload new files only if you need to replace existing documents."
+                  : "Required for new grounds: business registration and a recent utility bill."}
+              </p>
+              <div className="space-y-1">
+                <Label className={formLabelClass}>Business Registration Certificate</Label>
+                <input
+                  ref={businessCertInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  onChange={(e) =>
+                    handleDocumentUpload(e, "businessRegistrationCertificate", businessCertInputRef)
+                  }
+                />
+                {formData.businessRegistrationCertificate ? (
+                  <div className="relative mt-1">
+                    {renderDocumentPreview(
+                      formData.businessRegistrationCertificate,
+                      "Business Registration Certificate"
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        clearDocument("businessRegistrationCertificate", businessCertInputRef)
+                      }
+                      className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                      aria-label="Remove business registration certificate"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => businessCertInputRef.current?.click()}
+                    className="mt-1 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-4 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
+                  >
+                    <Upload size={16} />
+                    Upload Business Registration Certificate
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Label className={formLabelClass}>Recent Utility Bill (Location Proof)</Label>
+                <input
+                  ref={utilityBillInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  onChange={(e) => handleDocumentUpload(e, "utilityBillCopy", utilityBillInputRef)}
+                />
+                {formData.utilityBillCopy ? (
+                  <div className="relative mt-1">
+                    {renderDocumentPreview(formData.utilityBillCopy, "Utility Bill")}
+                    <button
+                      type="button"
+                      onClick={() => clearDocument("utilityBillCopy", utilityBillInputRef)}
+                      className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                      aria-label="Remove utility bill"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => utilityBillInputRef.current?.click()}
+                    className="mt-1 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-4 text-sm text-gray-600 transition-colors hover:border-orange hover:text-navy"
+                  >
+                    <Upload size={16} />
+                    Upload Utility Bill Copy
+                  </button>
+                )}
+              </div>
+            </FormSection>
+
+            <FormSection title="Ground Images">
+              {formData.images.length > 0 && (
+                <div className="space-y-2">
+                  {formData.images.map((image, index) => (
+                    <div key={index} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-muted-gray/40 p-2">
+                      <img
+                        src={image || "/placeholder.svg"}
+                        alt={`Ground ${index + 1}`}
+                        className="size-14 shrink-0 rounded object-cover"
+                      />
+                      <span className="flex-1 truncate text-sm text-gray-600">
+                        {image.startsWith("data:") ? `Image ${index + 1}` : image}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            images: formData.images.filter((_, i) => i !== index),
+                          })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <input
                 ref={fileInputRef}
@@ -510,22 +528,26 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 className="hidden"
               />
 
-              <Button type="button" variant="outline" onClick={handleImageAdd} className="w-full bg-transparent">
-                📷 Upload Images from Device
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleImageAdd}
+                className="w-full border-dashed border-gray-300 bg-transparent py-3 text-gray-600 hover:border-orange hover:text-navy"
+              >
+                <Upload className="mr-2 size-4" />
+                Upload Images from Device
               </Button>
-              <p className="text-sm text-gray-500">Click to select multiple images from your device</p>
-            </div>
-          </div>
+            </FormSection>
 
-          <div className="flex gap-4 pt-4">
-            <Button type="submit" className="flex-1 bg-orange hover:bg-orange/90 text-white">
-              {initialData ? "Update Ground" : "Add Ground"}
-            </Button>
-            <Button type="button" variant="outline" onClick={onCancel} className="flex-1 bg-transparent">
-              Cancel
-            </Button>
-          </div>
-        </form>
+            <div className="flex gap-3 pt-2">
+              <Button type="submit" className="flex-1 bg-orange text-white hover:bg-orange/90">
+                {initialData ? "Update Ground" : "Add Ground"}
+              </Button>
+              <Button type="button" variant="outline" onClick={onCancel} className="flex-1 bg-transparent">
+                Cancel
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
 

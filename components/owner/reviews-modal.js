@@ -1,8 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { AdminEmptyState } from "@/components/admin/admin-empty-state"
+import { ReviewCard } from "@/components/dashboard/review-card"
+import { MessageSquare, Star, X } from "lucide-react"
 
 export function ReviewsModal({ groundId, groundName, onClose }) {
   const [reviews, setReviews] = useState([])
@@ -26,49 +29,57 @@ export function ReviewsModal({ groundId, groundName, onClose }) {
     fetchReviews()
   }, [groundId])
 
-  const StarFilled = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-yellow-400 inline" viewBox="0 0 24 24" fill="currentColor">
-      <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.007 5.404.433c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.433 2.082-5.006z" clipRule="evenodd" />
-    </svg>
-  )
+  const averageRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(1)
+      : null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-lg max-h-[85vh] flex flex-col">
-        <CardContent className="p-0 flex flex-col flex-1 overflow-hidden">
-          <div className="p-4 border-b flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-navy">Reviews - {groundName}</h2>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Close
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 backdrop-blur-[2px] sm:items-center">
+      <Card className="my-auto flex w-[95%] max-w-2xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-0 py-0 shadow-2xl sm:w-full">
+        <CardHeader className="shrink-0 rounded-t-2xl border-b border-white/10 bg-navy px-4 py-4 text-white sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle className="text-lg font-bold sm:text-xl">Reviews</CardTitle>
+              <p className="mt-1 truncate text-sm text-white/75">{groundName}</p>
+              {!loading && reviews.length > 0 && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm">
+                  <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />
+                  <span className="font-semibold">{averageRating}</span>
+                  <span className="text-white/70">· {reviews.length} reviews</span>
+                </div>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="shrink-0 text-white hover:bg-white/15 hover:text-white"
+              aria-label="Close"
+            >
+              <X className="size-5" />
             </Button>
           </div>
-          <div className="p-4 overflow-y-auto flex-1">
-            {loading ? (
-              <p className="text-sm text-gray-500">Loading reviews...</p>
-            ) : reviews.length === 0 ? (
-              <p className="text-sm text-gray-500">No reviews yet for this ground.</p>
-            ) : (
-              <div className="space-y-4">
-                {reviews.map((r) => (
-                  <div key={r._id} className="border rounded-lg p-3 bg-gray-50">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-medium text-navy">{r.playerName || "Anonymous"}</span>
-                      <div className="flex gap-0.5 items-center">
-                        {Array.from({ length: r.rating }, (_, i) => (
-                          <StarFilled key={i} />
-                        ))}
-                        <span className="text-sm text-gray-600 ml-1">{r.rating}/5</span>
-                      </div>
-                    </div>
-                    {r.comment && <p className="text-sm text-gray-700">{r.comment}</p>}
-                    <p className="text-xs text-gray-500 mt-1">
-                      {new Date(r.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        </CardHeader>
+
+        <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          {loading ? (
+            <div className="flex items-center justify-center py-12 text-sm text-gray-500">
+              Loading reviews...
+            </div>
+          ) : reviews.length === 0 ? (
+            <AdminEmptyState
+              icon={MessageSquare}
+              title="No reviews yet"
+              description="Player reviews for this ground will appear here."
+            />
+          ) : (
+            <div className="space-y-4">
+              {reviews.map((review) => (
+                <ReviewCard key={review._id} review={review} />
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

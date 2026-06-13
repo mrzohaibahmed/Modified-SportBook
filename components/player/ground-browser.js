@@ -1,17 +1,19 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
+import { GroundListingCard } from "@/components/ground/ground-listing-card"
 import { NearbyGroundsMap } from "@/components/map/NearbyGroundsMap"
-import { RotateCcw, MapPin, Search } from "lucide-react"
+import { RotateCcw, MapPin, Search, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { formatPKR } from "@/lib/currency"
+import { paginateItems, getVisiblePages } from "@/lib/admin-table-utils"
+
+const GROUNDS_PER_PAGE = 12
 
 /** Shared styles: equal height, radius, transitions (SaaS-style toolbar) */
 const filterFieldClass =
@@ -24,6 +26,73 @@ const filterSelectTriggerClass = cn(
 
 const filterLabelClass = "text-xs font-medium text-gray-600"
 
+function GroundsPagination({ totalItems, currentPage, totalPages, startIndex, endIndex, onPageChange }) {
+  if (totalItems <= GROUNDS_PER_PAGE) return null
+
+  const visiblePages = getVisiblePages(currentPage, totalPages)
+
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-xl border border-gray-200/80 bg-white px-4 py-5 shadow-sm sm:flex-row sm:justify-between">
+      <p className="text-sm text-gray-600">
+        Showing <span className="font-semibold text-navy">{startIndex}–{endIndex}</span> of{" "}
+        <span className="font-semibold text-navy">{totalItems}</span> grounds
+        <span className="hidden sm:inline text-gray-400"> · sorted by rating</span>
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={currentPage <= 1}
+          onClick={() => onPageChange(currentPage - 1)}
+          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="size-4" />
+          <span className="hidden sm:inline">Previous</span>
+        </Button>
+        {visiblePages.map((page, index) =>
+          page === "ellipsis" ? (
+            <span key={`ellipsis-${index}`} className="px-1.5 text-sm text-gray-400">
+              …
+            </span>
+          ) : (
+            <Button
+              key={page}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onPageChange(page)}
+              className={cn(
+                "h-9 min-w-9 px-3",
+                page === currentPage
+                  ? "border-orange bg-orange text-white hover:bg-orange hover:text-white"
+                  : "border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5"
+              )}
+              aria-label={`Page ${page}`}
+              aria-current={page === currentPage ? "page" : undefined}
+            >
+              {page}
+            </Button>
+          )
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={currentPage >= totalPages}
+          onClick={() => onPageChange(currentPage + 1)}
+          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          aria-label="Next page"
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function GroundBrowser({ grounds, isLoading = false, onBookGround, onToggleFavorite }) {
   const [searchTerm, setSearchTerm] = useState("")
   const [sportFilter, setSportFilter] = useState("all")
@@ -32,35 +101,56 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
   const [selectedGround, setSelectedGround] = useState(null)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
   const [isNearbyMapOpen, setIsNearbyMapOpen] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const resultsRef = useRef(null)
 
   const resetFilters = useCallback(() => {
     setSearchTerm("")
     setSportFilter("all")
     setPriceFilter("all")
     setLocationTerm("")
+    setCurrentPage(1)
   }, [])
 
-  const filteredGrounds = grounds
-    .filter((ground) => {
-      const nameLower = (ground.name ?? "").toLowerCase()
-      const descLower = (ground.description ?? "").toLowerCase()
-      const addrLower = (ground.address ?? "").toLowerCase()
-      const searchLower = searchTerm.toLowerCase()
-      const locLower = locationTerm.toLowerCase()
+  const filteredGrounds = useMemo(
+    () =>
+      grounds
+        .filter((ground) => {
+          const nameLower = (ground.name ?? "").toLowerCase()
+          const descLower = (ground.description ?? "").toLowerCase()
+          const addrLower = (ground.address ?? "").toLowerCase()
+          const searchLower = searchTerm.toLowerCase()
+          const locLower = locationTerm.toLowerCase()
 
-      const matchesSearch =
-        nameLower.includes(searchLower) || descLower.includes(searchLower)
-      const matchesSport = sportFilter === "all" || ground.sportType === sportFilter
-      const matchesPrice =
-        priceFilter === "all" ||
-        (priceFilter === "low" && ground.price <= 2000) ||
-        (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
-        (priceFilter === "high" && ground.price > 3000)
-      const matchesLocation = locationTerm.trim() === "" || addrLower.includes(locLower)
+          const matchesSearch =
+            nameLower.includes(searchLower) || descLower.includes(searchLower)
+          const matchesSport = sportFilter === "all" || ground.sportType === sportFilter
+          const matchesPrice =
+            priceFilter === "all" ||
+            (priceFilter === "low" && ground.price <= 2000) ||
+            (priceFilter === "medium" && ground.price > 2000 && ground.price <= 3000) ||
+            (priceFilter === "high" && ground.price > 3000)
+          const matchesLocation = locationTerm.trim() === "" || addrLower.includes(locLower)
 
-      return matchesSearch && matchesSport && matchesPrice && matchesLocation
-    })
-    .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+          return matchesSearch && matchesSport && matchesPrice && matchesLocation
+        })
+        .sort((a, b) => (b.rating || 0) - (a.rating || 0)),
+    [grounds, searchTerm, sportFilter, priceFilter, locationTerm]
+  )
+
+  const pagination = useMemo(
+    () => paginateItems(filteredGrounds, currentPage, GROUNDS_PER_PAGE),
+    [filteredGrounds, currentPage]
+  )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, sportFilter, priceFilter, locationTerm])
+
+  const handlePageChange = (page) => {
+    setCurrentPage(page)
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 
   return (
     <div className="space-y-4">
@@ -111,7 +201,6 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
           </div>
         </CardHeader>
         <CardContent className="px-4 pb-3 pt-2 sm:px-4 sm:pb-3 sm:pt-2.5">
-          {/* Filter inputs — equal-width columns */}
           <div
             className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 lg:grid-cols-4"
             role="search"
@@ -204,8 +293,9 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
       </Card>
 
       {/* Results */}
+      <div ref={resultsRef} className="scroll-mt-28">
       {isLoading ? (
-        <Card>
+        <Card className="gap-0 overflow-hidden border border-gray-200/80 bg-white py-0 shadow-sm">
           <CardContent className="p-12 text-center">
             <div className="mb-5 flex items-center justify-center gap-2" aria-hidden>
               <span className="h-3 w-3 rounded-full bg-orange animate-bounce [animation-delay:-0.3s]" />
@@ -223,44 +313,28 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredGrounds.map((ground) => (
-            <Card key={ground.id} className="overflow-hidden hover:shadow-xl transition-shadow duration-300">
-            <div className="relative">
-              <img
-                src={ground.images[0] || "/placeholder.svg"}
-                alt={ground.name}
-                className="w-full h-48 object-cover"
-              />
-              <Badge className="absolute top-3 left-3 bg-orange text-white">{ground.sportType}</Badge>
-              <Button
-                onClick={() => onToggleFavorite(ground.id)}
-                variant="ghost"
-                size="sm"
-                className={`absolute top-3 right-3 ${
-                  ground.isFavorite ? "text-red-500" : "text-white"
-                } hover:bg-white/20`}
-              >
-                {ground.isFavorite ? "❤️" : "🤍"}
-              </Button>
-            </div>
-            <CardHeader>
-              <CardTitle className="text-navy">{ground.name}</CardTitle>
-              <div className="flex items-center justify-between text-sm text-gray-600">
-                <span>📍 {ground.address?.split(",")[0] || ground.address}</span>
-                <span className="text-yellow-500">★ {(ground.rating || 0).toFixed(1)}</span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-gray-600 mb-4 line-clamp-2">{ground.description}</p>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <span className="text-lg font-semibold text-orange">
-                    {formatPKR(ground.price)}/hour
-                  </span>
-                </div>
-                <span className="text-sm text-gray-600">{ground.courts} courts</span>
-              </div>
+        <>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {pagination.paginatedItems.map((ground) => (
+            <GroundListingCard
+              key={ground.id}
+              ground={ground}
+              topRight={
+                <Button
+                  onClick={() => onToggleFavorite(ground.id)}
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "absolute right-3 top-3 size-9 rounded-full p-0 backdrop-blur-sm",
+                    ground.isFavorite
+                      ? "bg-white/90 text-red-500 hover:bg-white hover:text-red-500"
+                      : "bg-black/25 text-white hover:bg-black/40 hover:text-white"
+                  )}
+                >
+                  {ground.isFavorite ? "❤️" : "🤍"}
+                </Button>
+              }
+            >
               <div className="flex gap-2">
                 <Button
                   onClick={() => {
@@ -272,18 +346,35 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
                 >
                   View Ground
                 </Button>
-                <Button onClick={() => onBookGround(ground.id)} className="flex-1 bg-navy hover:bg-navy/90 text-white">
+                <Button
+                  onClick={() => onBookGround(ground.id)}
+                  className="flex-1 bg-navy hover:bg-navy/90 text-white"
+                >
                   Book Now
                 </Button>
               </div>
-            </CardContent>
-            </Card>
+            </GroundListingCard>
           ))}
         </div>
+
+        {!isLoading && filteredGrounds.length > 0 && (
+          <div className="mt-6">
+            <GroundsPagination
+              totalItems={pagination.totalItems}
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              onPageChange={handlePageChange}
+            />
+          </div>
+        )}
+        </>
       )}
+      </div>
 
       {!isLoading && filteredGrounds.length === 0 && (
-        <Card>
+        <Card className="gap-0 overflow-hidden border border-gray-200/80 bg-white py-0 shadow-sm">
           <CardContent className="p-12 text-center">
             <div className="text-gray-500 mb-4">
               <svg className="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

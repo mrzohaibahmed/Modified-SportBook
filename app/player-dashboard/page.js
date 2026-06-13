@@ -12,6 +12,7 @@ import { MyBookings } from "@/components/player/my-bookings"
 import { ReviewModal } from "@/components/player/review-modal"
 import { EditProfileModal } from "@/components/profile/edit-profile-modal"
 import { formatDashboardDisplayName } from "@/lib/display-name"
+import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-window"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
@@ -26,6 +27,9 @@ export default function PlayerDashboard() {
   const [reviewModal, setReviewModal] = useState(null)
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [cancelDialog, setCancelDialog] = useState({ open: false, bookingId: null })
+  const [messengerOpen, setMessengerOpen] = useState(false)
+  const [messengerBookingId, setMessengerBookingId] = useState(null)
+  const [chatUnread, setChatUnread] = useState(0)
 
   // Load real grounds and mark favorites from MongoDB
   useEffect(() => {
@@ -121,6 +125,7 @@ export default function PlayerDashboard() {
 
           bookingsMap.set(b._id, {
             id: b._id,
+            ownerId: b.ownerId,
             groundId: b.groundId,
             groundName: b.groundName,
             groundImage: b.groundImage,
@@ -142,6 +147,28 @@ export default function PlayerDashboard() {
     };
     fetchBookings();
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) return
+    const loadUnread = async () => {
+      try {
+        const res = await fetch(`/api/conversations?playerId=${encodeURIComponent(user.uid)}`)
+        if (res.ok) {
+          const data = await res.json()
+          const count = (Array.isArray(data) ? data : []).reduce(
+            (sum, c) => sum + (c.playerUnreadCount || 0),
+            0
+          )
+          setChatUnread(count)
+        }
+      } catch (e) {
+        console.error("Failed to load chat unread count", e)
+      }
+    }
+    loadUnread()
+    const interval = setInterval(loadUnread, 15000)
+    return () => clearInterval(interval)
+  }, [user?.uid, messengerOpen])
 
   // Redirect if not player
   useEffect(() => {
@@ -261,6 +288,11 @@ export default function PlayerDashboard() {
     showSuccess("Profile updated successfully")
   }
 
+  const handleMessageOwner = (booking) => {
+    setMessengerBookingId(booking.id)
+    setMessengerOpen(true)
+  }
+
   const totalSpent = bookings.reduce((sum, booking) => {
     const isValidSpentStatus =
       booking.status === "confirmed" || booking.status === "completed"
@@ -359,6 +391,7 @@ export default function PlayerDashboard() {
                 bookings={bookings}
                 onCancelBooking={handleCancelBooking}
                 onLeaveReview={handleLeaveReview}
+                onMessageOwner={handleMessageOwner}
               />
             </TabsContent>
           </Tabs>
@@ -380,6 +413,29 @@ export default function PlayerDashboard() {
       {/* Edit Profile Modal */}
       {showEditProfile && user && (
         <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
+      )}
+
+      {!messengerOpen && user && (
+        <MessengerLauncher
+          unreadCount={chatUnread}
+          onClick={() => {
+            setMessengerBookingId(null)
+            setMessengerOpen(true)
+          }}
+        />
+      )}
+
+      {user && (
+        <MessengerWindow
+          isOpen={messengerOpen}
+          onClose={() => {
+            setMessengerOpen(false)
+            setMessengerBookingId(null)
+          }}
+          userId={user.uid}
+          userRole="player"
+          activeBookingId={messengerBookingId}
+        />
       )}
     </div>
   )
