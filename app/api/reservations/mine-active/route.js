@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Reservation from "@/models/Reservation";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/reservations/mine-active?playerId=<uid>
 // Returns the player's most recently updated active reservation group.
 export async function GET(request) {

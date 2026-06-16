@@ -3,6 +3,8 @@ import Stripe from "stripe";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 
+export const dynamic = "force-dynamic";
+
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
 

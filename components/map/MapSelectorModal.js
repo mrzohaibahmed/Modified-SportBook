@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { groundMarker, preloadMapIcons } from "@/components/map/map-icons"
+import { getGroundMarker, preloadMapIcons } from "@/components/map/map-icons"
 
 const GEOAPIFY_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY
 
@@ -165,7 +165,7 @@ export function MapSelectorModal({ isOpen, initialPosition, searchAddress, onClo
               />
               <RecenterMap position={selected} />
               <ClickHandler onLocationChange={handleLocationChange} />
-              {selected && <Marker position={selected} icon={groundMarker} />}
+              {selected && <Marker position={selected} icon={getGroundMarker()} />}
             </MapContainer>
           </div>
           <div className="p-4 border-t space-y-2">

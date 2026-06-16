@@ -4,6 +4,8 @@ import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/availability?groundId=<id>&date=<date>&startTime=<time>&court=<court>
 export async function GET(request) {
   try {

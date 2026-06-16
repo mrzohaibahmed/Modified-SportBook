@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,10 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { GroundListingCard } from "@/components/ground/ground-listing-card"
-import { NearbyGroundsMap } from "@/components/map/NearbyGroundsMap"
+const NearbyGroundsMap = dynamic(
+  () => import("@/components/map/NearbyGroundsMap").then((mod) => mod.NearbyGroundsMap),
+  { ssr: false }
+)
 import { RotateCcw, MapPin, Search, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { paginateItems, getVisiblePages } from "@/lib/admin-table-utils"

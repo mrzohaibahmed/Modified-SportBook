@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Reservation from "@/models/Reservation";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/reservations/group?reservationGroupId=<id>&playerId=<uid>&groundId=<id>&date=<YYYY-MM-DD>
 // Used to validate and restore a booking draft from an active reservation group.
 export async function GET(request) {

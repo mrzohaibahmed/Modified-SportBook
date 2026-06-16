@@ -32,7 +32,7 @@ export function MessengerLauncher({ unreadCount = 0, onClick, className }) {
       type="button"
       onClick={onClick}
       className={cn(
-        "fixed bottom-6 right-6 z-40 flex size-14 items-center justify-center rounded-full bg-navy text-white shadow-lg transition-transform hover:scale-105 hover:bg-navy/90",
+        "fixed bottom-24 right-4 z-40 flex size-14 items-center justify-center rounded-full bg-navy text-white shadow-lg transition-transform hover:scale-105 hover:bg-navy/90",
         className
       )}
       aria-label="Open messages"

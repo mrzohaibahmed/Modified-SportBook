@@ -3,6 +3,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 
+export const dynamic = "force-dynamic";
+
 const WEATHER_API_KEY = process.env.WEATHER_API_KEY;
 
 async function fetchLahoreWeather() {

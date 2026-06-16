@@ -7,32 +7,45 @@ const SYSTEM_COMMISSION_RATE = 0.1;
 export async function GET() {
   try {
     await connectToDatabase();
+    const validBookingStatusFilter = {
+      status: { $nin: ["cancelled", "canceled"] },
+    };
 
     // Group by year-month based on booking date (YYYY-MM-DD)
-    const monthlyAgg = await Booking.aggregate([
-      {
-        // Exclude cancelled bookings so revenue only reflects valid/active bookings.
-        $match: {
-          status: { $nin: ["cancelled", "canceled"] },
+    const [monthlyAgg, allTimeAgg] = await Promise.all([
+      Booking.aggregate([
+        {
+          // Exclude cancelled bookings so revenue only reflects valid/active bookings.
+          $match: validBookingStatusFilter,
         },
-      },
-      {
-        $project: {
-          totalPrice: 1,
-          date: 1,
-          month: { $substr: ["$date", 0, 7] }, // "YYYY-MM"
+        {
+          $project: {
+            totalPrice: 1,
+            date: 1,
+            month: { $substr: ["$date", 0, 7] }, // "YYYY-MM"
+          },
         },
-      },
-      {
-        $group: {
-          _id: "$month",
-          totalRevenue: { $sum: "$totalPrice" },
-          bookings: { $sum: 1 },
+        {
+          $group: {
+            _id: "$month",
+            totalRevenue: { $sum: "$totalPrice" },
+            bookings: { $sum: 1 },
+          },
         },
-      },
-      // Latest months first (YYYY-MM sorts correctly as strings), then take 6.
-      { $sort: { _id: -1 } },
-      { $limit: 6 },
+        // Latest months first (YYYY-MM sorts correctly as strings), then take 6.
+        { $sort: { _id: -1 } },
+        { $limit: 6 },
+      ]),
+      Booking.aggregate([
+        { $match: validBookingStatusFilter },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: "$totalPrice" },
+            totalBookings: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
 
     // Oldest → newest so line/bar charts read left-to-right in time order.
@@ -53,21 +66,14 @@ export async function GET() {
         };
       });
 
-    const totals = monthly.reduce(
-      (acc, m) => {
-        acc.totalRevenue += m.totalRevenue;
-        acc.totalSystemCommission += m.systemCommission;
-        acc.totalOwnerEarnings += m.ownerEarnings;
-        acc.totalBookings += m.bookings;
-        return acc;
-      },
-      {
-        totalRevenue: 0,
-        totalSystemCommission: 0,
-        totalOwnerEarnings: 0,
-        totalBookings: 0,
-      }
-    );
+    const allTimeRevenue = allTimeAgg[0]?.totalRevenue || 0;
+    const allTimeBookings = allTimeAgg[0]?.totalBookings || 0;
+    const totals = {
+      totalRevenue: allTimeRevenue,
+      totalSystemCommission: allTimeRevenue * SYSTEM_COMMISSION_RATE,
+      totalOwnerEarnings: allTimeRevenue * (1 - SYSTEM_COMMISSION_RATE),
+      totalBookings: allTimeBookings,
+    };
 
     return NextResponse.json(
       {

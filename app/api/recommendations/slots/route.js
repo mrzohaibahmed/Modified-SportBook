@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { recommendSlotsForGroundDate } from "@/lib/recommendation/slot-recommender";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/recommendations/slots?groundId=<id>&date=<YYYY-MM-DD>&playerId=<uid>
 export async function GET(request) {
   try {

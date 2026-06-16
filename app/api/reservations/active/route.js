@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Reservation from "@/models/Reservation";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/reservations/active?groundId=<id>&date=<YYYY-MM-DD>
 // Returns all non-expired reservation holds for a ground/date.
 export async function GET(request) {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { groundMarker, userMarker, preloadMapIcons } from "@/components/map/map-icons"
+import { getGroundMarker, getUserMarker, preloadMapIcons } from "@/components/map/map-icons"
 import { formatPKR } from "@/lib/currency"
 
 function haversineDistance(lat1, lon1, lat2, lon2) {
@@ -109,7 +109,7 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
                 />
                 <RecenterOnUser userLocation={userLocation} />
                 {userLocation && (
-                  <Marker position={userLocation} icon={userMarker}>
+                  <Marker position={userLocation} icon={getUserMarker()}>
                     <Popup>Your current location</Popup>
                   </Marker>
                 )}
@@ -117,7 +117,7 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
                   <Marker
                     key={ground.id}
                     position={{ lat: ground.latitude, lng: ground.longitude }}
-                    icon={groundMarker}
+                    icon={getGroundMarker()}
                   >
                     <Popup>
                       <div className="space-y-1">

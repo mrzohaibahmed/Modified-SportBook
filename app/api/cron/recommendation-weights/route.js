@@ -4,6 +4,8 @@ import RecommendationInteraction from "@/models/RecommendationInteraction";
 import RecommendationWeight from "@/models/RecommendationWeight";
 import { DEFAULT_WEIGHTS } from "@/lib/recommendation/slot-recommender";
 
+export const dynamic = "force-dynamic";
+
 function clamp(num, min, max) {
   return Math.min(max, Math.max(min, num));
 }

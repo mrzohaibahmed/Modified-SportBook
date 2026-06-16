@@ -13,7 +13,9 @@ function formatSlots(slots) {
 }
 
 function getPaymentStatus(booking) {
-  if (booking.status === "cancelled") return "cancelled";
+  if (booking.status === "cancelled" || booking.status === "canceled") {
+    return "cancelled";
+  }
   if (booking.paymentIntentId) return "paid";
   if (booking.status === "confirmed" || booking.status === "completed") return "confirmed";
   return "pending";
@@ -88,7 +90,7 @@ export async function GET() {
     });
 
     const activeBookings = resultBookings.filter(
-      (b) => b.bookingStatus !== "cancelled"
+      (b) => b.bookingStatus !== "cancelled" && b.bookingStatus !== "canceled"
     );
 
     const summary = {
@@ -96,7 +98,7 @@ export async function GET() {
       paidBookings: resultBookings.filter((b) => b.paymentStatus === "paid")
         .length,
       cancelledBookings: resultBookings.filter(
-        (b) => b.bookingStatus === "cancelled"
+        (b) => b.bookingStatus === "cancelled" || b.bookingStatus === "canceled"
       ).length,
       totalRevenue: activeBookings.reduce((sum, b) => sum + b.totalPrice, 0),
       totalCommission: activeBookings.reduce((sum, b) => sum + b.platformFee, 0),

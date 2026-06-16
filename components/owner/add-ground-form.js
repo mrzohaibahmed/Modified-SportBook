@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import React, { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -7,7 +8,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MapSelectorModal } from "@/components/map/MapSelectorModal"
+const MapSelectorModal = dynamic(
+  () => import("@/components/map/MapSelectorModal").then((mod) => mod.MapSelectorModal),
+  { ssr: false }
+)
 import { MapPin, Upload, X, FileText } from "lucide-react"
 import { showWarning } from "@/lib/toast"
 import { cn } from "@/lib/utils"
