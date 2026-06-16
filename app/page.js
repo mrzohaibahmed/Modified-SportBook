@@ -1,8 +1,8 @@
 "use client";
 
 import { useAuth } from "../contexts/auth-context";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/homepage/hero-section";
 import { FeaturesSection } from "@/components/homepage/features-section";
 import { PopularGrounds } from "@/components/homepage/popular-grounds";

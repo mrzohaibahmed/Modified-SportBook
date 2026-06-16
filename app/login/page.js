@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation"
 import { useAuth } from "../../contexts/auth-context"
 import { LoginForm } from "@/components/auth/login-form"
-import { Header } from "@/components/layout/header"
-import { Footer } from "@/components/layout/footer"
+import { Header } from "@/components/layout/Header"
+import { Footer } from "@/components/layout/Footer"
 import { useEffect } from "react"
 import { showSuccess } from "@/lib/toast"
 
