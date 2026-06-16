@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
+import { getAppUrl } from "@/lib/app-url";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -34,7 +35,7 @@ export async function POST(request) {
       );
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const baseUrl = getAppUrl(request);
 
     // Stripe requires owners to complete onboarding to enable charges/payouts.
     const accountLink = await stripe.accountLinks.create({

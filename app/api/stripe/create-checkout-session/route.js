@@ -8,6 +8,7 @@ import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
 import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
 import { formatPKR } from "@/lib/currency";
+import { getAppUrl } from "@/lib/app-url";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -181,6 +182,8 @@ export async function POST(request) {
       groundName: ground.name,
     });
 
+    const appUrl = getAppUrl(request);
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
@@ -197,10 +200,8 @@ export async function POST(request) {
           },
         },
       ],
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${
-        process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-      }/booking/${encodeURIComponent(groundId)}?reservationGroupId=${encodeURIComponent(
+      success_url: `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/booking/${encodeURIComponent(groundId)}?reservationGroupId=${encodeURIComponent(
         reservationGroupId
       )}&date=${encodeURIComponent(date)}&step=form`,
       customer_email: meta?.playerEmail || undefined,
