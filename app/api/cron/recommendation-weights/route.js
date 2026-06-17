@@ -30,8 +30,17 @@ function normalize(weights) {
 // GET /api/cron/recommendation-weights
 export async function GET(request) {
   try {
-    const authHeader = request.headers.get("x-cron-secret");
-    if (process.env.CRON_SECRET && authHeader !== process.env.CRON_SECRET) {
+    const cronSecret = process.env.CRON_SECRET;
+    if (!cronSecret) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const authHeader = request.headers.get("authorization");
+    const cronHeader = request.headers.get("x-cron-secret");
+    const isAuthorized =
+      authHeader === `Bearer ${cronSecret}` || cronHeader === cronSecret;
+
+    if (!isAuthorized) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
