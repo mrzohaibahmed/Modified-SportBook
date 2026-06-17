@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+import { getLocalDateString } from "@/lib/booking-datetime";
+
+export { dynamic };
 
 const LAHORE_LAT_MIN = 31.15;
 const LAHORE_LAT_MAX = 31.75;
@@ -34,18 +38,18 @@ export async function GET(request) {
     if (id) {
       const ground = await Ground.findById(id);
       if (!ground) {
-        return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+        return jsonNoStore({ message: "Ground not found" }, { status: 404 });
       }
-      return NextResponse.json(ground, { status: 200 });
+      return jsonNoStore(ground, { status: 200 });
     }
 
     const query = ownerId ? { ownerId } : {};
     const grounds = await Ground.find(query);
 
-    return NextResponse.json(grounds, { status: 200 });
+    return jsonNoStore(grounds, { status: 200 });
   } catch (error) {
     console.error("❌ Error fetching grounds:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to fetch grounds", error: error.message },
       { status: 500 }
     );
@@ -74,14 +78,14 @@ export async function POST(request) {
     } = body;
 
     if (!ownerId || !name || !address || !pricePerHour || !sportType) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Missing required fields" },
         { status: 400 }
       );
     }
 
     if (!businessRegistrationCertificate || !utilityBillCopy) {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           message:
             "Business Registration Certificate and utility bill copy are required.",
@@ -91,7 +95,7 @@ export async function POST(request) {
     }
 
     if (!isLahoreAddress(address, latitude, longitude)) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Only Lahore addresses are allowed." },
         { status: 400 }
       );
@@ -114,13 +118,13 @@ export async function POST(request) {
       isActive: false,
     });
 
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Ground added successfully", ground: newGround },
       { status: 201 }
     );
   } catch (error) {
     console.error("❌ Error adding ground:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Server error", error: error.message },
       { status: 500 }
     );
@@ -136,7 +140,7 @@ export async function PUT(request) {
     const { id, ownerId: bodyOwnerId, ...rest } = body;
 
     if (!id) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Ground ID is required" },
         { status: 400 }
       );
@@ -144,11 +148,11 @@ export async function PUT(request) {
 
     const existing = await Ground.findById(id);
     if (!existing) {
-      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+      return jsonNoStore({ message: "Ground not found" }, { status: 404 });
     }
 
     if (bodyOwnerId && bodyOwnerId !== existing.ownerId) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Unauthorized: cannot update another owner's ground" },
         { status: 403 }
       );
@@ -186,14 +190,14 @@ export async function PUT(request) {
     const nextLatitude = patch.latitude ?? existing.latitude;
     const nextLongitude = patch.longitude ?? existing.longitude;
     if (!isLahoreAddress(nextAddress, nextLatitude, nextLongitude)) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Only Lahore addresses are allowed." },
         { status: 400 }
       );
     }
 
     if (Object.keys(patch).length === 0) {
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "No valid fields to update", ground: existing },
         { status: 200 }
       );
@@ -205,13 +209,13 @@ export async function PUT(request) {
       { new: true, runValidators: true }
     );
 
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Ground updated successfully", ground: updatedGround },
       { status: 200 }
     );
   } catch (error) {
     console.error("❌ Error updating ground:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Server error", error: error.message },
       { status: 500 }
     );
@@ -230,7 +234,7 @@ export async function DELETE(request) {
 
     if (!id) {
       console.log("❌ No ID provided in DELETE request");
-      return NextResponse.json(
+      return jsonNoStore(
         { message: "Ground ID is required" },
         { status: 400 }
       );
@@ -238,36 +242,47 @@ export async function DELETE(request) {
 
     console.log("🔄 Attempting to delete ground with ID:", id);
 
-    const existingGround = await Ground.findById(id);
-    if (!existingGround) {
-      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    let groundObjectId;
+    try {
+      groundObjectId = new mongoose.Types.ObjectId(id);
+    } catch {
+      return jsonNoStore({ message: "Invalid ground ID" }, { status: 400 });
     }
 
-    const bookingCount = await Booking.countDocuments({
-      groundId: id,
-      status: { $nin: ["cancelled"] },
+    const existingGround = await Ground.findById(groundObjectId);
+    if (!existingGround) {
+      return jsonNoStore({ message: "Ground not found" }, { status: 404 });
+    }
+
+    const todayStr = getLocalDateString();
+    const blockingBookingCount = await Booking.countDocuments({
+      groundId: groundObjectId,
+      $or: [
+        { status: "pending" },
+        { status: "confirmed", date: { $gte: todayStr } },
+      ],
     });
-    if (bookingCount > 0) {
-      return NextResponse.json(
-        { message: "Cannot delete ground with active bookings" },
+    if (blockingBookingCount > 0) {
+      return jsonNoStore(
+        { message: "Cannot delete ground with upcoming or pending bookings" },
         { status: 400 }
       );
     }
 
-    const deletedGround = await Ground.findByIdAndDelete(id);
+    const deletedGround = await Ground.findByIdAndDelete(groundObjectId);
 
     if (!deletedGround) {
-      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+      return jsonNoStore({ message: "Ground not found" }, { status: 404 });
     }
 
     console.log("✅ Ground deleted successfully:", deletedGround._id);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Ground deleted successfully" },
       { status: 200 }
     );
   } catch (error) {
     console.error("❌ Error deleting ground:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Server error", error: error.message },
       { status: 500 }
     );

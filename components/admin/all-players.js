@@ -20,6 +20,7 @@ import {
 } from "@/components/admin/admin-data-table";
 import { paginateItems } from "@/lib/admin-table-utils";
 import { formatPKR } from "@/lib/currency";
+import { adminFetchOptions } from "@/lib/api-no-store";
 
 function getPlayerBookings(allBookings, player) {
   const email = (player.email || "").toLowerCase();
@@ -50,8 +51,8 @@ export function AllPlayers() {
     const loadData = async () => {
       try {
         const [playersRes, bookingsRes] = await Promise.all([
-          fetch("/api/admin/players"),
-          fetch("/api/admin/bookings"),
+          fetch("/api/admin/players", adminFetchOptions),
+          fetch("/api/admin/bookings", adminFetchOptions),
         ]);
 
         if (playersRes.ok) {

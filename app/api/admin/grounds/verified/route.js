@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 export async function GET() {
   try {
@@ -11,7 +13,7 @@ export async function GET() {
     const grounds = await Ground.find({ isActive: true }).lean();
 
     if (grounds.length === 0) {
-      return NextResponse.json({ grounds: [] }, { status: 200 });
+      return jsonNoStore({ grounds: [] }, { status: 200 });
     }
 
     const groundIds = grounds.map((g) => g._id);
@@ -58,10 +60,10 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ grounds: result }, { status: 200 });
+    return jsonNoStore({ grounds: result }, { status: 200 });
   } catch (error) {
     console.error("❌ Error loading verified grounds:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load verified grounds", error: error.message },
       { status: 500 }
     );

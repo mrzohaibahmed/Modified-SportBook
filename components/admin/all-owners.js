@@ -19,6 +19,7 @@ import {
   AdminTableWrapper,
 } from "@/components/admin/admin-data-table";
 import { paginateItems } from "@/lib/admin-table-utils";
+import { adminFetchOptions } from "@/lib/api-no-store";
 
 export function AllOwners() {
   const [owners, setOwners] = useState([]);
@@ -36,7 +37,7 @@ export function AllOwners() {
   useEffect(() => {
     const loadOwners = async () => {
       try {
-        const res = await fetch("/api/admin/owners");
+        const res = await fetch("/api/admin/owners", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setOwners(data.owners || []);

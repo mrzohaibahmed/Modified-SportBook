@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import { getLocalDateString } from "@/lib/booking-datetime";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 export async function GET() {
   try {
@@ -72,7 +74,7 @@ export async function GET() {
     const activeUsers =
       activeUsersAgg.length > 0 ? activeUsersAgg[0].count : 0;
 
-    return NextResponse.json(
+    return jsonNoStore(
       {
         pendingGrounds,
         verifiedGrounds,
@@ -87,7 +89,7 @@ export async function GET() {
     );
   } catch (error) {
     console.error("❌ Error in admin overview:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load admin overview", error: error.message },
       { status: 500 }
     );

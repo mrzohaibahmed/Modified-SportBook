@@ -27,6 +27,7 @@ import { motion } from "framer-motion";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { TrendingUp } from "lucide-react";
 import { formatPKR } from "@/lib/currency";
+import { adminFetchOptions } from "@/lib/api-no-store";
 
 /**
  * @typedef {Object} RevenueData
@@ -50,7 +51,7 @@ export function RevenueAnalytics() {
   useEffect(() => {
     const loadRevenue = async () => {
       try {
-        const res = await fetch("/api/admin/revenue");
+        const res = await fetch("/api/admin/revenue", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setRows(data.monthly || []);

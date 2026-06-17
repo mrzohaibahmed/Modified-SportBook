@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 const SYSTEM_COMMISSION_RATE = 0.1;
 
@@ -75,7 +77,7 @@ export async function GET() {
       totalBookings: allTimeBookings,
     };
 
-    return NextResponse.json(
+    return jsonNoStore(
       {
         monthly,
         totals,
@@ -85,7 +87,7 @@ export async function GET() {
     );
   } catch (error) {
     console.error("❌ Error loading revenue analytics:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load revenue analytics", error: error.message },
       { status: 500 }
     );

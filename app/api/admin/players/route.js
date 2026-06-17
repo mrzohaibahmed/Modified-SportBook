@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 export async function GET() {
   try {
@@ -70,13 +72,13 @@ export async function GET() {
         totalPlayers > 0 ? Math.round(totalBookings / totalPlayers) : 0,
     };
 
-    return NextResponse.json(
+    return jsonNoStore(
       { players: resultPlayers, summary },
       { status: 200 }
     );
   } catch (error) {
     console.error("❌ Error in admin players list:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load players", error: error.message },
       { status: 500 }
     );

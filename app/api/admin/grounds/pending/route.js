@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 export async function GET() {
   try {
@@ -10,7 +12,7 @@ export async function GET() {
     const grounds = await Ground.find({ isActive: false }).lean();
 
     if (grounds.length === 0) {
-      return NextResponse.json({ grounds: [] }, { status: 200 });
+      return jsonNoStore({ grounds: [] }, { status: 200 });
     }
 
     const ownerIds = Array.from(new Set(grounds.map((g) => g.ownerId)));
@@ -40,10 +42,10 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ grounds: result }, { status: 200 });
+    return jsonNoStore({ grounds: result }, { status: 200 });
   } catch (error) {
     console.error("❌ Error loading pending grounds:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load pending grounds", error: error.message },
       { status: 500 }
     );

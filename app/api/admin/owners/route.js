@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 export async function GET() {
   try {
@@ -80,13 +82,13 @@ export async function GET() {
       totalBookings,
     };
 
-    return NextResponse.json(
+    return jsonNoStore(
       { owners: resultOwners, summary },
       { status: 200 }
     );
   } catch (error) {
     console.error("❌ Error in admin owners list:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load owners", error: error.message },
       { status: 500 }
     );

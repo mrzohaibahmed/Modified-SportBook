@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import User from "@/models/User";
+import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+
+export { dynamic };
 
 const SYSTEM_COMMISSION_RATE = 0.1;
 
@@ -105,13 +107,13 @@ export async function GET() {
       totalOwnerPayout: activeBookings.reduce((sum, b) => sum + b.ownerPayout, 0),
     };
 
-    return NextResponse.json(
+    return jsonNoStore(
       { bookings: resultBookings, summary },
       { status: 200 }
     );
   } catch (error) {
     console.error("❌ Error loading admin bookings:", error);
-    return NextResponse.json(
+    return jsonNoStore(
       { message: "Failed to load bookings", error: error.message },
       { status: 500 }
     );

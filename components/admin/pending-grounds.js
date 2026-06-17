@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Eye, Check, X, FileText } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast";
+import { adminFetchOptions } from "@/lib/api-no-store";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 
@@ -130,7 +131,7 @@ export function PendingGrounds() {
   useEffect(() => {
     const loadPending = async () => {
       try {
-        const res = await fetch("/api/admin/grounds/pending");
+        const res = await fetch("/api/admin/grounds/pending", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setPendingGrounds(data.grounds || []);

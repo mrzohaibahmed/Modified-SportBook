@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDashboardDisplayName } from "@/lib/display-name"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
 import { formatPKR } from "@/lib/currency"
+import { adminFetchOptions } from "@/lib/api-no-store"
 import { Loader2 } from "lucide-react"
 
 export default function OwnerDashboard() {
@@ -156,7 +157,7 @@ export default function OwnerDashboard() {
 
       try {
         const [groundsRes, ownerRes] = await Promise.all([
-          fetch(`/api/grounds?ownerId=${user.uid}`),
+          fetch(`/api/grounds?ownerId=${user.uid}`, adminFetchOptions),
           fetch(`/api/users/${user.uid}`),
         ])
         if (!groundsRes.ok) {
@@ -446,7 +447,34 @@ export default function OwnerDashboard() {
       })
 
       if (response.ok) {
-        setGrounds(grounds.filter((g) => g.id !== groundId))
+        const groundsRes = await fetch(
+          `/api/grounds?ownerId=${user.uid}`,
+          adminFetchOptions
+        )
+        if (groundsRes.ok) {
+          const groundsData = await groundsRes.json()
+          setGrounds(
+            groundsData.map((ground) => ({
+              id: String(ground._id),
+              name: ground.name,
+              description: ground.description,
+              address: ground.address,
+              latitude: ground.latitude,
+              longitude: ground.longitude,
+              price: ground.pricePerHour,
+              sportType: ground.sportType,
+              courts: ground.numberOfCourts,
+              images: ground.images,
+              businessRegistrationCertificate:
+                ground.businessRegistrationCertificate || "",
+              utilityBillCopy: ground.utilityBillCopy || "",
+              rating: ground.rating || 0,
+              isActive: ground.isActive,
+            }))
+          )
+        } else {
+          setGrounds(grounds.filter((g) => g.id !== groundId))
+        }
         showSuccess("Ground deleted")
       } else {
         const raw = await response.text().catch(() => "")

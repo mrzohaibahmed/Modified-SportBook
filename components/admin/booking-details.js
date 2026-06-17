@@ -46,6 +46,7 @@ import {
   AdminTableWrapper,
 } from "@/components/admin/admin-data-table";
 import { paginateItems } from "@/lib/admin-table-utils";
+import { adminFetchOptions } from "@/lib/api-no-store";
 import { cn } from "@/lib/utils";
 
 const filterFieldClass =
@@ -182,7 +183,7 @@ export function BookingDetails() {
   useEffect(() => {
     const loadBookings = async () => {
       try {
-        const res = await fetch("/api/admin/bookings");
+        const res = await fetch("/api/admin/bookings", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setBookings(data.bookings || []);

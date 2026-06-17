@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { adminFetchOptions } from "@/lib/api-no-store";
 import {
   Card,
   CardContent,
@@ -31,7 +32,7 @@ export function VerifiedGrounds() {
   useEffect(() => {
     const loadVerified = async () => {
       try {
-        const res = await fetch("/api/admin/grounds/verified");
+        const res = await fetch("/api/admin/grounds/verified", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setGrounds(data.grounds || []);
