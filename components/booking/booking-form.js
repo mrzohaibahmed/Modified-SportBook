@@ -29,6 +29,9 @@ export function BookingForm({
     agreedToTerms: false,
   })
 
+  const profileNameLocked = Boolean(user?.name)
+  const profileEmailLocked = Boolean(user?.email)
+
   useEffect(() => {
     if (!user) return
     setFormData((prev) => ({
@@ -108,11 +111,12 @@ export function BookingForm({
                 onChange={(e) =>
                   setFormData({ ...formData, playerName: e.target.value })
                 }
+                readOnly={profileNameLocked}
                 required
                 minLength={2}
                 maxLength={60}
                 autoComplete="name"
-                className="mt-1"
+                className={`mt-1${profileNameLocked ? " bg-muted-gray cursor-not-allowed" : ""}`}
               />
             </div>
             <div>
@@ -124,11 +128,12 @@ export function BookingForm({
                 onChange={(e) =>
                   setFormData({ ...formData, playerEmail: e.target.value })
                 }
+                readOnly={profileEmailLocked}
                 required
                 inputMode="email"
                 maxLength={254}
                 autoComplete="email"
-                className="mt-1"
+                className={`mt-1${profileEmailLocked ? " bg-muted-gray cursor-not-allowed" : ""}`}
               />
             </div>
           </div>
