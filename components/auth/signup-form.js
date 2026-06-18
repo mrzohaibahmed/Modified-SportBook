@@ -13,6 +13,7 @@ import { showError } from "@/lib/toast"
 
 const MAX_CNIC_IMAGE_SIZE = 1.5 * 1024 * 1024 // 1.5 MB
 const CNIC_REGEX = /^\d{5}-\d{7}-\d$/
+const VALID_NAME_REGEX = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u
 
 const formatCnic = (value) => {
   const digits = String(value || "").replace(/\D/g, "").slice(0, 13)
@@ -51,6 +52,17 @@ export function SignupForm({ onSignup }) {
 
   const isEmailFormatValid = (email) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim())
+
+  const getNameValidationError = (name) => {
+    const trimmed = String(name || "").trim().replace(/\s+/g, " ")
+    if (!trimmed) return "This field is required"
+    if (trimmed.length < 2) return "Name must be at least 2 characters"
+    if (trimmed.length > 60) return "Name must be at most 60 characters"
+    if (!VALID_NAME_REGEX.test(trimmed)) {
+      return "Enter a valid name using only letters, spaces, hyphens, or apostrophes"
+    }
+    return ""
+  }
 
   const getPasswordChecklist = (password) => {
     const p = String(password || "")
@@ -111,7 +123,8 @@ export function SignupForm({ onSignup }) {
       cnicBackImage: "",
       general: "",
     }
-    if (!formData.name.trim()) next.name = "This field is required"
+    const nameError = getNameValidationError(formData.name)
+    if (nameError) next.name = nameError
     if (!formData.email.trim()) next.email = "This field is required"
     else if (!isEmailFormatValid(formData.email)) next.email = "Invalid email format"
     if (!formData.password.trim()) next.password = "Password is required"
@@ -153,7 +166,7 @@ export function SignupForm({ onSignup }) {
     setLoading(true)
     try {
       const signupPayload = {
-        name: formData.name,
+        name: formData.name.trim().replace(/\s+/g, " "),
         email: formData.email,
         password: formData.password,
         role: formData.role,
