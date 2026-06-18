@@ -86,7 +86,7 @@ export function TimeSlotSelector({
       const start = new Date(`2000-01-01 ${slot.startTime}`);
       const end = new Date(`2000-01-01 ${slot.endTime}`);
       const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-      total += hours * pricePerHour;
+      total += hours * (slot.pricePerHour ?? pricePerHour);
     });
     return total;
   };

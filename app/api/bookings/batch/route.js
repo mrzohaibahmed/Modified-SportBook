@@ -4,6 +4,7 @@ import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
+import { getLocalDateString, isValidBookableYMD } from "@/lib/booking-datetime";
 
 // POST /api/bookings/batch - Create multiple bookings atomically
 export async function POST(request) {
@@ -28,6 +29,11 @@ export async function POST(request) {
         { message: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    const todayStr = getLocalDateString();
+    if (!isValidBookableYMD(date, todayStr)) {
+      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
     }
 
     // Verify user exists and has role "player" (not "owner")

@@ -6,9 +6,10 @@ import User from "@/models/User";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
-import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
+import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour, isValidBookableYMD } from "@/lib/booking-datetime";
 import { formatPKR } from "@/lib/currency";
 import { getAppUrl } from "@/lib/app-url";
+import { resolveBookingItemPrices, computeItemsTotalPrice } from "@/lib/dynamic-pricing";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -53,6 +54,10 @@ export async function POST(request) {
 
     // Ensure caller still holds valid reservations for all requested items (strong conflict prevention)
     const now = new Date();
+    const todayStr = getLocalDateString(now);
+    if (!isValidBookableYMD(date, todayStr)) {
+      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
+    }
     const holds = await Reservation.find({
       reservationGroupId,
       playerId,
@@ -152,14 +157,13 @@ export async function POST(request) {
 
     const currency = "pkr";
 
-    // Calculate total price in PKR on server
-    let totalPricePkr = 0;
-    for (const item of items) {
-      const start = new Date(`2000-01-01T${item.startTime}:00`);
-      const end = new Date(`2000-01-01T${item.endTime}:00`);
-      const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-      totalPricePkr += hours * item.pricePerHour;
-    }
+    const pricedItems = await resolveBookingItemPrices({
+      basePrice: ground.pricePerHour,
+      dynamicPricingEnabled: !!owner?.dynamicPricingEnabled,
+      date,
+      items,
+    });
+    const totalPricePkr = computeItemsTotalPrice(pricedItems);
 
     // Stripe expects the smallest currency unit.
     // PKR has 2 decimal places, so we send paisa (PKR * 100).
@@ -216,7 +220,7 @@ export async function POST(request) {
           groundId,
           date,
           reservationGroupId,
-          items: JSON.stringify(items),
+          items: JSON.stringify(pricedItems),
           meta: JSON.stringify(meta || {}),
         },
       },
@@ -226,7 +230,7 @@ export async function POST(request) {
         groundId,
         date,
         reservationGroupId,
-        items: JSON.stringify(items),
+        items: JSON.stringify(pricedItems),
         meta: JSON.stringify(meta || {}),
       },
     });

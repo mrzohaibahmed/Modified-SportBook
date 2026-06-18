@@ -19,9 +19,23 @@ import {
   parseSlotStartHour,
   isValidCalendarYMD,
   isValidBookableYMD,
+  getMaxBookableDateString,
 } from "@/lib/booking-datetime";
 import { formatPKR } from "@/lib/currency";
 import { showError, showWarning } from "@/lib/toast";
+
+function resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr) {
+  const base = pricing?.basePrice ?? ground?.basePrice ?? ground?.price;
+  if (
+    ground?.dynamic &&
+    bookingDate === todayStr &&
+    pricing?.isDynamic &&
+    typeof pricing.pricePerHour === "number"
+  ) {
+    return pricing.pricePerHour;
+  }
+  return base;
+}
 
 export default function BookingPage() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -57,10 +71,10 @@ export default function BookingPage() {
   const [currentStep, setCurrentStep] = useState("date");
   const [reservationGroupId, setReservationGroupId] = useState("");
   const [bookingId, setBookingId] = useState(null);
+  const [displayPricePerHour, setDisplayPricePerHour] = useState(null);
   const todayStr = getLocalDateString();
   const shownRecommendationSignatureRef = useRef("");
-  const maxAllowedYear = new Date().getFullYear() + 10;
-  const maxAllowedDateStr = `${maxAllowedYear}-12-31`;
+  const maxBookableDateStr = getMaxBookableDateString();
 
   const bookingSearchFromState = ({ step, date, reservationId }) => {
     const qp = new URLSearchParams();
@@ -95,7 +109,7 @@ export default function BookingPage() {
     const urlDate = (searchParams.get("date") || "").trim();
     const urlRid = (searchParams.get("reservationGroupId") || "").trim();
 
-    if (urlDate && isValidCalendarYMD(urlDate)) {
+    if (urlDate && isValidBookableYMD(urlDate, todayStr)) {
       setSelectedDate(urlDate);
     }
     if (urlRid) {
@@ -192,21 +206,20 @@ export default function BookingPage() {
             latitude: g.latitude,
             longitude: g.longitude,
             price: g.pricePerHour,
+            basePrice: g.pricePerHour,
             sportType: g.sportType,
             courts: g.numberOfCourts,
             images: g.images || ["/placeholder.svg"],
             rating: g.rating || 0,
           };
 
-          // Enhance with dynamic pricing if enabled for this owner
+          // Check if owner has dynamic pricing enabled (display updates when a date is selected)
           try {
             const pricingRes = await fetch(`/api/pricing/ground?groundId=${g._id}`);
             if (pricingRes.ok) {
               const pricing = await pricingRes.json();
-              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
-                transformed.price = pricing.pricePerHour;
+              if (pricing.isDynamic) {
                 transformed.dynamic = true;
-                transformed.basePrice = g.pricePerHour;
               }
             }
           } catch (e) {
@@ -214,6 +227,7 @@ export default function BookingPage() {
           }
 
           setGround(transformed);
+          setDisplayPricePerHour(g.pricePerHour);
           const c = Array.from({ length: transformed.courts }, (_, i) => ({ id: i + 1, name: `Court ${i + 1}`, isAvailable: true }));
           setCourts(c);
         } else {
@@ -227,6 +241,37 @@ export default function BookingPage() {
     };
     if (groundId) loadGround();
   }, [groundId]);
+
+  // Update header price when the player picks a date: dynamic for today, base for future dates.
+  useEffect(() => {
+    if (!ground?.id) return;
+    const bookingDate = String(selectedDate || "").trim();
+    if (!bookingDate || !isValidBookableYMD(bookingDate, todayStr)) {
+      setDisplayPricePerHour(ground.basePrice ?? ground.price);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const pricingRes = await fetch(
+          `/api/pricing/ground?groundId=${encodeURIComponent(ground.id)}&date=${encodeURIComponent(bookingDate)}`
+        );
+        if (!pricingRes.ok || cancelled) return;
+        const pricing = await pricingRes.json();
+        if (cancelled) return;
+        setDisplayPricePerHour(resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr));
+      } catch {
+        if (!cancelled) {
+          setDisplayPricePerHour(ground.basePrice ?? ground.price);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate, ground?.id, ground?.basePrice, ground?.price, todayStr]);
 
   // Persist booking draft so navigation doesn't wipe progress.
   useEffect(() => {
@@ -521,12 +566,34 @@ export default function BookingPage() {
         };
       });
 
+      let slotPrices = {};
+      try {
+        const pricingRes = await fetch(
+          `/api/pricing/ground?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
+          { cache: force ? "no-cache" : "default" }
+        );
+        if (pricingRes.ok) {
+          const pricing = await pricingRes.json();
+          if (pricing.slotPrices && typeof pricing.slotPrices === "object") {
+            slotPrices = pricing.slotPrices;
+          }
+          setDisplayPricePerHour(resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr));
+        }
+      } catch {
+        // Fall back to base price per slot below.
+      }
+
+      const pricedTimeSlots = enrichedTimeSlots.map((slot) => ({
+        ...slot,
+        pricePerHour: slotPrices[slot.startTime] ?? ground?.basePrice ?? ground?.price,
+      }));
+
       const compactRecommended = recommendedRows.map((slot) => ({
         startTime: slot.startTime,
         score: slot.score,
       }));
       setRecommendedSlots(compactRecommended);
-      setTimeSlots(enrichedTimeSlots);
+      setTimeSlots(pricedTimeSlots);
       setLastUpdateTime(new Date());
 
       const shownSignature = `${bookingDate}:${compactRecommended
@@ -748,9 +815,8 @@ export default function BookingPage() {
   const handleDateSelect = async () => {
     const raw = String(selectedDate || "").trim();
     if (!raw) return;
-    const y = Number(raw.slice(0, 4));
-    if (!isValidBookableYMD(raw, todayStr) || !Number.isFinite(y) || y > maxAllowedYear) {
-      showWarning("Please enter a valid date (current year or future).");
+    if (!isValidBookableYMD(raw, todayStr)) {
+      showWarning("Please select a date from today up to 30 days ahead.");
       return;
     }
     await generateTimeSlotsAndFetchBlocks(true, raw);
@@ -1063,10 +1129,12 @@ export default function BookingPage() {
       const start = new Date(`2000-01-01 ${slot.startTime}`);
       const end = new Date(`2000-01-01 ${slot.endTime}`);
       const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-      total += hours * ground.price;
+      total += hours * (slot.pricePerHour ?? ground.basePrice ?? ground.price);
     });
     return total;
   };
+
+  const headerPricePerHour = displayPricePerHour ?? ground.basePrice ?? ground.price;
 
   return (
     <div className="min-h-screen flex flex-col w-full max-w-full">
@@ -1094,7 +1162,7 @@ export default function BookingPage() {
                     </div>
                     <div className="min-w-0 text-right md:text-right">
                       <div className="text-2xl font-bold text-orange break-words">
-                        {formatPKR(ground.price)}/hour
+                        {formatPKR(headerPricePerHour)}/hour
                       </div>
                     </div>
                   </div>
@@ -1160,27 +1228,20 @@ export default function BookingPage() {
                     onBlur={(e) => {
                       const v = String(e.target.value || "").trim();
                       if (!v) return;
-                      const y = Number(v.slice(0, 4));
-                      if (!isValidBookableYMD(v, todayStr) || !Number.isFinite(y) || y > maxAllowedYear) {
-                        showWarning("Please enter a valid date (current year or future).");
+                      if (!isValidBookableYMD(v, todayStr)) {
+                        showWarning("Please select a date from today up to 30 days ahead.");
                         setSelectedDate("");
                       }
                     }}
                     min={todayStr}
-                    max={maxAllowedDateStr}
+                    max={maxBookableDateStr}
                     className="mt-1"
                   />
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Button
                     onClick={handleDateSelect}
-                    disabled={
-                      (() => {
-                        const v = String(selectedDate || "").trim();
-                        const y = Number(v.slice(0, 4));
-                        return !isValidBookableYMD(v, todayStr) || !Number.isFinite(y) || y > maxAllowedYear;
-                      })()
-                    }
+                    disabled={!isValidBookableYMD(String(selectedDate || "").trim(), todayStr)}
                     className="w-full sm:flex-1 bg-orange hover:bg-orange/90 text-white"
                   >
                     Continue
@@ -1204,7 +1265,7 @@ export default function BookingPage() {
                 selectedDate={selectedDate}
                 timeSlots={timeSlots}
                 courts={courts}
-                pricePerHour={ground.price}
+                pricePerHour={headerPricePerHour}
                 onSlotSelect={handleSlotSelect}
                 selectedSlots={selectedSlots}
                 recommendedCount={recommendedSlots.length}

@@ -6,7 +6,7 @@ import TimeBlock from "@/models/TimeBlock";
 import User from "@/models/User";
 import { sendBookingCancellationEmail } from "@/lib/email";
 import { sportyEmailWrapper, cancellationBodyHtml, ownerCancellationBodyHtml } from "@/lib/email-templates";
-import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour } from "@/lib/booking-datetime";
+import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour, isValidBookableYMD } from "@/lib/booking-datetime";
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2;
 
@@ -143,6 +143,10 @@ export async function POST(request) {
     }
 
     const now = new Date();
+    const todayStr = getLocalDateString(now);
+    if (!isValidBookableYMD(date, todayStr)) {
+      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
+    }
     const sh = parseSlotStartHour(startTime);
     if (date === getLocalDateString(now) && sh < getFirstBookableHourForDate(date, now)) {
       return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });

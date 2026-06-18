@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Reservation from "@/models/Reservation";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
+import { getLocalDateString, isValidBookableYMD } from "@/lib/booking-datetime";
 
 const DEFAULT_TTL_SECONDS = 5 * 60; // 5 minutes
 
@@ -58,6 +59,11 @@ export async function POST(request) {
 
     if (normalizedSlots.length !== slots.length) {
       return NextResponse.json({ message: "Invalid slot data" }, { status: 400 });
+    }
+
+    const todayStr = getLocalDateString();
+    if (!isValidBookableYMD(date, todayStr)) {
+      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
     }
 
     await connectToDatabase();
