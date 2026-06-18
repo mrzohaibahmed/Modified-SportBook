@@ -685,7 +685,12 @@ export default function OwnerDashboard() {
 
           {showAddForm && (
             <div ref={formRef} className="mb-8">
-              <AddGroundForm onAddGround={handleAddGround} onCancel={handleCancelForm} initialData={editingGround} />
+              <AddGroundForm
+                key={editingGround?.id ?? "new"}
+                onAddGround={handleAddGround}
+                onCancel={handleCancelForm}
+                initialData={editingGround}
+              />
             </div>
           )}
 

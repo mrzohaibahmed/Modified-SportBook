@@ -57,6 +57,37 @@ function isLahoreByText(address) {
   return /lahore/i.test(String(address || ""))
 }
 
+const EMPTY_FORM_DATA = {
+  name: "",
+  description: "",
+  address: "",
+  latitude: "",
+  longitude: "",
+  price: "",
+  sportType: "",
+  courts: "1",
+  images: [],
+  businessRegistrationCertificate: "",
+  utilityBillCopy: "",
+}
+
+function buildFormDataFromInitial(initialData) {
+  if (!initialData) return { ...EMPTY_FORM_DATA }
+  return {
+    name: initialData.name || "",
+    description: initialData.description || "",
+    address: initialData.address || "",
+    latitude: initialData.latitude?.toString() || "",
+    longitude: initialData.longitude?.toString() || "",
+    price: (initialData.price ?? initialData.pricePerHour)?.toString() || "",
+    sportType: initialData.sportType || "",
+    courts: (initialData.courts ?? initialData.numberOfCourts)?.toString() || "1",
+    images: initialData.images || [],
+    businessRegistrationCertificate: initialData.businessRegistrationCertificate || "",
+    utilityBillCopy: initialData.utilityBillCopy || "",
+  }
+}
+
 async function forwardGeocodeAddress(address) {
   const q = String(address || "").trim()
   if (!GEOAPIFY_API_KEY || q.length < 3) return null
@@ -83,19 +114,7 @@ async function forwardGeocodeAddress(address) {
 }
 
 export function AddGroundForm({ onAddGround, onCancel, initialData }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    address: "",
-    latitude: "",
-    longitude: "",
-    price: "",
-    sportType: "",
-    courts: "1",
-    images: [],
-    businessRegistrationCertificate: "",
-    utilityBillCopy: "",
-  })
+  const [formData, setFormData] = useState(() => buildFormDataFromInitial(initialData))
 
   const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [isAddressResolving, setIsAddressResolving] = useState(false)
@@ -105,20 +124,9 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   const utilityBillInputRef = useRef(null)
 
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        name: initialData.name || "",
-        description: initialData.description || "",
-        address: initialData.address || "",
-        latitude: initialData.latitude?.toString() || "",
-        longitude: initialData.longitude?.toString() || "",
-        price: initialData.price?.toString() || "",
-        sportType: initialData.sportType || "",
-        courts: initialData.courts?.toString() || "1",
-        images: initialData.images || [],
-        businessRegistrationCertificate: initialData.businessRegistrationCertificate || "",
-        utilityBillCopy: initialData.utilityBillCopy || "",
-      })
+    setFormData(buildFormDataFromInitial(initialData))
+    if (initialData?.address) {
+      skipNextGeocodeRef.current = true
     }
   }, [initialData])
 
