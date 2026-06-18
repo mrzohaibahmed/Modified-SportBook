@@ -47,8 +47,8 @@ export default function PlayerDashboard() {
         const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : []
         const favoriteIds = favoriteGrounds.map(f => f.id)
 
-        // Transform grounds and mark favorites
-        const transformed = groundsData.map(g => ({
+        // Transform grounds and mark favorites (initially with base price)
+        const baseTransformed = groundsData.map(g => ({
           id: g._id,
           name: g.name,
           description: g.description,
@@ -62,8 +62,29 @@ export default function PlayerDashboard() {
           rating: g.rating || 0,
           isFavorite: favoriteIds.includes(g._id),
         }))
+
+        const withDynamic = await Promise.all(
+          baseTransformed.map(async (g) => {
+            try {
+              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`)
+              if (!res.ok) return g
+              const pricing = await res.json()
+              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
+                return {
+                  ...g,
+                  price: pricing.pricePerHour,
+                  dynamic: true,
+                  basePrice: g.price,
+                }
+              }
+              return g
+            } catch {
+              return g
+            }
+          })
+        )
         
-        setGrounds(transformed)
+        setGrounds(withDynamic)
       } catch (e) {
         console.error('Failed to load grounds and favorites', e)
       }

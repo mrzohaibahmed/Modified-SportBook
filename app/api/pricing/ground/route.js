@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
+import { getPeakHourScores } from "@/lib/recommendation/slot-recommender";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 
@@ -33,7 +34,9 @@ async function fetchLahoreWeather() {
 }
 
 
-function computeDynamicPrice(basePrice, weather, now = new Date()) {
+const PEAK_SURGE_MAX = 0.25;
+
+function computeDynamicPrice(basePrice, weather, peakScores, now = new Date()) {
   let multiplier = 1.0;
   const hour = now.getHours();
   const day = now.getDay(); // 0 = Sunday, 6 = Saturday
@@ -52,10 +55,13 @@ function computeDynamicPrice(basePrice, weather, now = new Date()) {
     factors.push("Weekend +20%");
   }
 
-  // Rule 2: Evening peak (7:00 PM – 11:00 PM), every day
-  if (hour >= 19 && hour <= 23) {
-    multiplier += 0.25;
-    factors.push("Evening peak (7–11 PM) +25%");
+  // Rule 2: Platform-wide peak demand (last 30 days of bookings)
+  const peakKey = `${String(hour).padStart(2, "0")}:00`;
+  const peakScore = peakScores[peakKey] ?? 0.2;
+  if (peakScore >= 0.5) {
+    const peakSurge = Math.round(peakScore * PEAK_SURGE_MAX * 100) / 100;
+    multiplier += peakSurge;
+    factors.push(`Platform peak demand +${Math.round(peakSurge * 100)}%`);
   }
 
   // Rule 3: Pleasant weather (Clear or Clouds, 18–32°C)
@@ -145,10 +151,14 @@ export async function GET(request) {
       );
     }
 
-    const weather = await fetchLahoreWeather();
+    const [weather, peakScores] = await Promise.all([
+      fetchLahoreWeather(),
+      getPeakHourScores(),
+    ]);
     const { dynamicPrice, multiplier, factors } = computeDynamicPrice(
       basePrice,
-      weather
+      weather,
+      peakScores
     );
 
     return NextResponse.json(
