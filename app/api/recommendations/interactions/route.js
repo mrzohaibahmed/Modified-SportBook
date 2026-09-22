@@ -39,7 +39,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("Error logging recommendation interaction:", error);
     return NextResponse.json(
-      { message: "Failed to log recommendation interaction", error: error.message },
+      { message: "Failed to log recommendation interaction" },
       { status: 500 }
     );
   }

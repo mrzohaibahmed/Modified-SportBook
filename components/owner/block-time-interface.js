@@ -12,6 +12,7 @@ import { AdminEmptyState } from "@/components/admin/admin-empty-state"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { CalendarDays, Clock, X } from "lucide-react"
+import { authFetch } from "@/lib/api-client"
 
 const filterFieldClass =
   "h-10 rounded-md border border-gray-200 bg-white px-3 text-sm text-navy shadow-sm transition-[border-color,box-shadow] duration-200 focus-visible:border-orange focus-visible:ring-2 focus-visible:ring-orange/25 focus-visible:outline-none"
@@ -177,9 +178,8 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
         }
 
         try {
-          const response = await fetch("/api/timeblocks", {
+          const response = await authFetch("/api/timeblocks", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               groundId,
               ownerId,

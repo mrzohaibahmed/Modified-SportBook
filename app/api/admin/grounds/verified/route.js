@@ -3,11 +3,13 @@ import Ground from "@/models/Ground";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
 
 export { dynamic };
 
-export async function GET() {
+export async function GET(request) {
   try {
+    await requireAdmin(request);
     await connectToDatabase();
 
     const grounds = await Ground.find({ isActive: true }).lean();
@@ -62,9 +64,12 @@ export async function GET() {
 
     return jsonNoStore({ grounds: result }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error loading verified grounds:", error);
     return jsonNoStore(
-      { message: "Failed to load verified grounds", error: error.message },
+      { message: "Failed to load verified grounds" },
       { status: 500 }
     );
   }

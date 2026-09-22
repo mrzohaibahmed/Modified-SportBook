@@ -123,7 +123,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("Error updating recommendation weights:", error);
     return NextResponse.json(
-      { message: "Failed to update recommendation weights", error: error.message },
+      { message: "Failed to update recommendation weights" },
       { status: 500 }
     );
   }

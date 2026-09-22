@@ -23,6 +23,7 @@ import {
 } from "@/lib/booking-datetime";
 import { formatPKR } from "@/lib/currency";
 import { showError, showWarning } from "@/lib/toast";
+import { apiFetch, authFetch } from "@/lib/api-client";
 
 function resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr) {
   const base = pricing?.basePrice ?? ground?.basePrice ?? ground?.price;
@@ -130,9 +131,8 @@ export default function BookingPage() {
     if (!user?.uid || !ground?.id || !selectedDate) return;
 
     try {
-      await fetch("/api/recommendations/interactions", {
+      await authFetch("/api/recommendations/interactions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           playerId: user.uid,
           groundId: ground.id,
@@ -166,9 +166,8 @@ export default function BookingPage() {
           const slot = timeSlots.find((s) => s.id === slotId);
           return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
         });
-        fetch("/api/reservations/hold", {
+        authFetch("/api/reservations/hold", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             playerId: user.uid,
             groundId: ground.id,
@@ -343,7 +342,7 @@ export default function BookingPage() {
 
         // If we have a reservation group, validate it and rebuild selected slots from server.
         if (draft.reservationGroupId) {
-          const groupRes = await fetch(
+          const groupRes = await authFetch(
             `/api/reservations/group?reservationGroupId=${encodeURIComponent(draft.reservationGroupId)}&playerId=${encodeURIComponent(
               user.uid
             )}&groundId=${encodeURIComponent(ground.id)}&date=${encodeURIComponent(draft.selectedDate)}`
@@ -528,7 +527,7 @@ export default function BookingPage() {
 
       let recommendedRows = [];
       try {
-        const recommendationsRes = await fetch(
+        const recommendationsRes = await apiFetch(
           `/api/recommendations/slots?groundId=${encodeURIComponent(groundId          )}&date=${encodeURIComponent(
             bookingDate
           )}&playerId=${encodeURIComponent(user?.uid || "")}`,
@@ -873,7 +872,7 @@ export default function BookingPage() {
       const slot = timeSlots.find(s => s.id === slotId);
       if (!slot) return false;
 
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/availability?groundId=${ground.id}&date=${selectedDate}&startTime=${slot.startTime}&court=${courtId}&playerId=${encodeURIComponent(
           user.uid
         )}`
@@ -915,9 +914,8 @@ export default function BookingPage() {
         return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
       });
 
-      const holdRes = await fetch("/api/reservations/hold", {
+      const holdRes = await authFetch("/api/reservations/hold", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           playerId: user.uid,
           groundId: ground.id,
@@ -961,9 +959,8 @@ export default function BookingPage() {
     if (!selectedDate) return;
     // Release the hold when returning to Step 2 so the slots become free for everyone again.
     if (reservationGroupId && user?.uid) {
-      fetch("/api/reservations/release", {
+      authFetch("/api/reservations/release", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reservationGroupId, playerId: user.uid }),
         keepalive: true,
       }).catch(() => {});
@@ -984,9 +981,8 @@ export default function BookingPage() {
   const handleCancelToDateStep = () => {
     // Release the hold when returning to Step 1 so the slots become free for everyone again.
     if (reservationGroupId && user?.uid) {
-      fetch("/api/reservations/release", {
+      authFetch("/api/reservations/release", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reservationGroupId, playerId: user.uid }),
         keepalive: true,
       }).catch(() => {});
@@ -1027,9 +1023,8 @@ export default function BookingPage() {
           const slot = timeSlots.find((s) => s.id === slotId);
           return { startTime: slot?.startTime, endTime: slot?.endTime, court: courtId };
         });
-        await fetch("/api/reservations/hold", {
+        await authFetch("/api/reservations/hold", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             playerId: user.uid,
             groundId: ground.id,
@@ -1054,9 +1049,8 @@ export default function BookingPage() {
         };
       });
 
-      const response = await fetch('/api/stripe/create-checkout-session', {
+      const response = await authFetch('/api/stripe/create-checkout-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           playerId: user.uid,
           ownerId: ground.ownerId || "",

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { adminFetchOptions } from "@/lib/api-no-store";
+import { authFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 function OverviewStatCard({ title, value, subtitle, icon: Icon, accentClass, borderClass, gradientClass }) {
@@ -57,7 +58,7 @@ export function AdminStatistics() {
   useEffect(() => {
     const loadStats = async () => {
       try {
-        const res = await fetch("/api/admin/overview", adminFetchOptions);
+        const res = await authFetch("/api/admin/overview", adminFetchOptions);
         if (!res.ok) return;
         const data = await res.json();
         setStats((prev) => ({ ...prev, ...data }));

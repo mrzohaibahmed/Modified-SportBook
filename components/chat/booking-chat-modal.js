@@ -8,6 +8,7 @@ import { formatMessageTime } from "@/lib/chat-utils"
 import { showError } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { Loader2, MapPin, Send, X } from "lucide-react"
+import { authFetch } from "@/lib/api-client"
 
 export function BookingChatModal({
   isOpen,
@@ -33,7 +34,7 @@ export function BookingChatModal({
 
   const loadConversation = useCallback(async () => {
     if (!bookingId || !userId) return null
-    const res = await fetch(
+    const res = await authFetch(
       `/api/conversations?bookingId=${encodeURIComponent(bookingId)}&userId=${encodeURIComponent(userId)}`
     )
     if (!res.ok) {
@@ -46,7 +47,7 @@ export function BookingChatModal({
   const loadMessages = useCallback(
     async (conversationId, markRead = true) => {
       if (!conversationId || !userId) return []
-      const res = await fetch(
+      const res = await authFetch(
         `/api/messages?conversationId=${encodeURIComponent(conversationId)}&userId=${encodeURIComponent(userId)}&markRead=${markRead}`
       )
       if (!res.ok) {
@@ -127,9 +128,8 @@ export function BookingChatModal({
 
     setSending(true)
     try {
-      const res = await fetch("/api/messages", {
+      const res = await authFetch("/api/messages", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           conversationId: conversation.id,
           senderId: userId,

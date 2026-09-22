@@ -12,6 +12,7 @@ import {
   sendEmailVerification,
 } from "firebase/auth";
 import { showError, showSuccess } from "@/lib/toast";
+import { authFetch, getAuthToken } from "@/lib/api-client";
 
 const AuthContext = createContext(undefined);
 
@@ -47,9 +48,8 @@ export function AuthProvider({ children }) {
 
   // ✅ Save user to MongoDB
   const saveUserToMongo = async (userData) => {
-    const res = await fetch("/api/users", {
+    const res = await authFetch("/api/users", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(userData),
     });
 
@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
   // ✅ Fetch user from MongoDB
   const fetchUserFromMongo = async (uid) => {
     try {
-      const res = await fetch(`/api/users/${uid}`);
+      const res = await authFetch(`/api/users/${uid}`);
       if (res.ok) return await res.json();
       return null;
     } catch {
@@ -320,9 +320,8 @@ export function AuthProvider({ children }) {
 
     await updateProfile(firebaseUser, { displayName: trimmed });
 
-    const res = await fetch(`/api/users/${firebaseUser.uid}`, {
+    const res = await authFetch(`/api/users/${firebaseUser.uid}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed }),
     });
 
@@ -359,6 +358,12 @@ export function AuthProvider({ children }) {
         resendVerificationEmail,
         updateUserName,
         isLoading,
+        // Exposes the current Firebase ID token for callers that need it
+        // directly. Prefer importing authFetch/apiFetch from
+        // "@/lib/api-client" for API calls -- this is here for parity and
+        // for any non-fetch use (e.g. attaching the token to a WebSocket).
+        // Never cache or persist the returned token yourself.
+        getIdToken: getAuthToken,
       }}
     >
       {children}

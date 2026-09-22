@@ -9,6 +9,7 @@ import { formatBookingDate } from "@/lib/booking-ui-utils"
 import { formatMessageTime } from "@/lib/chat-utils"
 import { MessageSquare } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { authFetch } from "@/lib/api-client"
 
 export function OwnerMessagesSection({ ownerId, onOpenChat }) {
   const [conversations, setConversations] = useState([])
@@ -17,7 +18,7 @@ export function OwnerMessagesSection({ ownerId, onOpenChat }) {
   const fetchConversations = useCallback(async () => {
     if (!ownerId) return
     try {
-      const res = await fetch(`/api/conversations?ownerId=${encodeURIComponent(ownerId)}`)
+      const res = await authFetch(`/api/conversations?ownerId=${encodeURIComponent(ownerId)}`)
       if (res.ok) {
         const data = await res.json()
         setConversations(Array.isArray(data) ? data : [])

@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
-import Ground from "@/models/Ground";
-import TimeBlock from "@/models/TimeBlock";
 import User from "@/models/User";
 import { sendBookingCancellationEmail } from "@/lib/email";
 import { sportyEmailWrapper, cancellationBodyHtml, ownerCancellationBodyHtml } from "@/lib/email-templates";
-import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour, isValidBookableYMD } from "@/lib/booking-datetime";
+import { requireUser, AuthError } from "@/lib/auth/server-auth";
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2;
 
@@ -44,6 +42,13 @@ export async function GET(request) {
     const ownerId = searchParams.get("ownerId");
     const groundId = searchParams.get("groundId");
 
+    if (!playerId && !ownerId && !groundId) {
+      return NextResponse.json(
+        { message: "At least one of playerId, ownerId, or groundId is required." },
+        { status: 400 }
+      );
+    }
+
     const query = {};
     if (playerId) query.playerId = playerId;
     if (ownerId) query.ownerId = ownerId;
@@ -70,124 +75,55 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error fetching bookings:", error);
     return NextResponse.json(
-      { message: "Failed to fetch bookings", error: error.message },
+      { message: "Failed to fetch bookings" },
       { status: 500 }
     );
   }
 }
 
-// POST /api/bookings
-export async function POST(request) {
-  try {
-    await connectToDatabase();
-
-    const body = await request.json();
-    const {
-      playerId,
-      ownerId,
-      groundId,
-      groundName,
-      groundImage,
-      date,
-      startTime,
-      endTime,
-      court,
-      totalPrice,
-    } = body;
-
-    if (!playerId || !ownerId || !groundId || !date || !startTime || !endTime || !court || !totalPrice) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
-    }
-
-    // Verify user exists and has role "player" (not "owner")
-    const user = await User.findOne({ uid: playerId }).lean();
-    if (!user) {
-      return NextResponse.json({ message: "User not found. Please log in to make a booking." }, { status: 401 });
-    }
-    if (user.role !== "player") {
-      return NextResponse.json({ 
-        message: "Only player accounts can create bookings. Ground owners cannot make bookings." 
-      }, { status: 403 });
-    }
-
-    // Optional: ensure ground exists
-    const ground = await Ground.findById(groundId).lean();
-    if (!ground) {
-      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
-    }
-
-    // Check for existing bookings in slots array
-    const existingBooking = await Booking.findOne({ 
-      groundId, 
-      date, 
-      "slots": { $elemMatch: { startTime, court } },
-      status: { $in: ["confirmed", "pending"] } // Only check active bookings
-    });
-    if (existingBooking) {
-      return NextResponse.json({ message: "Selected slot is already booked" }, { status: 409 });
-    }
-
-    // Check for time blocks (owner-blocked slots)
-    const timeBlock = await TimeBlock.findOne({
-      groundId,
-      date,
-      startTime,
-      court,
-      isActive: true
-    });
-    if (timeBlock) {
-      return NextResponse.json({ 
-        message: "Selected slot is blocked by owner", 
-        reason: timeBlock.reason 
-      }, { status: 409 });
-    }
-
-    const now = new Date();
-    const todayStr = getLocalDateString(now);
-    if (!isValidBookableYMD(date, todayStr)) {
-      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
-    }
-    const sh = parseSlotStartHour(startTime);
-    if (date === getLocalDateString(now) && sh < getFirstBookableHourForDate(date, now)) {
-      return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });
-    }
-
-    const booking = await Booking.create({
-      playerId,
-      ownerId,
-      groundId,
-      groundName: groundName || ground.name,
-      groundImage: groundImage || ground.images?.[0],
-      groundLatitude: typeof ground.latitude === "number" ? ground.latitude : undefined,
-      groundLongitude: typeof ground.longitude === "number" ? ground.longitude : undefined,
-      date,
-      slots: [{ startTime, endTime, court }],
-      totalPrice,
-      status: "confirmed",
-    });
-
-    return NextResponse.json({ message: "Booking created", booking }, { status: 201 });
-  } catch (error) {
-    console.error("❌ Error creating booking:", error);
-    return NextResponse.json(
-      { message: "Failed to create booking", error: error.message },
-      { status: 500 }
-    );
-  }
-}
+// Note: there is deliberately no POST handler here. Bookings are only ever
+// created through the Stripe-mediated flow (create-checkout-session ->
+// Stripe -> confirm/webhook -> lib/booking/finalize-checkout.js), which is
+// the only path with an atomic Reservation hold backing it. A prior direct
+// POST /api/bookings existed but had zero callers in the UI and created
+// bookings via a check-then-write race with no hold protecting it -- it was
+// removed rather than hardened, since nothing in the app needs it.
 
 // PUT /api/bookings
+// Only cancellation is supported through this route -- the caller may never
+// mass-assign arbitrary fields (playerId, ownerId, totalPrice, status other
+// than "cancelled", etc).
 export async function PUT(request) {
   try {
+    const { uid, mongoUser } = await requireUser(request);
     await connectToDatabase();
     const body = await request.json();
-    const { id, ...update } = body;
+    const { id, status } = body;
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
 
     const existingBooking = await Booking.findById(id).lean();
     if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
 
-    if (update.status === "cancelled") {
+    const canModify =
+      uid === existingBooking.playerId ||
+      uid === existingBooking.ownerId ||
+      mongoUser.role === "admin";
+    if (!canModify) {
+      return NextResponse.json(
+        { message: "You do not have permission to modify this booking." },
+        { status: 403 }
+      );
+    }
+
+    if (status !== "cancelled") {
+      return NextResponse.json(
+        { message: "Unsupported update. Only cancellation is allowed through this endpoint." },
+        { status: 400 }
+      );
+    }
+    const update = { status: "cancelled" };
+
+    {
       const earliestStartTime = getEarliestSlotStartTime(existingBooking);
       const bookingStart = toLocalDateTime(existingBooking.date, earliestStartTime);
       if (!bookingStart) {
@@ -289,9 +225,12 @@ export async function PUT(request) {
 
     return NextResponse.json({ message: "Booking updated", booking: updated }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error updating booking:", error);
     return NextResponse.json(
-      { message: "Failed to update booking", error: error.message },
+      { message: "Failed to update booking" },
       { status: 500 }
     );
   }
@@ -300,18 +239,35 @@ export async function PUT(request) {
 // DELETE /api/bookings?id=...
 export async function DELETE(request) {
   try {
+    const { uid, mongoUser } = await requireUser(request);
     await connectToDatabase();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
 
-    const deleted = await Booking.findByIdAndDelete(id);
-    if (!deleted) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
+    const existingBooking = await Booking.findById(id).lean();
+    if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
+
+    const canDelete =
+      uid === existingBooking.playerId ||
+      uid === existingBooking.ownerId ||
+      mongoUser.role === "admin";
+    if (!canDelete) {
+      return NextResponse.json(
+        { message: "You do not have permission to delete this booking." },
+        { status: 403 }
+      );
+    }
+
+    await Booking.findByIdAndDelete(id);
     return NextResponse.json({ message: "Booking deleted" }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error deleting booking:", error);
     return NextResponse.json(
-      { message: "Failed to delete booking", error: error.message },
+      { message: "Failed to delete booking" },
       { status: 500 }
     );
   }

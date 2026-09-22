@@ -1,13 +1,15 @@
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
 
 export { dynamic };
 
 const SYSTEM_COMMISSION_RATE = 0.1;
 
-export async function GET() {
+export async function GET(request) {
   try {
+    await requireAdmin(request);
     await connectToDatabase();
     const validBookingStatusFilter = {
       status: { $nin: ["cancelled", "canceled"] },
@@ -86,9 +88,12 @@ export async function GET() {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error loading revenue analytics:", error);
     return jsonNoStore(
-      { message: "Failed to load revenue analytics", error: error.message },
+      { message: "Failed to load revenue analytics" },
       { status: 500 }
     );
   }

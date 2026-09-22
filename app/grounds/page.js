@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
 import { GroundBrowser } from "@/components/player/ground-browser"
 import { useRouter } from "next/navigation"
+import { authFetch } from "@/lib/api-client"
 
 export default function GroundsPage() {
   const { user, logout } = useAuth()
@@ -41,7 +42,7 @@ export default function GroundsPage() {
         }
 
         // 2) Fallback: resume from active reservation in DB (if any).
-        const res = await fetch(`/api/reservations/mine-active?playerId=${encodeURIComponent(user.uid)}`)
+        const res = await authFetch(`/api/reservations/mine-active?playerId=${encodeURIComponent(user.uid)}`)
         if (!res.ok) return
         const data = await res.json().catch(() => ({}))
         if (!data?.hasActiveReservation || !data?.groundId || !data?.reservationGroupId) return
@@ -88,7 +89,7 @@ export default function GroundsPage() {
         // Fetch user's favorites (only when logged in)
         let favoriteIds = [];
         if (user?.uid) {
-          const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`);
+          const favoritesRes = await authFetch(`/api/favorites?uid=${user.uid}`);
           const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : [];
           favoriteIds = favoriteGrounds.map((f) => f.id);
         }
@@ -214,7 +215,7 @@ export default function GroundsPage() {
     try {
       if (ground.isFavorite) {
         // Remove from favorites
-        const response = await fetch(`/api/favorites?uid=${user.uid}&groundId=${groundId}`, {
+        const response = await authFetch(`/api/favorites?uid=${user.uid}&groundId=${groundId}`, {
           method: 'DELETE'
         })
         if (response.ok) {
@@ -224,9 +225,8 @@ export default function GroundsPage() {
         }
       } else {
         // Add to favorites
-        const response = await fetch('/api/favorites', {
+        const response = await authFetch('/api/favorites', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ uid: user.uid, groundId })
         })
         if (response.ok) {

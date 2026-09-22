@@ -5,6 +5,7 @@ import Conversation from "@/models/Conversation"
 import Booking from "@/models/Booking"
 import User from "@/models/User"
 import { canChatForBookingStatus } from "@/lib/chat-utils"
+import { requireUser, AuthError } from "@/lib/auth/server-auth"
 
 async function enrichConversation(conv) {
   return {
@@ -68,20 +69,21 @@ async function getOrCreateConversation(bookingId, userId) {
 }
 
 // GET /api/conversations?playerId= | ?ownerId= | ?bookingId=&userId=
+// The party (playerId/ownerId/userId) is always the verified caller -- never
+// a client-supplied id -- so nobody can list or open another party's chats.
 export async function GET(request) {
   try {
+    const { uid } = await requireUser(request)
     await connectToDatabase()
     const { searchParams } = new URL(request.url)
     const bookingId = searchParams.get("bookingId")
-    const userId = searchParams.get("userId")
-    const playerId = searchParams.get("playerId")
-    const ownerId = searchParams.get("ownerId")
+    const wantsList = searchParams.get("playerId") || searchParams.get("ownerId")
 
-    if (bookingId && userId) {
+    if (bookingId && !wantsList) {
       if (!mongoose.Types.ObjectId.isValid(bookingId)) {
         return NextResponse.json({ message: "Invalid booking ID" }, { status: 400 })
       }
-      const result = await getOrCreateConversation(bookingId, userId)
+      const result = await getOrCreateConversation(bookingId, uid)
       if (result.error) {
         return NextResponse.json({ message: result.error }, { status: result.status })
       }
@@ -90,18 +92,9 @@ export async function GET(request) {
       })
     }
 
-    const query = {}
-    if (playerId) query.playerId = playerId
-    if (ownerId) query.ownerId = ownerId
-
-    if (!playerId && !ownerId) {
-      return NextResponse.json(
-        { message: "Provide playerId, ownerId, or bookingId with userId" },
-        { status: 400 }
-      )
-    }
-
-    const conversations = await Conversation.find(query)
+    const conversations = await Conversation.find({
+      $or: [{ playerId: uid }, { ownerId: uid }],
+    })
       .sort({ lastMessageAt: -1, updatedAt: -1 })
       .lean()
 
@@ -110,33 +103,34 @@ export async function GET(request) {
       { status: 200 }
     )
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status })
+    }
     console.error("Error fetching conversations:", error)
     return NextResponse.json(
-      { message: "Failed to fetch conversations", error: error.message },
+      { message: "Failed to fetch conversations" },
       { status: 500 }
     )
   }
 }
 
-// POST /api/conversations { bookingId, userId }
+// POST /api/conversations { bookingId }
 export async function POST(request) {
   try {
+    const { uid } = await requireUser(request)
     await connectToDatabase()
     const body = await request.json()
-    const { bookingId, userId } = body
+    const { bookingId } = body
 
-    if (!bookingId || !userId) {
-      return NextResponse.json(
-        { message: "bookingId and userId are required" },
-        { status: 400 }
-      )
+    if (!bookingId) {
+      return NextResponse.json({ message: "bookingId is required" }, { status: 400 })
     }
 
     if (!mongoose.Types.ObjectId.isValid(bookingId)) {
       return NextResponse.json({ message: "Invalid booking ID" }, { status: 400 })
     }
 
-    const result = await getOrCreateConversation(bookingId, userId)
+    const result = await getOrCreateConversation(bookingId, uid)
     if (result.error) {
       return NextResponse.json({ message: result.error }, { status: result.status })
     }
@@ -145,9 +139,12 @@ export async function POST(request) {
       status: 201,
     })
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status })
+    }
     console.error("Error creating conversation:", error)
     return NextResponse.json(
-      { message: "Failed to create conversation", error: error.message },
+      { message: "Failed to create conversation" },
       { status: 500 }
     )
   }

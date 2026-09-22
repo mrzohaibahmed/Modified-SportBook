@@ -1,29 +1,33 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { sendContactMessageEmail } from "@/lib/email";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+
+const contactSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(200),
+  email: z.string().trim().email("Please enter a valid email address."),
+  subject: z.string().trim().min(1, "Subject is required").max(200),
+  category: z.string().trim().max(100).optional().default(""),
+  message: z.string().trim().min(1, "Message is required").max(5000),
+});
 
 export async function POST(request) {
   try {
+    const { allowed, retryAfterSeconds } = checkRateLimit(request, "contact", {
+      limit: 5,
+      windowMs: 10 * 60 * 1000, // 5 messages per 10 minutes per IP
+    });
+    if (!allowed) return rateLimitResponse(retryAfterSeconds);
+
     const body = await request.json();
-    const name = body?.name?.trim();
-    const email = body?.email?.trim();
-    const subject = body?.subject?.trim();
-    const category = body?.category?.trim() || "";
-    const message = body?.message?.trim();
-
-    if (!name || !email || !subject || !message) {
+    const parsed = contactSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "Name, email, subject and message are required." },
+        { success: false, message: parsed.error.issues[0]?.message || "Invalid request." },
         { status: 400 }
       );
     }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { success: false, message: "Please enter a valid email address." },
-        { status: 400 }
-      );
-    }
+    const { name, email, subject, category, message } = parsed.data;
 
     const sent = await sendContactMessageEmail({
       name,

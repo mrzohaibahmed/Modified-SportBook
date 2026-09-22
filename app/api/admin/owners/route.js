@@ -3,11 +3,13 @@ import User from "@/models/User";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
 
 export { dynamic };
 
-export async function GET() {
+export async function GET(request) {
   try {
+    await requireAdmin(request);
     await connectToDatabase();
 
     const owners = await User.find({ role: "owner" }).lean();
@@ -87,9 +89,12 @@ export async function GET() {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error in admin owners list:", error);
     return jsonNoStore(
-      { message: "Failed to load owners", error: error.message },
+      { message: "Failed to load owners" },
       { status: 500 }
     );
   }

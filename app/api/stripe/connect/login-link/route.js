@@ -41,7 +41,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("❌ Error creating Stripe dashboard login link:", error);
     return NextResponse.json(
-      { message: "Failed to create dashboard login link", error: error.message },
+      { message: "Failed to create dashboard login link" },
       { status: 500 }
     );
   }

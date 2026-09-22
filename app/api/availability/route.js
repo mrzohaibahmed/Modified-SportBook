@@ -71,7 +71,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error checking availability:", error);
     return NextResponse.json(
-      { message: "Failed to check availability", error: error.message },
+      { message: "Failed to check availability" },
       { status: 500 }
     );
   }

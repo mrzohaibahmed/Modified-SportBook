@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import Review from "@/models/Review";
 import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
+import { requireUser, AuthError } from "@/lib/auth/server-auth";
+import { parseBody, objectIdSchema } from "@/lib/validate";
+
+const reviewSchema = z.object({
+  groundId: objectIdSchema,
+  bookingId: objectIdSchema,
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional().default(""),
+});
 
 // GET /api/reviews?groundId=... | ?playerId=... | ?bookingId=...
 export async function GET(request) {
@@ -25,7 +35,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("Error fetching reviews:", error);
     return NextResponse.json(
-      { message: "Failed to fetch reviews", error: error.message },
+      { message: "Failed to fetch reviews" },
       { status: 500 }
     );
   }
@@ -34,17 +44,13 @@ export async function GET(request) {
 // POST /api/reviews - Create a review (one per booking, non-editable)
 export async function POST(request) {
   try {
+    const { uid: playerId } = await requireUser(request);
     await connectToDatabase();
 
     const body = await request.json();
-    const { groundId, bookingId, playerId, rating, comment } = body;
-
-    if (!groundId || !bookingId || !playerId || typeof rating !== "number") {
-      return NextResponse.json(
-        { message: "Missing required fields: groundId, bookingId, playerId, rating" },
-        { status: 400 }
-      );
-    }
+    const parsed = parseBody(reviewSchema, body);
+    if (!parsed.ok) return parsed.response;
+    const { groundId, bookingId, rating, comment } = parsed.data;
 
     if (rating < 1 || rating > 5) {
       return NextResponse.json({ message: "Rating must be between 1 and 5" }, { status: 400 });
@@ -123,9 +129,12 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("Error creating review:", error);
     return NextResponse.json(
-      { message: "Failed to submit review", error: error.message },
+      { message: "Failed to submit review" },
       { status: 500 }
     );
   }

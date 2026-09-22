@@ -58,7 +58,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error fetching Stripe Connect status:", error);
     return NextResponse.json(
-      { message: "Failed to fetch Stripe status", error: error.message },
+      { message: "Failed to fetch Stripe status" },
       { status: 500 }
     );
   }

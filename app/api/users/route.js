@@ -2,11 +2,16 @@
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Stripe from "stripe";
+import { authenticateRequest, requireAdmin, AuthError } from "@/lib/auth/server-auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
 
-const VALID_ROLES = ["player", "owner", "admin"];
+// "admin" is deliberately excluded -- it can never be self-assigned through
+// signup. Promoting a user to admin must happen through a separate
+// admin-only action (not implemented yet).
+const VALID_ROLES = ["player", "owner"];
 
 function normalizeEmail(email) {
   if (typeof email !== "string") return "";
@@ -19,13 +24,22 @@ function escapeRegex(s) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
-    let { uid, name, email, role, cnic, cnicFrontImage, cnicBackImage } = body;
+    const { allowed, retryAfterSeconds } = checkRateLimit(req, "users-create", {
+      limit: 10,
+      windowMs: 60 * 60 * 1000, // 10 account syncs/creations per hour per IP
+    });
+    if (!allowed) return rateLimitResponse(retryAfterSeconds);
 
-    if (!uid || typeof uid !== "string") {
-      return new Response(JSON.stringify({ message: "uid is required" }), { status: 400 });
-    }
-    email = normalizeEmail(email);
+    // Identity comes from the verified Firebase token, never the request
+    // body -- this is what closes both the role-escalation and the
+    // uid-reassignment/account-hijack issues this route used to have.
+    const decoded = await authenticateRequest(req);
+    const uid = decoded.uid;
+
+    const body = await req.json();
+    let { name, role, cnic, cnicFrontImage, cnicBackImage } = body;
+
+    const email = normalizeEmail(decoded.email);
     if (!email) {
       return new Response(JSON.stringify({ message: "email is required" }), { status: 400 });
     }
@@ -94,22 +108,31 @@ export async function POST(req) {
     user = await User.create(userData);
     return new Response(JSON.stringify(user), { status: 201 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return new Response(JSON.stringify({ message: error.message }), { status: error.status });
+    }
     console.error("POST /api/users error:", error);
     const message =
       error?.code === 11000
         ? "An account with this email already exists. Try logging in or use a different email."
-        : error?.message || "Failed to save user";
+        : "Failed to save user";
     return new Response(JSON.stringify({ message }), { status: 500 });
   }
 }
 
-export async function GET() {
+// Admin-only directory listing -- exposes CNIC and Stripe account fields,
+// so it must never be reachable by a non-admin caller.
+export async function GET(req) {
   try {
+    await requireAdmin(req);
     await connectToDatabase();
     const users = await User.find().limit(50).lean();
     return new Response(JSON.stringify(users), { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return new Response(JSON.stringify({ message: error.message }), { status: error.status });
+    }
     console.error("GET /api/users error:", error);
-    return new Response(JSON.stringify({ message: error.message }), { status: 500 });
+    return new Response(JSON.stringify({ message: "Failed to load users" }), { status: 500 });
   }
 }

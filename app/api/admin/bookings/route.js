@@ -2,6 +2,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import User from "@/models/User";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
+import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
 
 export { dynamic };
 
@@ -23,8 +24,9 @@ function getPaymentStatus(booking) {
   return "pending";
 }
 
-export async function GET() {
+export async function GET(request) {
   try {
+    await requireAdmin(request);
     await connectToDatabase();
 
     const bookings = await Booking.find().sort({ createdAt: -1 }).lean();
@@ -112,9 +114,12 @@ export async function GET() {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error loading admin bookings:", error);
     return jsonNoStore(
-      { message: "Failed to load bookings", error: error.message },
+      { message: "Failed to load bookings" },
       { status: 500 }
     );
   }

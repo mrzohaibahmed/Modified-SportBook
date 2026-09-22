@@ -32,7 +32,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("Error generating slot recommendations:", error);
     return NextResponse.json(
-      { message: "Failed to generate slot recommendations", error: error.message },
+      { message: "Failed to generate slot recommendations" },
       { status: 500 }
     );
   }

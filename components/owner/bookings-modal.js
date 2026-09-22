@@ -10,6 +10,7 @@ import { OwnerBlockedSlotCard, OwnerBookingCard } from "@/components/dashboard/o
 import { ReviewCard } from "@/components/dashboard/review-card"
 import { CalendarCheck, CalendarX, MessageSquare, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { authFetch } from "@/lib/api-client"
 
 const TABS = [
   { id: "bookings", label: "Bookings" },
@@ -28,7 +29,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose, onMessa
     const block = unblockDialog.block
     if (!block?._id) return
     try {
-      const response = await fetch(`/api/timeblocks?id=${block._id}`, {
+      const response = await authFetch(`/api/timeblocks?id=${block._id}`, {
         method: "DELETE",
       })
       if (response.ok) {

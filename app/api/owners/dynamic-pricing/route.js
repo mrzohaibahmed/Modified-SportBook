@@ -40,7 +40,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("❌ Error updating dynamic pricing:", error);
     return NextResponse.json(
-      { message: "Failed to update dynamic pricing", error: error.message },
+      { message: "Failed to update dynamic pricing" },
       { status: 500 }
     );
   }

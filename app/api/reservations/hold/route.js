@@ -4,6 +4,7 @@ import Reservation from "@/models/Reservation";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import { getLocalDateString, isValidBookableYMD } from "@/lib/booking-datetime";
+import { requireUser, AuthError } from "@/lib/auth/server-auth";
 
 const DEFAULT_TTL_SECONDS = 5 * 60; // 5 minutes
 
@@ -37,14 +38,15 @@ function parsePositiveInt(val) {
  */
 export async function POST(request) {
   try {
+    const { uid: playerId } = await requireUser(request);
     const body = await request.json().catch(() => ({}));
-    const { playerId, groundId, date, slots } = body;
+    const { groundId, date, slots } = body;
     const reservationGroupId = (body.reservationGroupId || "").trim() || generateGroupId();
 
     const ttlSecondsRaw = parsePositiveInt(body.ttlSeconds);
     const ttlSeconds = ttlSecondsRaw ? Math.min(ttlSecondsRaw, 15 * 60) : DEFAULT_TTL_SECONDS;
 
-    if (!playerId || !groundId || !date || !Array.isArray(slots) || slots.length === 0) {
+    if (!groundId || !date || !Array.isArray(slots) || slots.length === 0) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
 
@@ -158,9 +160,12 @@ export async function POST(request) {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error holding reservations:", error);
     return NextResponse.json(
-      { message: "Failed to hold slots", error: error.message },
+      { message: "Failed to hold slots" },
       { status: 500 }
     );
   }

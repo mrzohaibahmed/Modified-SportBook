@@ -19,6 +19,7 @@ import { formatDashboardDisplayName } from "@/lib/display-name"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
 import { formatPKR } from "@/lib/currency"
 import { adminFetchOptions } from "@/lib/api-no-store"
+import { authFetch } from "@/lib/api-client"
 import { Loader2 } from "lucide-react"
 
 export default function OwnerDashboard() {
@@ -48,7 +49,7 @@ export default function OwnerDashboard() {
     const fetchStripeStatus = async () => {
       if (!user?.uid) return
       try {
-        const res = await fetch(`/api/stripe/connect/status?uid=${user.uid}`)
+        const res = await authFetch(`/api/stripe/connect/status?uid=${user.uid}`)
         if (res.ok) {
           const data = await res.json()
           setStripeStatus(data)
@@ -65,7 +66,7 @@ export default function OwnerDashboard() {
     const fetchOwnerSettings = async () => {
       if (!user?.uid) return
       try {
-        const res = await fetch(`/api/users/${user.uid}`)
+        const res = await authFetch(`/api/users/${user.uid}`)
         if (res.ok) {
           const data = await res.json()
           setDynamicPricingEnabled(!!data.dynamicPricingEnabled)
@@ -81,9 +82,8 @@ export default function OwnerDashboard() {
     if (!user?.uid) return
     setStripeLoading(true)
     try {
-      const res = await fetch("/api/stripe/connect/onboarding-link", {
+      const res = await authFetch("/api/stripe/connect/onboarding-link", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid: user.uid }),
       })
       const data = await res.json().catch(() => ({}))
@@ -106,9 +106,8 @@ export default function OwnerDashboard() {
     if (!user?.uid) return
     setStripeLoading(true)
     try {
-      const res = await fetch("/api/stripe/connect/login-link", {
+      const res = await authFetch("/api/stripe/connect/login-link", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid: user.uid }),
       })
       const data = await res.json().catch(() => ({}))
@@ -132,9 +131,8 @@ export default function OwnerDashboard() {
     const next = !dynamicPricingEnabled
     setDynamicPricingEnabled(next)
     try {
-      const res = await fetch("/api/owners/dynamic-pricing", {
+      const res = await authFetch("/api/owners/dynamic-pricing", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid: user.uid, enabled: next }),
       })
       const data = await res.json().catch(() => ({}))
@@ -157,8 +155,8 @@ export default function OwnerDashboard() {
 
       try {
         const [groundsRes, ownerRes] = await Promise.all([
-          fetch(`/api/grounds?ownerId=${user.uid}`, adminFetchOptions),
-          fetch(`/api/users/${user.uid}`),
+          authFetch(`/api/grounds?ownerId=${user.uid}`, adminFetchOptions),
+          authFetch(`/api/users/${user.uid}`),
         ])
         if (!groundsRes.ok) {
           console.error("Failed to fetch grounds")
@@ -224,7 +222,7 @@ export default function OwnerDashboard() {
     const fetchOwnerBookings = async () => {
       if (!user?.uid) return
       try {
-        const res = await fetch(`/api/bookings?ownerId=${user.uid}`)
+        const res = await authFetch(`/api/bookings?ownerId=${user.uid}`)
         if (res.ok) {
           const data = await res.json()
           // Transform to show all slots within each booking
@@ -289,7 +287,7 @@ export default function OwnerDashboard() {
     if (!user?.uid) return
     const loadUnread = async () => {
       try {
-        const res = await fetch(`/api/conversations?ownerId=${encodeURIComponent(user.uid)}`)
+        const res = await authFetch(`/api/conversations?ownerId=${encodeURIComponent(user.uid)}`)
         if (res.ok) {
           const data = await res.json()
           const count = (Array.isArray(data) ? data : []).reduce(
@@ -315,11 +313,8 @@ export default function OwnerDashboard() {
     try {
       if (editingGround) {
         // Update existing ground
-        const response = await fetch("/api/grounds", {
+        const response = await authFetch("/api/grounds", {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
           body: JSON.stringify({
             id: editingGround.id,
             ownerId: user.uid,
@@ -368,11 +363,8 @@ export default function OwnerDashboard() {
         }
       } else {
         // Add new ground
-        const response = await fetch("/api/grounds", {
+        const response = await authFetch("/api/grounds", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
           body: JSON.stringify({
             ownerId: user.uid,
             name: groundData.name,
@@ -442,12 +434,12 @@ export default function OwnerDashboard() {
     const groundId = deleteDialog.groundId
     if (!groundId) return
     try {
-      const response = await fetch(`/api/grounds?id=${groundId}`, {
+      const response = await authFetch(`/api/grounds?id=${groundId}`, {
         method: "DELETE",
       })
 
       if (response.ok) {
-        const groundsRes = await fetch(
+        const groundsRes = await authFetch(
           `/api/grounds?ownerId=${user.uid}`,
           adminFetchOptions
         )

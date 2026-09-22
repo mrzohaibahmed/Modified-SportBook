@@ -2,20 +2,15 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Ground from "@/models/Ground";
+import { requireUser, AuthError } from "@/lib/auth/server-auth";
 
 // GET /api/favorites?uid=<userUid>
 export async function GET(request) {
   try {
+    const { mongoUser } = await requireUser(request);
     await connectToDatabase();
 
-    const { searchParams } = new URL(request.url);
-    const uid = searchParams.get("uid");
-
-    if (!uid) {
-      return NextResponse.json({ message: "User UID is required" }, { status: 400 });
-    }
-
-    const user = await User.findOne({ uid }).populate('favoriteGrounds').lean();
+    const user = await User.findOne({ _id: mongoUser._id }).populate('favoriteGrounds').lean();
     if (!user) {
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
@@ -36,9 +31,12 @@ export async function GET(request) {
 
     return NextResponse.json(favoriteGrounds, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error fetching favorites:", error);
     return NextResponse.json(
-      { message: "Failed to fetch favorites", error: error.message },
+      { message: "Failed to fetch favorites" },
       { status: 500 }
     );
   }
@@ -47,13 +45,14 @@ export async function GET(request) {
 // POST /api/favorites - Add ground to favorites
 export async function POST(request) {
   try {
+    const { mongoUser } = await requireUser(request);
     await connectToDatabase();
 
     const body = await request.json();
-    const { uid, groundId } = body;
+    const { groundId } = body;
 
-    if (!uid || !groundId) {
-      return NextResponse.json({ message: "User UID and Ground ID are required" }, { status: 400 });
+    if (!groundId) {
+      return NextResponse.json({ message: "Ground ID is required" }, { status: 400 });
     }
 
     // Verify ground exists
@@ -63,21 +62,20 @@ export async function POST(request) {
     }
 
     // Add to favorites (MongoDB will handle duplicates)
-    const user = await User.findOneAndUpdate(
-      { uid },
+    await User.findByIdAndUpdate(
+      mongoUser._id,
       { $addToSet: { favoriteGrounds: groundId } },
       { new: true }
     );
 
-    if (!user) {
-      return NextResponse.json({ message: "User not found" }, { status: 404 });
-    }
-
     return NextResponse.json({ message: "Ground added to favorites" }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error adding favorite:", error);
     return NextResponse.json(
-      { message: "Failed to add favorite", error: error.message },
+      { message: "Failed to add favorite" },
       { status: 500 }
     );
   }
@@ -86,31 +84,30 @@ export async function POST(request) {
 // DELETE /api/favorites - Remove ground from favorites
 export async function DELETE(request) {
   try {
+    const { mongoUser } = await requireUser(request);
     await connectToDatabase();
 
     const { searchParams } = new URL(request.url);
-    const uid = searchParams.get("uid");
     const groundId = searchParams.get("groundId");
 
-    if (!uid || !groundId) {
-      return NextResponse.json({ message: "User UID and Ground ID are required" }, { status: 400 });
+    if (!groundId) {
+      return NextResponse.json({ message: "Ground ID is required" }, { status: 400 });
     }
 
-    const user = await User.findOneAndUpdate(
-      { uid },
+    await User.findByIdAndUpdate(
+      mongoUser._id,
       { $pull: { favoriteGrounds: groundId } },
       { new: true }
     );
 
-    if (!user) {
-      return NextResponse.json({ message: "User not found" }, { status: 404 });
-    }
-
     return NextResponse.json({ message: "Ground removed from favorites" }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error removing favorite:", error);
     return NextResponse.json(
-      { message: "Failed to remove favorite", error: error.message },
+      { message: "Failed to remove favorite" },
       { status: 500 }
     );
   }

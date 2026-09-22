@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { formatPKR } from "@/lib/currency"
+import { authFetch } from "@/lib/api-client"
 
 export default function PlayerDashboard() {
   const { user, logout } = useAuth()
@@ -43,7 +44,7 @@ export default function PlayerDashboard() {
         const groundsData = await groundsRes.json()
         
         // Fetch user's favorites
-        const favoritesRes = await fetch(`/api/favorites?uid=${user.uid}`)
+        const favoritesRes = await authFetch(`/api/favorites?uid=${user.uid}`)
         const favoriteGrounds = favoritesRes.ok ? await favoritesRes.json() : []
         const favoriteIds = favoriteGrounds.map(f => f.id)
 
@@ -97,8 +98,8 @@ export default function PlayerDashboard() {
       if (!user?.uid) return;
       try {
         const [bookingsRes, reviewsRes] = await Promise.all([
-          fetch(`/api/bookings?playerId=${user.uid}`),
-          fetch(`/api/reviews?playerId=${user.uid}`),
+          authFetch(`/api/bookings?playerId=${user.uid}`),
+          authFetch(`/api/reviews?playerId=${user.uid}`),
         ]);
         const data = bookingsRes.ok ? await bookingsRes.json() : [];
         const reviews = reviewsRes.ok ? await reviewsRes.json() : [];
@@ -173,7 +174,7 @@ export default function PlayerDashboard() {
     if (!user?.uid) return
     const loadUnread = async () => {
       try {
-        const res = await fetch(`/api/conversations?playerId=${encodeURIComponent(user.uid)}`)
+        const res = await authFetch(`/api/conversations?playerId=${encodeURIComponent(user.uid)}`)
         if (res.ok) {
           const data = await res.json()
           const count = (Array.isArray(data) ? data : []).reduce(
@@ -215,7 +216,7 @@ export default function PlayerDashboard() {
     try {
       if (ground.isFavorite) {
         // Remove from favorites
-        const response = await fetch(`/api/favorites?uid=${user.uid}&groundId=${groundId}`, {
+        const response = await authFetch(`/api/favorites?uid=${user.uid}&groundId=${groundId}`, {
           method: 'DELETE'
         })
         if (response.ok) {
@@ -225,9 +226,8 @@ export default function PlayerDashboard() {
         }
       } else {
         // Add to favorites
-        const response = await fetch('/api/favorites', {
+        const response = await authFetch('/api/favorites', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ uid: user.uid, groundId })
         })
         if (response.ok) {
@@ -249,9 +249,8 @@ export default function PlayerDashboard() {
     const bookingId = cancelDialog.bookingId
     if (!bookingId) return
     try {
-      const res = await fetch("/api/bookings", {
+      const res = await authFetch("/api/bookings", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: bookingId, status: "cancelled" }),
       })
       if (!res.ok) {
@@ -277,9 +276,8 @@ export default function PlayerDashboard() {
 
   const handleSubmitReview = async (review) => {
     try {
-      const res = await fetch("/api/reviews", {
+      const res = await authFetch("/api/reviews", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           groundId: review.groundId,
           bookingId: review.bookingId,

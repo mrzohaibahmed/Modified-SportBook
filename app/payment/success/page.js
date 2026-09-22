@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import { authFetch } from "@/lib/api-client";
 
 export default function PaymentSuccessPage() {
   const searchParams = useSearchParams();
@@ -32,9 +33,8 @@ export default function PaymentSuccessPage() {
         // Retry a few times to handle eventual consistency (Stripe webhook lag, DB latency, etc.)
         const maxAttempts = 5;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          const res = await fetch("/api/stripe/confirm", {
+          const res = await authFetch("/api/stripe/confirm", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ sessionId }),
             cache: "no-store",
           });

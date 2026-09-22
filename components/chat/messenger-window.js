@@ -15,6 +15,7 @@ import {
   Send,
   X,
 } from "lucide-react"
+import { authFetch } from "@/lib/api-client"
 
 function getUnreadCount(conversation, userRole) {
   if (userRole === "player") return conversation.playerUnreadCount || 0
@@ -72,7 +73,7 @@ export function MessengerWindow({
 
   const fetchConversations = useCallback(async () => {
     if (!userId) return []
-    const res = await fetch(`/api/conversations?${listQuery}`)
+    const res = await authFetch(`/api/conversations?${listQuery}`)
     if (!res.ok) return []
     const data = await res.json()
     return Array.isArray(data) ? data : []
@@ -80,7 +81,7 @@ export function MessengerWindow({
 
   const loadConversationByBooking = useCallback(
     async (bookingId) => {
-      const res = await fetch(
+      const res = await authFetch(
         `/api/conversations?bookingId=${encodeURIComponent(bookingId)}&userId=${encodeURIComponent(userId)}`
       )
       if (!res.ok) {
@@ -94,7 +95,7 @@ export function MessengerWindow({
 
   const loadMessages = useCallback(
     async (conversationId, markRead = true) => {
-      const res = await fetch(
+      const res = await authFetch(
         `/api/messages?conversationId=${encodeURIComponent(conversationId)}&userId=${encodeURIComponent(userId)}&markRead=${markRead}`
       )
       if (!res.ok) return []
@@ -176,9 +177,8 @@ export function MessengerWindow({
     if (!text || !conversation?.id || sending) return
     setSending(true)
     try {
-      const res = await fetch("/api/messages", {
+      const res = await authFetch("/api/messages", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           conversationId: conversation.id,
           senderId: userId,

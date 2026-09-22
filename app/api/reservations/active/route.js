@@ -31,7 +31,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error fetching active reservations:", error);
     return NextResponse.json(
-      { message: "Failed to fetch active reservations", error: error.message },
+      { message: "Failed to fetch active reservations" },
       { status: 500 }
     );
   }

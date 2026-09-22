@@ -10,6 +10,7 @@ import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour, is
 import { formatPKR } from "@/lib/currency";
 import { getAppUrl } from "@/lib/app-url";
 import { resolveBookingItemPrices, computeItemsTotalPrice } from "@/lib/dynamic-pricing";
+import { requireUser, AuthError } from "@/lib/auth/server-auth";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -24,10 +25,10 @@ export async function POST(request) {
       );
     }
 
+    const { uid: playerId } = await requireUser(request);
+
     const body = await request.json();
     const {
-      playerId,
-      ownerId,
       groundId,
       date,
       items, // [{ startTime, endTime, court, pricePerHour }]
@@ -35,7 +36,7 @@ export async function POST(request) {
       reservationGroupId,
     } = body;
 
-    if (!playerId || !ownerId || !groundId || !date || !items || !Array.isArray(items) || items.length === 0) {
+    if (!groundId || !date || !items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
     if (!reservationGroupId) {
@@ -129,15 +130,13 @@ export async function POST(request) {
       }
     }
 
-    console.log("🔍 Looking up owner:", { ownerId, groundOwnerId: ground.ownerId });
-    
+    // The payout destination is always the ground's own recorded owner,
+    // never a client-supplied value -- otherwise a caller could redirect a
+    // ground's Stripe payout to an account of their choosing.
+    const ownerId = ground.ownerId;
+
     const owner = await User.findOne({ uid: ownerId }).lean();
-    console.log("🔍 Owner found:", { 
-      found: !!owner, 
-      hasStripeAccountId: !!owner?.stripeAccountId,
-      stripeAccountId: owner?.stripeAccountId 
-    });
-    
+
     if (!owner) {
       return NextResponse.json(
         { message: `Owner not found in database. OwnerId: ${ownerId}` },
@@ -237,20 +236,13 @@ export async function POST(request) {
 
     return NextResponse.json({ url: session.url }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error creating Stripe Checkout Session:", error);
-    console.error("❌ Full error details:", JSON.stringify(error, null, 2));
-    
-    // Return detailed error message to help debug
-    const errorMessage = error.message || "Unknown error";
-    const errorType = error.type || "StripeError";
-    
+
     return NextResponse.json(
-      { 
-        message: "Failed to create checkout session", 
-        error: errorMessage,
-        errorType: errorType,
-        details: error.raw ? error.raw.message : undefined
-      },
+      { message: "Failed to create checkout session" },
       { status: 500 }
     );
   }

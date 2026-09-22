@@ -3,6 +3,7 @@ import mongoose from "mongoose"
 import { connectToDatabase } from "@/lib/mongodb"
 import Conversation from "@/models/Conversation"
 import Message from "@/models/Message"
+import { requireUser, AuthError } from "@/lib/auth/server-auth"
 
 function serializeMessage(msg) {
   return {
@@ -17,20 +18,17 @@ function serializeMessage(msg) {
   }
 }
 
-// GET /api/messages?conversationId=&userId=&markRead=true
+// GET /api/messages?conversationId=&markRead=true
 export async function GET(request) {
   try {
+    const { uid: userId } = await requireUser(request)
     await connectToDatabase()
     const { searchParams } = new URL(request.url)
     const conversationId = searchParams.get("conversationId")
-    const userId = searchParams.get("userId")
     const markRead = searchParams.get("markRead") === "true"
 
-    if (!conversationId || !userId) {
-      return NextResponse.json(
-        { message: "conversationId and userId are required" },
-        { status: 400 }
-      )
+    if (!conversationId) {
+      return NextResponse.json({ message: "conversationId is required" }, { status: 400 })
     }
 
     if (!mongoose.Types.ObjectId.isValid(conversationId)) {
@@ -68,24 +66,28 @@ export async function GET(request) {
 
     return NextResponse.json(messages.map(serializeMessage), { status: 200 })
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status })
+    }
     console.error("Error fetching messages:", error)
     return NextResponse.json(
-      { message: "Failed to fetch messages", error: error.message },
+      { message: "Failed to fetch messages" },
       { status: 500 }
     )
   }
 }
 
-// POST /api/messages { conversationId, senderId, text }
+// POST /api/messages { conversationId, text }
 export async function POST(request) {
   try {
+    const { uid: senderId } = await requireUser(request)
     await connectToDatabase()
     const body = await request.json()
-    const { conversationId, senderId, text } = body
+    const { conversationId, text } = body
 
-    if (!conversationId || !senderId || !String(text || "").trim()) {
+    if (!conversationId || !String(text || "").trim()) {
       return NextResponse.json(
-        { message: "conversationId, senderId, and text are required" },
+        { message: "conversationId and text are required" },
         { status: 400 }
       )
     }
@@ -135,9 +137,12 @@ export async function POST(request) {
 
     return NextResponse.json(serializeMessage(message.toObject()), { status: 201 })
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status })
+    }
     console.error("Error sending message:", error)
     return NextResponse.json(
-      { message: "Failed to send message", error: error.message },
+      { message: "Failed to send message" },
       { status: 500 }
     )
   }

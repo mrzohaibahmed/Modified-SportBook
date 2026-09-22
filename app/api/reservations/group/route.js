@@ -49,7 +49,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error fetching reservation group:", error);
     return NextResponse.json(
-      { message: "Failed to fetch reservation group", error: error.message },
+      { message: "Failed to fetch reservation group" },
       { status: 500 }
     );
   }

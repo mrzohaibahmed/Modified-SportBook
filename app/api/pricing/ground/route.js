@@ -127,7 +127,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("❌ Error computing dynamic pricing:", error);
     return NextResponse.json(
-      { message: "Failed to compute pricing", error: error.message },
+      { message: "Failed to compute pricing" },
       { status: 500 }
     );
   }

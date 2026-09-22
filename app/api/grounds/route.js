@@ -1,11 +1,28 @@
 import mongoose from "mongoose";
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { getLocalDateString } from "@/lib/booking-datetime";
+import { requireOwner, requireOwnership, AuthError } from "@/lib/auth/server-auth";
+import { parseBody } from "@/lib/validate";
 
 export { dynamic };
+
+const createGroundSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  description: z.string().trim().max(2000).optional().default(""),
+  address: z.string().trim().min(1, "Address is required"),
+  latitude: z.coerce.number().optional(),
+  longitude: z.coerce.number().optional(),
+  pricePerHour: z.coerce.number().positive("Price per hour must be greater than 0"),
+  numberOfCourts: z.coerce.number().int().positive().optional().default(1),
+  sportType: z.string().trim().min(1, "Sport type is required"),
+  images: z.array(z.string()).optional().default([]),
+  businessRegistrationCertificate: z.string().trim().min(1, "Business Registration Certificate is required."),
+  utilityBillCopy: z.string().trim().min(1, "Utility bill copy is required."),
+});
 
 const LAHORE_LAT_MIN = 31.15;
 const LAHORE_LAT_MAX = 31.75;
@@ -44,13 +61,26 @@ export async function GET(request) {
     }
 
     const query = ownerId ? { ownerId } : {};
-    const grounds = await Ground.find(query);
+    const grounds = await Ground.find(query).lean();
 
-    return jsonNoStore(grounds, { status: 200 });
+    // The public browse-all listing (no ownerId/id filter) only ever
+    // displays one thumbnail per ground -- see
+    // components/ground/ground-listing-card.js, which reads images[0].
+    // Every photo's full base64 data was previously being sent for every
+    // ground on every page load, which is what made this endpoint slow.
+    // The owner's own listing (?ownerId=) still returns every photo
+    // unchanged, because app/owner-dashboard/page.js reuses this same
+    // response to prefill the "edit ground" form -- trimming it there
+    // would silently drop an owner's other photos on their next save.
+    const payload = ownerId
+      ? grounds
+      : grounds.map((g) => ({ ...g, images: g.images?.length ? [g.images[0]] : [] }));
+
+    return jsonNoStore(payload, { status: 200 });
   } catch (error) {
     console.error("❌ Error fetching grounds:", error);
     return jsonNoStore(
-      { message: "Failed to fetch grounds", error: error.message },
+      { message: "Failed to fetch grounds" },
       { status: 500 }
     );
   }
@@ -59,11 +89,13 @@ export async function GET(request) {
 // ✅ POST - Add a new ground
 export async function POST(request) {
   try {
+    const { uid: ownerId } = await requireOwner(request);
     await connectToDatabase();
 
     const body = await request.json();
+    const parsed = parseBody(createGroundSchema, body);
+    if (!parsed.ok) return parsed.response;
     const {
-      ownerId,
       name,
       description,
       address,
@@ -75,24 +107,7 @@ export async function POST(request) {
       images,
       businessRegistrationCertificate,
       utilityBillCopy,
-    } = body;
-
-    if (!ownerId || !name || !address || !pricePerHour || !sportType) {
-      return jsonNoStore(
-        { message: "Missing required fields" },
-        { status: 400 }
-      );
-    }
-
-    if (!businessRegistrationCertificate || !utilityBillCopy) {
-      return jsonNoStore(
-        {
-          message:
-            "Business Registration Certificate and utility bill copy are required.",
-        },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     if (!isLahoreAddress(address, latitude, longitude)) {
       return jsonNoStore(
@@ -123,9 +138,12 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error adding ground:", error);
     return jsonNoStore(
-      { message: "Server error", error: error.message },
+      { message: "Server error" },
       { status: 500 }
     );
   }
@@ -137,7 +155,10 @@ export async function PUT(request) {
     await connectToDatabase();
 
     const body = await request.json();
-    const { id, ownerId: bodyOwnerId, ...rest } = body;
+    // ownerId is accepted from the body only as a legacy no-op -- the real
+    // owner check below is against the ground's own stored ownerId and the
+    // caller's verified identity, never a client-supplied value.
+    const { id, ownerId: _ignoredOwnerId, ...rest } = body;
 
     if (!id) {
       return jsonNoStore(
@@ -151,12 +172,9 @@ export async function PUT(request) {
       return jsonNoStore({ message: "Ground not found" }, { status: 404 });
     }
 
-    if (bodyOwnerId && bodyOwnerId !== existing.ownerId) {
-      return jsonNoStore(
-        { message: "Unauthorized: cannot update another owner's ground" },
-        { status: 403 }
-      );
-    }
+    // Owners may edit their own ground; admins (e.g. approving a pending
+    // ground) may edit any ground.
+    await requireOwnership(request, existing.ownerId);
 
     const patch = {};
     const assignIfValid = (key, val, predicate) => {
@@ -214,9 +232,12 @@ export async function PUT(request) {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error updating ground:", error);
     return jsonNoStore(
-      { message: "Server error", error: error.message },
+      { message: "Server error" },
       { status: 500 }
     );
   }
@@ -254,6 +275,10 @@ export async function DELETE(request) {
       return jsonNoStore({ message: "Ground not found" }, { status: 404 });
     }
 
+    // Owners may delete their own ground; admins (e.g. rejecting a pending
+    // ground) may delete any ground.
+    await requireOwnership(request, existingGround.ownerId);
+
     const todayStr = getLocalDateString();
     const blockingBookingCount = await Booking.countDocuments({
       groundId: groundObjectId,
@@ -281,9 +306,12 @@ export async function DELETE(request) {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonNoStore({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error deleting ground:", error);
     return jsonNoStore(
-      { message: "Server error", error: error.message },
+      { message: "Server error" },
       { status: 500 }
     );
   }

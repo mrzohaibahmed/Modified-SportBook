@@ -19,9 +19,16 @@ import {
   fetchNearbyGrounds,
   fetchUserProfile,
 } from "@/lib/chatbot/databaseService";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req) {
   try {
+    const { allowed, retryAfterSeconds } = checkRateLimit(req, "chatbot", {
+      limit: 30,
+      windowMs: 60 * 1000, // 30 messages per minute per IP
+    });
+    if (!allowed) return rateLimitResponse(retryAfterSeconds);
+
     const body = await req.json();
     let { message, userId, context: rawContext, userLocation } = body;
 
