@@ -421,10 +421,11 @@ export default function BookingPage() {
       const blockedSlotsPayload = blockedRes.ok ? await blockedRes.json() : [];
       setBlockedSlots(blockedSlotsPayload);
 
-      // Fetch existing bookings for this ground and date
-      const bookingsRes = await fetch(`/api/bookings?groundId=${groundId}`, {
-        cache: force ? 'no-cache' : 'default',
-      });
+      // Fetch already-booked slots for this ground and date (slot times only)
+      const bookingsRes = await fetch(
+        `/api/bookings/occupied?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
+        { cache: force ? 'no-cache' : 'default' }
+      );
       const bookings = bookingsRes.ok ? await bookingsRes.json() : [];
       const todayBookings = bookings.filter(
         (b) => b.date === bookingDate && b.status !== "cancelled"
@@ -432,7 +433,9 @@ export default function BookingPage() {
       setDateBookings(todayBookings);
 
       // Fetch active temporary reservation holds (real-time slot locking).
-      const reservationsRes = await fetch(
+      // Sent with the caller's token so the server can tell us which holds
+      // are ours without revealing other players' ids.
+      const reservationsRes = await apiFetch(
         `/api/reservations/active?groundId=${groundId}&date=${bookingDate}`,
         {
           cache: force ? "no-cache" : "default",

@@ -11,6 +11,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { beforeAll, afterEach } from "vitest";
 import { connectToDatabase } from "@/lib/mongodb";
+import { __setStripeClientForTests } from "@/lib/stripe";
 
 // Fake but well-formed-looking values so any code path that merely checks
 // "is this configured" (without making a real network call) behaves as it
@@ -50,6 +51,8 @@ beforeAll(async () => {
 }, 60000);
 
 afterEach(async () => {
+  // Tests that need Stripe inject a fake client; never let it leak.
+  __setStripeClientForTests(undefined);
   if (mongoose.connection.readyState === 1) {
     const collections = mongoose.connection.collections;
     for (const key of Object.keys(collections)) {

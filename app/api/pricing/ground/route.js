@@ -7,7 +7,7 @@ import {
   buildSlotPricesForDate,
   isSameDayBooking,
 } from "@/lib/dynamic-pricing";
-import { getLocalDateString } from "@/lib/booking-datetime";
+import { getLocalDateString, getLocalHour } from "@/lib/booking-datetime";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 
@@ -92,7 +92,7 @@ export async function GET(request) {
       );
     }
 
-    const browseStartTime = `${String(new Date().getHours()).padStart(2, "0")}:00`;
+    const browseStartTime = `${String(getLocalHour()).padStart(2, "0")}:00`;
     const { dynamicPrice, multiplier, factors } = computeDynamicPrice(
       basePrice,
       weather,

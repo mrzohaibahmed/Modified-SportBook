@@ -12,15 +12,15 @@ import {
   formatStatusLabel,
 } from "@/lib/booking-ui-utils"
 import { canChatForBookingStatus } from "@/lib/chat-utils"
+import { zonedDateTimeToDate } from "@/lib/booking-datetime"
 import { cn } from "@/lib/utils"
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2
 
+// Booking times are Lahore wall-clock time; must match the server's
+// cancellation rule regardless of the viewer's own timezone.
 function toLocalDateTime(dateStr, timeStr) {
-  const [year, month, day] = String(dateStr || "").split("-").map(Number)
-  const [hour, minute] = String(timeStr || "00:00").split(":").map(Number)
-  if (!year || !month || !day) return null
-  return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0)
+  return zonedDateTimeToDate(dateStr, timeStr || "00:00")
 }
 
 function toMinutes(timeStr) {

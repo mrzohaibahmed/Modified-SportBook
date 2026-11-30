@@ -22,6 +22,14 @@ const bookingSchema = new mongoose.Schema(
     totalPrice: { type: Number, required: true },
     // Stripe payment intent id for idempotency and reconciliation
     paymentIntentId: { type: String },
+    checkoutOrderId: { type: mongoose.Schema.Types.ObjectId, ref: "CheckoutOrder" },
+    // Cancellation / refund bookkeeping
+    cancelledAt: { type: Date },
+    cancelledBy: { type: String }, // Firebase UID of whoever cancelled
+    refundId: { type: String },
+    refundStatus: { type: String },
+    refundAmount: { type: Number }, // PKR
+    refundedAt: { type: Date },
   },
   { timestamps: true }
 );

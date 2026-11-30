@@ -20,6 +20,7 @@ import {
   fetchUserProfile,
 } from "@/lib/chatbot/databaseService";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getOptionalToken } from "@/lib/auth/server-auth";
 
 export async function POST(req) {
   try {
@@ -30,7 +31,17 @@ export async function POST(req) {
     if (!allowed) return rateLimitResponse(retryAfterSeconds);
 
     const body = await req.json();
-    let { message, userId, context: rawContext, userLocation } = body;
+    let { message, context: rawContext, userLocation } = body;
+
+    // "My bookings" answers come only from the verified caller. A userId in
+    // the body is ignored -- trusting it let anyone read any player's
+    // bookings by sending their uid.
+    const viewer = await getOptionalToken(req);
+    const userId = viewer?.uid || null;
+
+    if (typeof message !== "string") {
+      message = "";
+    }
 
     if (!message?.trim()) {
       return NextResponse.json(

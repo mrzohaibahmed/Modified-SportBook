@@ -78,7 +78,9 @@ export function BlockTimeInterface({ groundId, groundName, courts, ownerId, onBl
     const load = async () => {
       try {
         const [bookRes, blockRes] = await Promise.all([
-          fetch(`/api/bookings?groundId=${groundId}`),
+          fetch(
+            `/api/bookings/occupied?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(selectedDate)}`
+          ),
           fetch(`/api/timeblocks?groundId=${groundId}&date=${selectedDate}`),
         ])
         const bookings = bookRes.ok ? await bookRes.json() : []

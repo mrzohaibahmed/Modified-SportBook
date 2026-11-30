@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
 import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
+import { getOptionalToken } from "@/lib/auth/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,11 @@ export async function GET(request) {
     const date = searchParams.get("date");
     const startTime = searchParams.get("startTime");
     const court = searchParams.get("court");
-    const playerId = searchParams.get("playerId"); // optional (to show "reserved by you")
+    // "Reserved by you" is decided from the verified caller, never from a
+    // playerId query parameter (which would reveal whether any given
+    // player holds a slot).
+    const viewer = await getOptionalToken(request);
+    const playerId = viewer?.uid || null;
 
     if (!groundId || !date || !startTime || !court) {
       return NextResponse.json(

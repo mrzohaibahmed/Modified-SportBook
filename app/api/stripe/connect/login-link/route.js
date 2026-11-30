@@ -1,44 +1,34 @@
 import { NextResponse } from "next/server";
-import Stripe from "stripe";
-import { connectToDatabase } from "@/lib/mongodb";
-import User from "@/models/User";
-
-const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
+import { requireOwner, AuthError } from "@/lib/auth/server-auth";
 
 // POST /api/stripe/connect/login-link
-// Body: { uid: string }
+// Returns a Stripe Express dashboard login link for the CALLER's own
+// connected account. The account is always taken from the verified owner's
+// own record -- any uid in the body is ignored, otherwise anyone could open
+// another owner's payout dashboard.
 export async function POST(request) {
   try {
+    const { mongoUser } = await requireOwner(request);
+
+    const stripe = getStripe();
     if (!stripe) {
-      return NextResponse.json(
-        { message: "Stripe is not configured. Set STRIPE_SECRET_KEY in .env.local" },
-        { status: 500 }
-      );
+      return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });
     }
 
-    const { uid } = await request.json();
-    if (!uid) {
-      return NextResponse.json({ message: "uid is required" }, { status: 400 });
-    }
-
-    await connectToDatabase();
-    const user = await User.findOne({ uid }).lean();
-    if (!user) {
-      return NextResponse.json({ message: "User not found" }, { status: 404 });
-    }
-    if (!user.stripeAccountId) {
+    if (!mongoUser.stripeAccountId) {
       return NextResponse.json(
         { message: "No Stripe account found for this owner yet" },
         { status: 400 }
       );
     }
 
-    // Express dashboard login link (lets owner see payments/payouts)
-    const loginLink = await stripe.accounts.createLoginLink(user.stripeAccountId);
-
+    const loginLink = await stripe.accounts.createLoginLink(mongoUser.stripeAccountId);
     return NextResponse.json({ url: loginLink.url }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error creating Stripe dashboard login link:", error);
     return NextResponse.json(
       { message: "Failed to create dashboard login link" },
@@ -46,4 +36,3 @@ export async function POST(request) {
     );
   }
 }
-

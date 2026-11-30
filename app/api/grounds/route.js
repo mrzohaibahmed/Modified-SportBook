@@ -5,7 +5,7 @@ import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { getLocalDateString } from "@/lib/booking-datetime";
-import { requireOwner, requireOwnership, AuthError } from "@/lib/auth/server-auth";
+import { requireOwner, requireOwnership, getOptionalUser, AuthError } from "@/lib/auth/server-auth";
 import { parseBody } from "@/lib/validate";
 
 export { dynamic };
@@ -43,40 +43,64 @@ function isLahoreAddress(address = "", latitude, longitude) {
   return textMatch || coordsMatch;
 }
 
+// Verification documents are only ever shown to the ground's own owner and
+// to admins -- never in public listings or public ground pages.
+const PRIVATE_DOC_PROJECTION = { businessRegistrationCertificate: 0, utilityBillCopy: 0 };
+
+function withoutPrivateDocs(ground) {
+  const { businessRegistrationCertificate, utilityBillCopy, ...rest } = ground;
+  return rest;
+}
+
 // ✅ GET - Fetch all grounds or owner-specific grounds
+//
+// Visibility rules:
+//   - anonymous / other users: only approved (isActive) grounds, without
+//     verification documents
+//   - the ground's own owner and admins: every ground (including pending
+//     ones) with documents, so the owner dashboard can prefill its edit form
 export async function GET(request) {
   try {
-    await connectToDatabase();
+    const [viewer] = await Promise.all([getOptionalUser(request), connectToDatabase()]);
+    const isAdmin = viewer?.mongoUser?.role === "admin";
 
     const { searchParams } = new URL(request.url);
     const ownerId = searchParams.get("ownerId");
     const id = searchParams.get("id");
 
     if (id) {
-      const ground = await Ground.findById(id);
-      if (!ground) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
         return jsonNoStore({ message: "Ground not found" }, { status: 404 });
       }
-      return jsonNoStore(ground, { status: 200 });
+      const ground = await Ground.findById(id).lean();
+      const canSeePrivate = !!ground && (isAdmin || viewer?.uid === ground.ownerId);
+      if (!ground || (!ground.isActive && !canSeePrivate)) {
+        return jsonNoStore({ message: "Ground not found" }, { status: 404 });
+      }
+      return jsonNoStore(canSeePrivate ? ground : withoutPrivateDocs(ground), { status: 200 });
     }
 
-    const query = ownerId ? { ownerId } : {};
-    const grounds = await Ground.find(query).lean();
+    if (ownerId) {
+      const canSeePrivate = isAdmin || viewer?.uid === ownerId;
+      // The owner's own listing returns every photo and document unchanged,
+      // because app/owner-dashboard/page.js reuses this response to prefill
+      // the "edit ground" form -- trimming it there would silently drop an
+      // owner's other photos on their next save.
+      const grounds = canSeePrivate
+        ? await Ground.find({ ownerId }).lean()
+        : await Ground.find({ ownerId, isActive: true }, PRIVATE_DOC_PROJECTION).lean();
+      return jsonNoStore(grounds, { status: 200 });
+    }
 
-    // The public browse-all listing (no ownerId/id filter) only ever
-    // displays one thumbnail per ground -- see
-    // components/ground/ground-listing-card.js, which reads images[0].
-    // Every photo's full base64 data was previously being sent for every
-    // ground on every page load, which is what made this endpoint slow.
-    // The owner's own listing (?ownerId=) still returns every photo
-    // unchanged, because app/owner-dashboard/page.js reuses this same
-    // response to prefill the "edit ground" form -- trimming it there
-    // would silently drop an owner's other photos on their next save.
-    const payload = ownerId
-      ? grounds
-      : grounds.map((g) => ({ ...g, images: g.images?.length ? [g.images[0]] : [] }));
+    // The public browse-all listing only ever displays one thumbnail per
+    // ground (components/ground/ground-listing-card.js reads images[0]), so
+    // only the first photo is read from the database at all.
+    const grounds = await Ground.find(
+      { isActive: true },
+      { ...PRIVATE_DOC_PROJECTION, images: { $slice: 1 } }
+    ).lean();
 
-    return jsonNoStore(payload, { status: 200 });
+    return jsonNoStore(grounds, { status: 200 });
   } catch (error) {
     console.error("❌ Error fetching grounds:", error);
     return jsonNoStore(
@@ -174,7 +198,8 @@ export async function PUT(request) {
 
     // Owners may edit their own ground; admins (e.g. approving a pending
     // ground) may edit any ground.
-    await requireOwnership(request, existing.ownerId);
+    const authed = await requireOwnership(request, existing.ownerId);
+    const isAdmin = authed.mongoUser.role === "admin";
 
     const patch = {};
     const assignIfValid = (key, val, predicate) => {
@@ -202,7 +227,10 @@ export async function PUT(request) {
     if (typeof rest.utilityBillCopy === "string" && rest.utilityBillCopy) {
       patch.utilityBillCopy = rest.utilityBillCopy;
     }
-    if (typeof rest.isActive === "boolean") patch.isActive = rest.isActive;
+    // Approval (isActive) is an admin decision. Owners sending isActive is
+    // ignored -- otherwise an owner could publish an unverified ground
+    // themselves and skip document review entirely.
+    if (isAdmin && typeof rest.isActive === "boolean") patch.isActive = rest.isActive;
 
     const nextAddress = patch.address ?? existing.address;
     const nextLatitude = patch.latitude ?? existing.latitude;

@@ -7,6 +7,7 @@ import Ground from "@/models/Ground";
 import User from "@/models/User";
 import { requireUser, AuthError } from "@/lib/auth/server-auth";
 import { parseBody, objectIdSchema } from "@/lib/validate";
+import { zonedDateTimeToDate } from "@/lib/booking-datetime";
 
 const reviewSchema = z.object({
   groundId: objectIdSchema,
@@ -85,14 +86,16 @@ export async function POST(request) {
       return NextResponse.json({ message: "Ground does not match booking" }, { status: 400 });
     }
 
-    // Check that booking end time is in the past
+    // Check that booking end time (latest slot end, Lahore time) is in the past
     const slots = booking.slots || [];
-    const lastSlot = slots[slots.length - 1];
-    if (!lastSlot) {
+    if (slots.length === 0) {
       return NextResponse.json({ message: "Invalid booking" }, { status: 400 });
     }
-    const endDateTime = new Date(`${booking.date}T${lastSlot.endTime}`);
-    if (endDateTime > new Date()) {
+    const latestEndTime = slots
+      .map((s) => String(s.endTime || ""))
+      .reduce((latest, t) => (t > latest ? t : latest), "00:00");
+    const endDateTime = zonedDateTimeToDate(booking.date, latestEndTime);
+    if (!endDateTime || endDateTime > new Date()) {
       return NextResponse.json(
         { message: "You can only leave a review after your booking time has ended" },
         { status: 400 }

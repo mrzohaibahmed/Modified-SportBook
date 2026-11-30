@@ -1,64 +1,94 @@
 import { NextResponse } from "next/server";
-import Stripe from "stripe";
+import mongoose from "mongoose";
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
-import Booking from "@/models/Booking";
-import TimeBlock from "@/models/TimeBlock";
 import Reservation from "@/models/Reservation";
-import { getLocalDateString, getFirstBookableHourForDate, parseSlotStartHour, isValidBookableYMD } from "@/lib/booking-datetime";
-import { formatPKR } from "@/lib/currency";
+import CheckoutOrder from "@/models/CheckoutOrder";
+import {
+  getLocalDateString,
+  getFirstBookableHourForDate,
+  parseSlotStartHour,
+  isValidBookableYMD,
+} from "@/lib/booking-datetime";
 import { getAppUrl } from "@/lib/app-url";
 import { resolveBookingItemPrices, computeItemsTotalPrice } from "@/lib/dynamic-pricing";
+import { normalizeRequestedSlots, sameSlotSet } from "@/lib/booking/slots";
+import { findSlotConflict } from "@/lib/booking/conflicts";
+import { supersedeOpenCheckouts } from "@/lib/booking/checkout-orders";
+import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
 import { requireUser, AuthError } from "@/lib/auth/server-auth";
 
-const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+// Stripe requires expires_at to be at least 30 minutes after creation; a
+// minute of margin absorbs clock skew between us and Stripe.
+const CHECKOUT_SESSION_TTL_SECONDS = 31 * 60;
+// Holds outlive the session slightly, so a payment completed in the last
+// second still finds its slots held when the webhook arrives.
+const HOLD_GRACE_SECONDS = 5 * 60;
+const PLATFORM_FEE_RATE = 0.1;
+const CURRENCY = "pkr";
+
+const emailSchema = z.string().email();
+
+function sanitizeMeta(meta, fallbackEmail) {
+  const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const email = text(meta?.playerEmail, 254);
+  return {
+    playerName: text(meta?.playerName, 100),
+    playerEmail: emailSchema.safeParse(email).success ? email : fallbackEmail || "",
+    specialRequests: text(meta?.specialRequests, 500),
+  };
+}
+
+function conflictResponse(message) {
+  return NextResponse.json({ message }, { status: 409 });
+}
 
 // POST /api/stripe/create-checkout-session
+// Body: { groundId, date, reservationGroupId, items?, meta? }
+//
+// What is being bought is always the caller's own held slots (validated
+// against the ground's slot grid) priced on the server -- client-sent
+// items/prices are only used to confirm the player is paying for the
+// selection they saw.
 export async function POST(request) {
   try {
+    const { uid: playerId, email: tokenEmail } = await requireUser(request);
+
+    const stripe = getStripe();
     if (!stripe) {
-      return NextResponse.json(
-        { message: "Stripe is not configured. Set STRIPE_SECRET_KEY in .env.local" },
-        { status: 500 }
-      );
+      return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });
     }
 
-    const { uid: playerId } = await requireUser(request);
+    const body = await request.json().catch(() => ({}));
+    const { groundId, date, items, meta, reservationGroupId } = body;
 
-    const body = await request.json();
-    const {
-      groundId,
-      date,
-      items, // [{ startTime, endTime, court, pricePerHour }]
-      meta, // form data: playerName, playerEmail, etc.
-      reservationGroupId,
-    } = body;
-
-    if (!groundId || !date || !items || !Array.isArray(items) || items.length === 0) {
+    if (!groundId || !date || typeof date !== "string") {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
-    if (!reservationGroupId) {
+    if (!reservationGroupId || typeof reservationGroupId !== "string") {
       return NextResponse.json(
         { message: "Missing reservationGroupId. Please re-select your slots and try again." },
         { status: 400 }
       );
     }
+    if (!mongoose.Types.ObjectId.isValid(groundId)) {
+      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    }
+
+    const now = new Date();
+    if (!isValidBookableYMD(date, getLocalDateString(now))) {
+      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
+    }
 
     await connectToDatabase();
 
     const ground = await Ground.findById(groundId).lean();
-    if (!ground) {
-      return NextResponse.json({ message: "Ground not found" }, { status: 404 });
+    if (!ground || !ground.isActive) {
+      return NextResponse.json({ message: "This ground is not available for booking." }, { status: 404 });
     }
 
-    // Ensure caller still holds valid reservations for all requested items (strong conflict prevention)
-    const now = new Date();
-    const todayStr = getLocalDateString(now);
-    if (!isValidBookableYMD(date, todayStr)) {
-      return NextResponse.json({ message: "Booking date must be within the next 30 days" }, { status: 400 });
-    }
     const holds = await Reservation.find({
       reservationGroupId,
       playerId,
@@ -66,173 +96,150 @@ export async function POST(request) {
       date,
       expiresAt: { $gt: now },
     })
-      .select("startTime endTime court expiresAt")
+      .select("startTime endTime court")
       .lean();
-
-    if (!holds || holds.length === 0) {
-      return NextResponse.json(
-        { message: "Your slot reservation expired. Please select slots again." },
-        { status: 409 }
-      );
+    if (holds.length === 0) {
+      return conflictResponse("Your slot reservation expired. Please select slots again.");
     }
 
-    const holdKey = (h) => `${h.startTime}|${h.endTime}|${Number(h.court)}`;
-    const holdSet = new Set(holds.map(holdKey));
-    const missing = items.filter((it) => !holdSet.has(`${it.startTime}|${it.endTime}|${Number(it.court)}`));
-    if (missing.length > 0) {
-      return NextResponse.json(
-        { message: "Some selected slots are no longer reserved for you. Please re-select slots and try again." },
-        { status: 409 }
-      );
+    const held = normalizeRequestedSlots(holds, ground);
+    if (!held.ok) {
+      return conflictResponse("Your held slots are no longer valid. Please select slots again.");
+    }
+    const slots = held.slots;
+
+    if (Array.isArray(items) && items.length > 0) {
+      const requested = normalizeRequestedSlots(items, ground);
+      if (!requested.ok || !sameSlotSet(requested.slots, slots)) {
+        return conflictResponse(
+          "Some selected slots are no longer reserved for you. Please re-select slots and try again."
+        );
+      }
     }
 
-    // Reuse `now` for all validations below
-    for (const item of items) {
-      if (!item.startTime || !item.endTime || item.court == null) {
-        return NextResponse.json({ message: "Invalid slot data" }, { status: 400 });
-      }
-      const sh = parseSlotStartHour(item.startTime);
-      if (date === getLocalDateString(now) && sh < getFirstBookableHourForDate(date, now)) {
-        return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });
-      }
+    const firstBookableHour = getFirstBookableHourForDate(date, now);
+    if (slots.some((s) => parseSlotStartHour(s.startTime) < firstBookableHour)) {
+      return NextResponse.json({ message: "Cannot book time slots in the past" }, { status: 400 });
+    }
 
-      const blocked = await TimeBlock.findOne({
-        groundId,
-        date,
-        startTime: item.startTime,
-        endTime: item.endTime,
-        court: item.court,
-        isActive: true,
-      }).lean();
-      if (blocked) {
-        return NextResponse.json({ message: "Selected slot is blocked by owner" }, { status: 409 });
-      }
-
-      const conflicting = await Booking.findOne({
-        groundId,
-        date,
-        status: { $in: ["confirmed", "pending"] },
-        $or: [
-          {
-            slots: {
-              $elemMatch: {
-                startTime: item.startTime,
-                endTime: item.endTime,
-                court: item.court,
-              },
-            },
-          },
-          { startTime: item.startTime, endTime: item.endTime, court: item.court },
-        ],
-      }).lean();
-      if (conflicting) {
-        return NextResponse.json({ message: "Selected slot is already booked" }, { status: 409 });
-      }
+    const conflict = await findSlotConflict({ groundId, date, slots });
+    if (conflict) {
+      return conflictResponse(
+        conflict.type === "blocked" ? "Selected slot is blocked by owner" : "Selected slot is already booked"
+      );
     }
 
     // The payout destination is always the ground's own recorded owner,
-    // never a client-supplied value -- otherwise a caller could redirect a
-    // ground's Stripe payout to an account of their choosing.
+    // never a client-supplied value.
     const ownerId = ground.ownerId;
-
     const owner = await User.findOne({ uid: ownerId }).lean();
-
-    if (!owner) {
-      return NextResponse.json(
-        { message: `Owner not found in database. OwnerId: ${ownerId}` },
-        { status: 400 }
+    if (!owner?.stripeAccountId) {
+      console.error(`Checkout blocked: owner ${ownerId} of ground ${groundId} has no Stripe account.`);
+      return conflictResponse(
+        "This ground can't accept online payments yet. Please contact the ground owner."
       );
     }
-    
-    if (!owner.stripeAccountId) {
-      return NextResponse.json(
-        { 
-          message: "Owner does not have a connected Stripe account configured",
-          details: `Please ensure owner with uid "${ownerId}" has a stripeAccountId. For testing, you can manually set it in MongoDB to: acct_1StjLeIjNxvurPs3`
-        },
-        { status: 400 }
-      );
-    }
-
-    const currency = "pkr";
 
     const pricedItems = await resolveBookingItemPrices({
       basePrice: ground.pricePerHour,
-      dynamicPricingEnabled: !!owner?.dynamicPricingEnabled,
+      dynamicPricingEnabled: !!owner.dynamicPricingEnabled,
       date,
-      items,
+      items: slots,
     });
     const totalPricePkr = computeItemsTotalPrice(pricedItems);
 
-    // Stripe expects the smallest currency unit.
-    // PKR has 2 decimal places, so we send paisa (PKR * 100).
-    const amount = Math.round(Number(totalPricePkr || 0) * 100); // PKR paisa
-
+    // Stripe expects the smallest currency unit: PKR * 100 (paisa).
+    const amount = Math.round(totalPricePkr * 100);
     if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json(
-        { message: `Invalid booking total: ${formatPKR(totalPricePkr)}` },
-        { status: 400 }
-      );
+      return NextResponse.json({ message: "Invalid booking total" }, { status: 400 });
     }
+    const platformFee = Math.round(amount * PLATFORM_FEE_RATE);
+    const safeMeta = sanitizeMeta(meta, tokenEmail);
 
-    const platformFee = Math.round(amount * 0.10); // 10% fee for admin (in paisa)
+    // Only one payable session per selection at a time.
+    await supersedeOpenCheckouts({ stripe, playerId, reservationGroupId });
 
-    console.log("🔍 Creating Stripe Checkout Session:", {
-      currency,
+    const expiresAtSeconds = Math.floor(now.getTime() / 1000) + CHECKOUT_SESSION_TTL_SECONDS;
+    const order = await CheckoutOrder.create({
+      playerId,
+      ownerId,
+      groundId,
+      date,
+      reservationGroupId,
+      items: pricedItems.map((i) => ({
+        startTime: i.startTime,
+        endTime: i.endTime,
+        court: i.court,
+        pricePerHour: i.pricePerHour,
+      })),
+      meta: safeMeta,
+      currency: CURRENCY,
       amount,
+      totalPricePkr,
       platformFee,
       ownerStripeAccountId: owner.stripeAccountId,
-      groundName: ground.name,
+      status: "open",
+      expiresAt: new Date(expiresAtSeconds * 1000),
     });
+
+    // Small, fixed-size metadata: everything else lives on the order.
+    const metadata = {
+      checkoutOrderId: String(order._id),
+      playerId,
+      groundId: String(groundId),
+      date,
+      reservationGroupId,
+    };
 
     const appUrl = getAppUrl(request);
-
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      payment_method_types: ["card"],
-      line_items: [
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create(
         {
-          quantity: 1,
-          price_data: {
-            currency,
-            unit_amount: amount,
-            product_data: {
-              name: `Booking: ${ground.name}`,
-              description: `Date: ${date} • Slots: ${items.length}`,
+          mode: "payment",
+          payment_method_types: ["card"],
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: CURRENCY,
+                unit_amount: amount,
+                product_data: {
+                  name: `Booking: ${ground.name}`,
+                  description: `Date: ${date} • Slots: ${slots.length}`,
+                },
+              },
             },
+          ],
+          success_url: `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${appUrl}/booking/${encodeURIComponent(groundId)}?reservationGroupId=${encodeURIComponent(
+            reservationGroupId
+          )}&date=${encodeURIComponent(date)}&step=form`,
+          customer_email: safeMeta.playerEmail || undefined,
+          client_reference_id: String(order._id),
+          expires_at: expiresAtSeconds,
+          payment_intent_data: {
+            application_fee_amount: platformFee,
+            transfer_data: { destination: owner.stripeAccountId },
+            metadata,
           },
+          metadata,
         },
-      ],
-      success_url: `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/booking/${encodeURIComponent(groundId)}?reservationGroupId=${encodeURIComponent(
-        reservationGroupId
-      )}&date=${encodeURIComponent(date)}&step=form`,
-      customer_email: meta?.playerEmail || undefined,
-      payment_intent_data: {
-        application_fee_amount: platformFee,
-        transfer_data: {
-          destination: owner.stripeAccountId,
-        },
-        metadata: {
-          playerId,
-          ownerId,
-          groundId,
-          date,
-          reservationGroupId,
-          items: JSON.stringify(pricedItems),
-          meta: JSON.stringify(meta || {}),
-        },
-      },
-      metadata: {
-        playerId,
-        ownerId,
-        groundId,
-        date,
-        reservationGroupId,
-        items: JSON.stringify(pricedItems),
-        meta: JSON.stringify(meta || {}),
-      },
-    });
+        { idempotencyKey: `checkout-session-${order._id}` }
+      );
+    } catch (stripeError) {
+      await CheckoutOrder.deleteOne({ _id: order._id });
+      throw stripeError;
+    }
+
+    await CheckoutOrder.updateOne({ _id: order._id }, { $set: { stripeSessionId: session.id } });
+
+    // Keep the slots held for as long as this session can still be paid,
+    // so nobody else can take them while the player is on Stripe's page.
+    await Reservation.updateMany(
+      { reservationGroupId, playerId, groundId, date },
+      { $set: { expiresAt: new Date((expiresAtSeconds + HOLD_GRACE_SECONDS) * 1000) } }
+    );
 
     return NextResponse.json({ url: session.url }, { status: 200 });
   } catch (error) {
@@ -240,11 +247,9 @@ export async function POST(request) {
       return NextResponse.json({ message: error.message }, { status: error.status });
     }
     console.error("❌ Error creating Stripe Checkout Session:", error);
-
     return NextResponse.json(
       { message: "Failed to create checkout session" },
       { status: 500 }
     );
   }
 }
-

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { finalizeCheckoutSession } from "@/lib/booking/finalize-checkout";
+import { releaseExpiredCheckout } from "@/lib/booking/checkout-orders";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -46,6 +47,18 @@ export async function POST(request) {
     return NextResponse.json({ message: "Invalid signature" }, { status: 400 });
   }
 
+  if (event.type === "checkout.session.expired") {
+    // The player never paid: release the slots that were held for this
+    // session so other players can book them.
+    try {
+      const { released } = await releaseExpiredCheckout(event.data.object);
+      return NextResponse.json({ received: true, released }, { status: 200 });
+    } catch (error) {
+      console.error("❌ Error releasing expired checkout:", error);
+      return NextResponse.json({ message: "Webhook processing failed" }, { status: 500 });
+    }
+  }
+
   if (event.type !== "checkout.session.completed") {
     // Not an event this app needs to act on -- acknowledge so Stripe stops retrying it.
     return NextResponse.json({ received: true, ignored: event.type }, { status: 200 });
@@ -57,8 +70,10 @@ export async function POST(request) {
 
     if (!result.ok) {
       // A business-rule rejection (e.g. a slot conflict) is not something
-      // retrying will fix -- acknowledge so Stripe doesn't keep redelivering,
-      // but log it since it means a paid session never became a booking.
+      // retrying will fix -- acknowledge so Stripe doesn't keep redelivering.
+      // Paid sessions that can't become a booking have already been
+      // refunded by finalizeCheckoutSession (a failed refund throws and
+      // lands in the 500 branch below, so Stripe retries it).
       console.error(`❌ Webhook could not finalize checkout session ${session.id}: ${result.code} - ${result.message}`);
       return NextResponse.json({ received: true, code: result.code }, { status: 200 });
     }

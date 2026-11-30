@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import Booking from "@/models/Booking";
+import Ground from "@/models/Ground";
 import User from "@/models/User";
 import { sendBookingCancellationEmail } from "@/lib/email";
 import { sportyEmailWrapper, cancellationBodyHtml, ownerCancellationBodyHtml } from "@/lib/email-templates";
-import { requireUser, AuthError } from "@/lib/auth/server-auth";
+import { requireUser, requireAdmin, AuthError } from "@/lib/auth/server-auth";
+import { refundPaymentIntent } from "@/lib/booking/refunds";
+import { zonedDateTimeToDate, formatYMDForDisplay } from "@/lib/booking-datetime";
+import { formatPKR } from "@/lib/currency";
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2;
-
-function toLocalDateTime(dateStr, timeStr) {
-  const [year, month, day] = String(dateStr || "").split("-").map(Number);
-  const [hour, minute] = String(timeStr || "00:00").split(":").map(Number);
-  if (!year || !month || !day) return null;
-  return new Date(year, month - 1, day, Number(hour) || 0, Number(minute) || 0, 0, 0);
-}
+const CANCELLABLE_STATUSES = ["confirmed", "pending"];
 
 function toMinutes(timeStr) {
   const [hour, minute] = String(timeStr || "00:00").split(":").map(Number);
@@ -33,8 +32,14 @@ function getEarliestSlotStartTime(booking) {
 
 // GET /api/bookings
 // Query params supported: playerId, ownerId, groundId
+//
+// Full booking records (with player names/emails for owners) are private:
+// a caller may only read their own bookings as a player, bookings on their
+// own grounds as an owner, or anything as an admin. Public "which slots are
+// taken" data lives at GET /api/bookings/occupied instead.
 export async function GET(request) {
   try {
+    const { uid, mongoUser } = await requireUser(request);
     await connectToDatabase();
 
     const { searchParams } = new URL(request.url);
@@ -47,6 +52,23 @@ export async function GET(request) {
         { message: "At least one of playerId, ownerId, or groundId is required." },
         { status: 400 }
       );
+    }
+
+    const isAdmin = mongoUser.role === "admin";
+    if (!isAdmin) {
+      const forbidden = NextResponse.json(
+        { message: "You do not have permission to view these bookings." },
+        { status: 403 }
+      );
+      if (playerId && playerId !== uid) return forbidden;
+      if (ownerId && ownerId !== uid) return forbidden;
+      if (groundId && playerId !== uid && ownerId !== uid) {
+        if (!mongoose.Types.ObjectId.isValid(groundId)) {
+          return NextResponse.json({ message: "Invalid ground id" }, { status: 400 });
+        }
+        const ground = await Ground.findById(groundId).select("ownerId").lean();
+        if (!ground || ground.ownerId !== uid) return forbidden;
+      }
     }
 
     const query = {};
@@ -73,6 +95,9 @@ export async function GET(request) {
 
     return NextResponse.json(bookings, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     console.error("❌ Error fetching bookings:", error);
     return NextResponse.json(
       { message: "Failed to fetch bookings" },
@@ -121,11 +146,19 @@ export async function PUT(request) {
         { status: 400 }
       );
     }
-    const update = { status: "cancelled" };
+    if (existingBooking.status === "cancelled") {
+      return NextResponse.json({ message: "This booking is already cancelled." }, { status: 409 });
+    }
+    if (!CANCELLABLE_STATUSES.includes(existingBooking.status)) {
+      return NextResponse.json(
+        { message: "Only upcoming bookings can be cancelled." },
+        { status: 400 }
+      );
+    }
 
     {
       const earliestStartTime = getEarliestSlotStartTime(existingBooking);
-      const bookingStart = toLocalDateTime(existingBooking.date, earliestStartTime);
+      const bookingStart = zonedDateTimeToDate(existingBooking.date, earliestStartTime);
       if (!bookingStart) {
         return NextResponse.json(
           { message: "Invalid booking date or time. Unable to process cancellation." },
@@ -143,13 +176,65 @@ export async function PUT(request) {
       }
     }
 
-    const updated = await Booking.findByIdAndUpdate(id, update, { new: true }).lean();
+    // Refund first, cancel second: if the refund fails the booking stays as
+    // it was, so a player is never left "cancelled" without their money.
+    // The idempotency key is per booking, so a double-click or a retry can
+    // never refund twice.
+    let refund = null;
+    if (existingBooking.paymentIntentId && !existingBooking.refundId) {
+      try {
+        refund = await refundPaymentIntent({
+          paymentIntentId: existingBooking.paymentIntentId,
+          idempotencyKey: `cancel-refund-${existingBooking._id}`,
+          metadata: { bookingId: String(existingBooking._id), cancelledBy: uid },
+        });
+      } catch (refundError) {
+        console.error(`❌ Refund failed for booking ${existingBooking._id}:`, refundError);
+        return NextResponse.json(
+          {
+            message:
+              "We couldn't process your refund right now, so the booking has not been cancelled. Please try again in a few minutes.",
+          },
+          { status: 502 }
+        );
+      }
+    }
 
-    // Send cancellation email when status is set to cancelled
-    if (update.status === "cancelled") {
+    const now = new Date();
+    const update = {
+      status: "cancelled",
+      cancelledAt: now,
+      cancelledBy: uid,
+      ...(refund
+        ? {
+            refundId: refund.id || undefined,
+            refundStatus: refund.status,
+            refundAmount: refund.amount != null ? refund.amount / 100 : existingBooking.totalPrice,
+            refundedAt: now,
+          }
+        : {}),
+    };
+
+    // Conditional update so two concurrent cancels can't both "win".
+    const updated = await Booking.findOneAndUpdate(
+      { _id: id, status: { $in: CANCELLABLE_STATUSES } },
+      { $set: update },
+      { new: true }
+    ).lean();
+    if (!updated) {
+      return NextResponse.json({ message: "This booking is already cancelled." }, { status: 409 });
+    }
+
+    const refundedAmount = refund ? update.refundAmount : null;
+    const refundLine = refund
+      ? `A full refund of ${formatPKR(refundedAmount)} has been issued to your original payment method. It can take 5-10 business days to appear.`
+      : null;
+
+    // Send cancellation emails
+    {
       const player = await User.findOne({ uid: updated.playerId }).lean();
       const owner = await User.findOne({ uid: updated.ownerId }).lean();
-      const bookingDate = new Date(updated.date).toLocaleDateString();
+      const bookingDate = formatYMDForDisplay(updated.date);
       const slots = updated.slots || [];
       const slotLines = slots.map((s) => `Court ${s.court}: ${s.startTime} - ${s.endTime}`).join("\n");
       const slotsHtml = slots.map((s) => `Court ${s.court}: ${s.startTime} – ${s.endTime}`).join("<br/>");
@@ -160,6 +245,7 @@ export async function PUT(request) {
           groundName: updated.groundName,
           bookingDate,
           slotsFormatted: slotsHtml,
+          refundLine,
         });
         const html = sportyEmailWrapper({
           title: "Booking Cancelled",
@@ -175,6 +261,7 @@ export async function PUT(request) {
           "Slots:",
           slotLines,
           "",
+          ...(refundLine ? [refundLine, ""] : []),
           "If you did not request this, please contact support.",
         ].join("\n");
         sendBookingCancellationEmail({
@@ -223,7 +310,16 @@ export async function PUT(request) {
       }
     }
 
-    return NextResponse.json({ message: "Booking updated", booking: updated }, { status: 200 });
+    return NextResponse.json(
+      {
+        message: refund ? `Booking cancelled. ${refundLine}` : "Booking cancelled.",
+        booking: updated,
+        refund: refund
+          ? { id: refund.id, status: refund.status, amount: refundedAmount }
+          : null,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ message: error.message }, { status: error.status });
@@ -237,9 +333,12 @@ export async function PUT(request) {
 }
 
 // DELETE /api/bookings?id=...
+// Admin-only. Bookings are payment records -- players and owners cancel
+// (which refunds) instead of deleting, so the history and the money trail
+// can't be erased. Paid bookings must be cancelled/refunded first.
 export async function DELETE(request) {
   try {
-    const { uid, mongoUser } = await requireUser(request);
+    await requireAdmin(request);
     await connectToDatabase();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
@@ -248,14 +347,10 @@ export async function DELETE(request) {
     const existingBooking = await Booking.findById(id).lean();
     if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
 
-    const canDelete =
-      uid === existingBooking.playerId ||
-      uid === existingBooking.ownerId ||
-      mongoUser.role === "admin";
-    if (!canDelete) {
+    if (existingBooking.paymentIntentId && existingBooking.status !== "cancelled") {
       return NextResponse.json(
-        { message: "You do not have permission to delete this booking." },
-        { status: 403 }
+        { message: "Cancel (and refund) a paid booking before deleting it." },
+        { status: 409 }
       );
     }
 

@@ -258,10 +258,11 @@ export default function PlayerDashboard() {
         showError(data.message || "Failed to cancel booking")
         return
       }
+      const data = await res.json().catch(() => ({}))
       setBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, status: "cancelled" } : b))
       )
-      showSuccess("Booking cancelled")
+      showSuccess(data.message || "Booking cancelled")
     } catch (e) {
       console.error("Cancel booking failed", e)
       showError("Failed to cancel booking. Please try again.")
@@ -324,7 +325,7 @@ export default function PlayerDashboard() {
         open={cancelDialog.open}
         onOpenChange={(open) => setCancelDialog((s) => ({ ...s, open }))}
         title="Cancel booking?"
-        description="This will free up the slot for others."
+        description="You'll get a full refund to your original payment method, and the slot will be freed up for others."
         confirmText="Cancel booking"
         onConfirm={confirmCancelBooking}
         confirmVariantClassName="bg-red-600 hover:bg-red-700 text-white"

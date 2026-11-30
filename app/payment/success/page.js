@@ -47,8 +47,17 @@ export default function PaymentSuccessPage() {
               return;
             }
           } else {
-            const text = await res.text().catch(() => "");
-            console.error(`Failed to confirm payment (attempt ${attempt})`, text);
+            const data = await res.json().catch(() => ({}));
+            // 4xx = a definite answer (e.g. the slot was taken and the
+            // payment was refunded) -- retrying won't change it.
+            if (res.status >= 400 && res.status < 500) {
+              setError(
+                data.message ||
+                  "We couldn't complete this booking. Please check your dashboard or contact support."
+              );
+              return;
+            }
+            console.error(`Failed to confirm payment (attempt ${attempt})`, data);
           }
 
           // Backoff before retrying

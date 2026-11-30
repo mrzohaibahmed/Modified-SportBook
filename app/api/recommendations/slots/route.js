@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { recommendSlotsForGroundDate } from "@/lib/recommendation/slot-recommender";
+import { getOptionalToken } from "@/lib/auth/server-auth";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/recommendations/slots?groundId=<id>&date=<YYYY-MM-DD>&playerId=<uid>
+// GET /api/recommendations/slots?groundId=<id>&date=<YYYY-MM-DD>
+// Personalisation (booking-history weighting) uses the verified caller
+// only; a playerId query parameter is ignored so nobody can probe another
+// player's booking patterns.
 export async function GET(request) {
   try {
-    await connectToDatabase();
+    const [viewer] = await Promise.all([getOptionalToken(request), connectToDatabase()]);
 
     const { searchParams } = new URL(request.url);
     const groundId = searchParams.get("groundId");
     const selectedDate = searchParams.get("date");
-    const playerId = searchParams.get("playerId");
 
     if (!groundId || !selectedDate) {
       return NextResponse.json(
@@ -24,7 +27,7 @@ export async function GET(request) {
     const payload = await recommendSlotsForGroundDate({
       groundId,
       selectedDate,
-      playerId,
+      playerId: viewer?.uid || null,
       topN: 2,
     });
 

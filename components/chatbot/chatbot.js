@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { apiFetch } from "@/lib/api-client";
 
 const MAX_CHARS = 300;
 
@@ -188,12 +189,12 @@ export function Chatbot() {
 
       try {
         const userLocation = await getLocationIfNeeded(message);
-        const res = await fetch("/api/chatbot", {
+        // apiFetch attaches the signed-in user's token (if any); the server
+        // identifies the user from it rather than from the request body.
+        const res = await apiFetch("/api/chatbot", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message,
-            userId: user?.uid || null,
             context,
             userLocation,
           }),
