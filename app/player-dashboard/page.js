@@ -15,6 +15,7 @@ import { formatDashboardDisplayName } from "@/lib/display-name"
 import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-window"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
+import { fetchBrowsePrices } from "@/lib/pricing-client"
 import { Button } from "@/components/ui/button"
 import { formatPKR } from "@/lib/currency"
 import { authFetch } from "@/lib/api-client"
@@ -64,12 +65,13 @@ export default function PlayerDashboard() {
           isFavorite: favoriteIds.includes(g._id),
         }))
 
+        // One request prices every ground (was one request per ground).
+        const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id))
         const withDynamic = await Promise.all(
           baseTransformed.map(async (g) => {
             try {
-              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`)
-              if (!res.ok) return g
-              const pricing = await res.json()
+              const pricing = prices[g.id]
+              if (!pricing) return g
               if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
                 return {
                   ...g,

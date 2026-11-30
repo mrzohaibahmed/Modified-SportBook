@@ -21,6 +21,7 @@ import {
 import { paginateItems } from "@/lib/admin-table-utils";
 import { adminFetchOptions } from "@/lib/api-no-store";
 import { authFetch } from "@/lib/api-client";
+import { SuspendUserButton } from "@/components/admin/suspend-user-button";
 
 export function AllOwners() {
   const [owners, setOwners] = useState([]);
@@ -258,7 +259,14 @@ export function AllOwners() {
               </section>
             </div>
 
-            <div className="border-t border-gray-100 bg-gray-50/80 px-6 py-4">
+            <div className="space-y-2 border-t border-gray-100 bg-gray-50/80 px-6 py-4">
+              <SuspendUserButton
+                user={selectedOwner}
+                onChange={(status) => {
+                  setSelectedOwner((prev) => (prev ? { ...prev, status } : prev))
+                  setOwners((prev) => prev.map((item) => (item.id === selectedOwner.id ? { ...item, status } : item)))
+                }}
+              />
               <Button
                 onClick={closeDetails}
                 variant="outline"

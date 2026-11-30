@@ -4,6 +4,9 @@ import Booking from "@/models/Booking";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 
+// Live counts -- never prerender this at build time.
+export const dynamic = "force-dynamic";
+
 // GET /api/stats/impact
 export async function GET() {
   try {

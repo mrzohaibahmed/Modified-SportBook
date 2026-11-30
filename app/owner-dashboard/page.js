@@ -17,6 +17,7 @@ import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatDashboardDisplayName } from "@/lib/display-name"
 import { showError, showSuccess, showWarning } from "@/lib/toast"
+import { fetchBrowsePrices } from "@/lib/pricing-client"
 import { formatPKR } from "@/lib/currency"
 import { adminFetchOptions } from "@/lib/api-no-store"
 import { authFetch } from "@/lib/api-client"
@@ -188,12 +189,13 @@ export default function OwnerDashboard() {
           return
         }
 
+        // One request prices every ground (was one request per ground).
+        const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id))
         const withPricing = await Promise.all(
           baseTransformed.map(async (g) => {
             try {
-              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`)
-              if (!res.ok) return g
-              const pricing = await res.json()
+              const pricing = prices[g.id]
+              if (!pricing) return g
               if (pricing.isDynamic) {
                 return {
                   ...g,
@@ -357,6 +359,9 @@ export default function OwnerDashboard() {
             )
           )
           setEditingGround(null)
+          if (result.needsReReview) {
+            showWarning(result.message)
+          }
         } else {
           console.error("Failed to update ground")
           showError("Failed to update ground. Please try again.")

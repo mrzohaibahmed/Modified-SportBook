@@ -6,12 +6,39 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/contexts/auth-context"
-import { showError } from "@/lib/toast"
+import { showError, showSuccess } from "@/lib/toast"
+import { authFetch } from "@/lib/api-client"
+import { useRouter } from "next/navigation"
 
 export function EditProfileModal({ user, onClose }) {
-  const { updateUserName } = useAuth()
+  const { updateUserName, logout } = useAuth()
+  const router = useRouter()
   const [formData, setFormData] = useState({ name: user?.name || "" })
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const handleDeleteAccount = async () => {
+    const answer = window.prompt(
+      "This permanently deletes your account and personal data. Booking and payment records are kept anonymised.\n\nType DELETE to confirm:"
+    )
+    if (answer !== "DELETE") return
+    setDeleting(true)
+    try {
+      const res = await authFetch(`/api/users/${user.uid}`, { method: "DELETE" })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showError(data.message || "Could not delete your account.")
+        return
+      }
+      showSuccess(data.message || "Your account has been deleted.")
+      await logout()
+      router.push("/")
+    } catch (err) {
+      showError(err?.message || "Could not delete your account.")
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     setFormData({ name: user?.name || "" })
@@ -80,6 +107,24 @@ export function EditProfileModal({ user, onClose }) {
               </Button>
             </div>
           </form>
+
+          {user?.role !== "admin" && (
+            <div className="mt-6 border-t border-gray-200 pt-4">
+              <p className="text-sm font-medium text-gray-700">Delete account</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Permanently removes your account and personal data. You must cancel upcoming bookings first.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDeleteAccount}
+                disabled={deleting || saving}
+                className="mt-3 w-full border-red-200 bg-white text-red-600 hover:bg-red-50"
+              >
+                {deleting ? "Deleting…" : "Delete my account"}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

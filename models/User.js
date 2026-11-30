@@ -18,6 +18,12 @@ const UserSchema = new mongoose.Schema(
     // If true, apply dynamic pricing rules to all of this owner's grounds
     dynamicPricingEnabled: { type: Boolean, default: false },
     favoriteGrounds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Ground" }], // Array of ground IDs
+    // Set by an admin; a suspended user is refused on every signed-in API call.
+    suspended: { type: Boolean, default: false },
+    suspendedAt: { type: Date },
+    suspendedReason: { type: String },
+    // Set when the user deletes their account (personal data is erased).
+    deletedAt: { type: Date },
   },
   { timestamps: true }
 );

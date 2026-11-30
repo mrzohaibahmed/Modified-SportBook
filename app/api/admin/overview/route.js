@@ -2,7 +2,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Ground from "@/models/Ground";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
-import { getLocalDateString } from "@/lib/booking-datetime";
+import { getLocalDateString, addDaysToYMD, zonedDateTimeToDate } from "@/lib/booking-datetime";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
 
@@ -24,33 +24,22 @@ export async function GET(request) {
         User.countDocuments({ role: "player" }),
       ]);
 
+    // Days are Lahore calendar days.
     const now = new Date();
     const todayStr = getLocalDateString(now);
-    const sevenDaysAgo = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - 6
-    );
-    const sevenDaysAgoStr = getLocalDateString(sevenDaysAgo);
-    const startOfToday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate()
-    );
-    const startOfTomorrow = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1
-    );
+    const sevenDaysAgoStr = addDaysToYMD(todayStr, -6);
+    const startOfToday = zonedDateTimeToDate(todayStr, "00:00");
+    const startOfTomorrow = zonedDateTimeToDate(addDaysToYMD(todayStr, 1), "00:00");
 
     const [revenueAgg, totalBookingsAllTime, newBookingsToday, activeUsersAgg] =
       await Promise.all([
+      // Money actually kept: each booking's charge minus what was refunded
+      // (refunded cancellations count 0, unrefunded ones count in full).
       Booking.aggregate([
-        { $match: validBookingStatusFilter },
         {
           $group: {
             _id: null,
-            totalRevenue: { $sum: "$totalPrice" },
+            totalRevenue: { $sum: { $subtract: ["$totalPrice", { $ifNull: ["$refundAmount", 0] }] } },
           },
         },
       ]),

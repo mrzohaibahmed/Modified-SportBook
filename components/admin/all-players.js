@@ -22,6 +22,7 @@ import { paginateItems } from "@/lib/admin-table-utils";
 import { formatPKR } from "@/lib/currency";
 import { adminFetchOptions } from "@/lib/api-no-store";
 import { authFetch } from "@/lib/api-client";
+import { SuspendUserButton } from "@/components/admin/suspend-user-button";
 
 function getPlayerBookings(allBookings, player) {
   const email = (player.email || "").toLowerCase();
@@ -361,7 +362,14 @@ export function AllPlayers() {
               </section>
             </div>
 
-            <div className="border-t border-gray-100 bg-gray-50/80 px-6 py-4">
+            <div className="space-y-2 border-t border-gray-100 bg-gray-50/80 px-6 py-4">
+              <SuspendUserButton
+                user={selectedPlayer}
+                onChange={(status) => {
+                  setSelectedPlayer((prev) => (prev ? { ...prev, status } : prev))
+                  setPlayers((prev) => prev.map((item) => (item.id === selectedPlayer.id ? { ...item, status } : item)))
+                }}
+              />
               <Button
                 onClick={closeDetails}
                 variant="outline"

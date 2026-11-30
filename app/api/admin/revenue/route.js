@@ -19,12 +19,12 @@ export async function GET(request) {
     const [monthlyAgg, allTimeAgg] = await Promise.all([
       Booking.aggregate([
         {
-          // Exclude cancelled bookings so revenue only reflects valid/active bookings.
-          $match: validBookingStatusFilter,
-        },
-        {
+          // Revenue = money actually kept: charge minus refunds. Refunded
+          // cancellations count 0; cancellations that were never refunded
+          // (before automatic refunds existed) still count, as in Stripe.
           $project: {
-            totalPrice: 1,
+            totalPrice: { $subtract: ["$totalPrice", { $ifNull: ["$refundAmount", 0] }] },
+            isActive: { $cond: [{ $in: ["$status", ["cancelled", "canceled"]] }, 0, 1] },
             date: 1,
             month: { $substr: ["$date", 0, 7] }, // "YYYY-MM"
           },
@@ -33,7 +33,7 @@ export async function GET(request) {
           $group: {
             _id: "$month",
             totalRevenue: { $sum: "$totalPrice" },
-            bookings: { $sum: 1 },
+            bookings: { $sum: "$isActive" },
           },
         },
         // Latest months first (YYYY-MM sorts correctly as strings), then take 6.
@@ -41,12 +41,13 @@ export async function GET(request) {
         { $limit: 6 },
       ]),
       Booking.aggregate([
-        { $match: validBookingStatusFilter },
         {
           $group: {
             _id: null,
-            totalRevenue: { $sum: "$totalPrice" },
-            totalBookings: { $sum: 1 },
+            totalRevenue: { $sum: { $subtract: ["$totalPrice", { $ifNull: ["$refundAmount", 0] }] } },
+            totalBookings: {
+              $sum: { $cond: [{ $in: ["$status", ["cancelled", "canceled"]] }, 0, 1] },
+            },
           },
         },
       ]),

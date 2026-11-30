@@ -55,7 +55,7 @@ export async function GET(request) {
         favoriteGrounds: Array.isArray(p.favoriteGrounds)
           ? p.favoriteGrounds.length
           : 0,
-        status: "active",
+        status: p.suspended ? "suspended" : "active",
         lastBooking: stats.lastBooking || "-",
       };
     });
@@ -68,7 +68,7 @@ export async function GET(request) {
 
     const summary = {
       totalPlayers,
-      activePlayers: totalPlayers,
+      activePlayers: resultPlayers.filter((p) => p.status === "active").length,
       totalBookings,
       avgBookingsPerPlayer:
         totalPlayers > 0 ? Math.round(totalBookings / totalPlayers) : 0,

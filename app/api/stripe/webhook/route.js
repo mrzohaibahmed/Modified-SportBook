@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { finalizeCheckoutSession } from "@/lib/booking/finalize-checkout";
 import { releaseExpiredCheckout } from "@/lib/booking/checkout-orders";
 import { reportError, reportWarning } from "@/lib/monitoring";
+import { syncRefundFromStripe } from "@/lib/booking/refund-sync";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -56,6 +57,17 @@ export async function POST(request) {
       return NextResponse.json({ received: true, released }, { status: 200 });
     } catch (error) {
       reportError(error, { message: "Error releasing expired checkout" });
+      return NextResponse.json({ message: "Webhook processing failed" }, { status: 500 });
+    }
+  }
+
+  if (event.type === "charge.refunded") {
+    // Refunds made outside the app (e.g. from the Stripe dashboard).
+    try {
+      const result = await syncRefundFromStripe(event.data.object);
+      return NextResponse.json({ received: true, ...result }, { status: 200 });
+    } catch (error) {
+      reportError(error, { message: "Error syncing Stripe refund" });
       return NextResponse.json({ message: "Webhook processing failed" }, { status: 500 });
     }
   }

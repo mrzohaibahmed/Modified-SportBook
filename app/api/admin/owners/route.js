@@ -67,7 +67,7 @@ export async function GET(request) {
         registeredDate: created,
         groundsCount: groundsByOwner.get(o.uid) || 0,
         totalBookings: bookingsByOwner.get(o.uid) || 0,
-        status: "active",
+        status: o.suspended ? "suspended" : "active",
       };
     });
 
@@ -83,7 +83,7 @@ export async function GET(request) {
 
     const summary = {
       totalOwners,
-      activeOwners: totalOwners,
+      activeOwners: resultOwners.filter((o) => o.status === "active").length,
       totalGrounds,
       totalBookings,
     };

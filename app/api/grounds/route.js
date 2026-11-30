@@ -297,6 +297,16 @@ export async function PUT(request) {
       );
     }
 
+    // Changing what an admin verified (location or documents) on an
+    // approved ground sends it back for review, so an owner can't get
+    // approved and then swap in a different address or paperwork.
+    const REVIEWED_FIELDS = ["address", "latitude", "longitude", ...GROUND_DOCUMENT_FIELDS];
+    const changesReviewedFields = REVIEWED_FIELDS.some(
+      (field) => field in patch && String(patch[field]) !== String(existing[field] ?? "")
+    );
+    const needsReReview = !isAdmin && existing.isActive && changesReviewedFields;
+    if (needsReReview) patch.isActive = false;
+
     const updatedGround = await Ground.findByIdAndUpdate(
       id,
       { $set: patch },
@@ -304,7 +314,13 @@ export async function PUT(request) {
     );
 
     return jsonNoStore(
-      { message: "Ground updated successfully", ground: await withDocUrls(updatedGround) },
+      {
+        message: needsReReview
+          ? "Ground updated. Because the address or documents changed, it is hidden until an admin re-approves it."
+          : "Ground updated successfully",
+        needsReReview,
+        ground: await withDocUrls(updatedGround),
+      },
       { status: 200 }
     );
   } catch (error) {

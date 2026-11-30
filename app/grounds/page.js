@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer"
 import { GroundBrowser } from "@/components/player/ground-browser"
 import { useRouter } from "next/navigation"
 import { authFetch } from "@/lib/api-client"
+import { fetchBrowsePrices } from "@/lib/pricing-client"
 
 export default function GroundsPage() {
   const { user, logout } = useAuth()
@@ -111,12 +112,13 @@ export default function GroundsPage() {
         }));
 
         // Try to enhance with dynamic pricing (for owners that enabled it)
+        // One request prices every ground (was one request per ground).
+        const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id));
         const withDynamic = await Promise.all(
           baseTransformed.map(async (g) => {
             try {
-              const res = await fetch(`/api/pricing/ground?groundId=${g.id}`);
-              if (!res.ok) return g;
-              const pricing = await res.json();
+              const pricing = prices[g.id];
+              if (!pricing) return g;
               if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
                 return { 
                   ...g, 
