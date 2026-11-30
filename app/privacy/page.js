@@ -20,14 +20,14 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-28 pb-12 sm:pt-[7.25rem] sm:pb-12">
+      <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
         <div className="container mx-auto px-4 max-w-4xl">
           <Card>
-            <CardHeader className="bg-navy text-white rounded-t-lg">
-              <CardTitle className="text-3xl">Privacy Policy</CardTitle>
-              <p className="text-gray-200">Last updated: November 30, 2026</p>
+            <CardHeader className="px-6 pt-8 sm:px-8">
+              <CardTitle className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy Policy</CardTitle>
+              <p className="text-muted-foreground">Last updated: November 30, 2026</p>
             </CardHeader>
-            <CardContent className="p-8 space-y-8">
+            <CardContent className="space-y-8 px-6 pb-8 pt-2 sm:px-8">
               <Section title="1. Information We Collect">
                 <p>
                   <strong>Account information:</strong> your name, email address and account type (player or
@@ -120,7 +120,7 @@ export default function PrivacyPage() {
                 <p>
                   If you have questions about this Privacy Policy or want to exercise your rights, please contact us
                   at{" "}
-                  <a href="mailto:privacy@sportbook.com" className="text-orange hover:underline">
+                  <a href="mailto:privacy@sportbook.com" className="font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4">
                     privacy@sportbook.com
                   </a>
                 </p>

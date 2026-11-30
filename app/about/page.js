@@ -70,9 +70,9 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         {/* Hero Section */}
-        <section className="bg-navy pb-24 text-white pt-32 sm:pt-40">
+        <section className="bg-navy pb-20 pt-16 text-white sm:pb-24 sm:pt-24">
           <div className="container mx-auto max-w-5xl px-6 py-6 text-center sm:px-10 sm:py-8">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">About SportBook</h1>
             <p className="text-xl md:text-2xl text-gray-200 max-w-4xl mx-auto">
@@ -133,7 +133,7 @@ export default function AboutPage() {
               {stats.map((stat, index) => (
                 <Card key={index} className="text-center">
                   <CardContent className="p-8">
-                    <div className="text-4xl font-bold text-orange mb-2">{stat.number}</div>
+                    <div className="mb-2 text-4xl font-bold tracking-tight text-foreground">{stat.number}</div>
                     <div className="text-gray-600">{stat.label}</div>
                   </CardContent>
                 </Card>
@@ -160,7 +160,7 @@ export default function AboutPage() {
                       className="w-24 h-24 rounded-full mx-auto mb-4 object-cover"
                     />
                     <h3 className="text-xl font-semibold text-navy mb-2">{member.name}</h3>
-                    <p className="text-orange font-medium mb-3">{member.role}</p>
+                    <p className="mb-3 font-semibold text-muted-foreground">{member.role}</p>
                     <p className="text-gray-600 text-sm">{member.description}</p>
                   </CardContent>
                 </Card>

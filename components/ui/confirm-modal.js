@@ -4,7 +4,7 @@ export default function ConfirmModal({ open, onClose, onConfirm, message }) {
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div className="bg-white p-6 rounded-lg w-[300px] text-center">
         <p className="mb-4">{message}</p>
 

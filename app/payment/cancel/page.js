@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CircleX } from "lucide-react";
 
 export default function PaymentCancelPage() {
   const router = useRouter();
@@ -34,39 +34,26 @@ export default function PaymentCancelPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
-        <div className="container mx-auto px-4">
-          <Card className="max-w-xl mx-auto">
-            <CardHeader>
-              <CardTitle className="text-navy">Payment Cancelled</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-gray-600">
-                Your payment was cancelled. No booking has been created.
-              </p>
-              <div className="flex gap-4">
-                <Button
-                  className="bg-orange hover:bg-orange/90 text-white flex-1"
-                  onClick={goBackToBooking}
-                >
-                  Go Back to Booking
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => router.push("/grounds")}
-                >
-                  Browse Other Grounds
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+      <main id="main" className="container flex flex-1 items-center justify-center py-16">
+        <div className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-lift">
+          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-secondary">
+            <CircleX className="size-7 text-muted-foreground" aria-hidden />
+          </div>
+          <h1 className="mt-5 text-2xl font-bold tracking-tight text-foreground">Payment cancelled</h1>
+          <p className="mt-2 text-muted-foreground">Your payment was cancelled. No booking has been created.</p>
+          <div className="mt-6 flex flex-col gap-2">
+            <Button size="lg" onClick={goBackToBooking}>
+              Go back to booking
+            </Button>
+            <Button size="lg" variant="secondary" onClick={() => router.push("/grounds")}>
+              Browse other grounds
+            </Button>
+          </div>
         </div>
       </main>
       <Footer />
     </div>
   );
 }
-

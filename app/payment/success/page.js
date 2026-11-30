@@ -6,6 +6,9 @@ import { useAuth } from "@/contexts/auth-context";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CircleAlert } from "lucide-react";
 import { authFetch } from "@/lib/api-client";
 
 export default function PaymentSuccessPage() {
@@ -83,10 +86,17 @@ export default function PaymentSuccessPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="flex min-h-screen flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
-          <div className="text-center text-gray-600">Finalizing your booking...</div>
+        <main id="main" className="container flex-1 py-12 sm:py-16" aria-busy="true">
+          <div className="mx-auto max-w-xl">
+            <Skeleton className="mx-auto size-20 rounded-full" />
+            <p className="mt-6 text-center text-lg font-semibold text-foreground" role="status">
+              Confirming your payment…
+            </p>
+            <p className="mt-1 text-center text-sm text-muted-foreground">This only takes a moment.</p>
+            <Skeleton className="mt-8 h-72 rounded-3xl" />
+          </div>
         </main>
         <Footer />
       </div>
@@ -95,28 +105,25 @@ export default function PaymentSuccessPage() {
 
   if (error || !booking) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="flex min-h-screen flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center bg-muted-gray">
-          <div className="container mx-auto px-4 max-w-xl text-center space-y-4">
-            <h1 className="text-2xl font-bold text-navy">Payment Received</h1>
-            <p className="text-gray-600">
+        <main id="main" className="container flex flex-1 items-center justify-center py-16">
+          <div className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-lift">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-accent">
+              <CircleAlert className="size-7 text-orange" aria-hidden />
+            </div>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight text-foreground">Payment received</h1>
+            <p className="mt-2 text-muted-foreground" role="alert">
               {error ||
                 "We received your payment but could not load the booking details. Please check your dashboard for the latest status."}
             </p>
-            <div className="flex gap-4 justify-center">
-              <button
-                className="px-4 py-2 rounded-md bg-orange text-white hover:bg-orange/90"
-                onClick={() => setRetryNonce((n) => n + 1)}
-              >
-                Try Again
-              </button>
-              <button
-                className="px-4 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-white"
-                onClick={() => router.push("/player-dashboard")}
-              >
-                Go to My Bookings
-              </button>
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+              <Button className="sm:flex-1" onClick={() => setRetryNonce((n) => n + 1)}>
+                Try again
+              </Button>
+              <Button variant="secondary" className="sm:flex-1" onClick={() => router.push("/player-dashboard?tab=bookings")}>
+                Go to my bookings
+              </Button>
             </div>
           </div>
         </main>
@@ -126,10 +133,10 @@ export default function PaymentSuccessPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
-        <div className="container mx-auto px-4">
+      <main id="main" className="flex-1 bg-background pb-16 pt-10 sm:pt-16">
+        <div className="container">
           <BookingConfirmation
             bookingId={booking._id}
             groundName={booking.groundName}

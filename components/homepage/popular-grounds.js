@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { motion } from "framer-motion"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { formatPKR } from "@/lib/currency"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
+import { GroundListingCard, GroundListingCardSkeleton } from "@/components/ground/ground-listing-card"
 
 // Fallback mock data
 const mockGrounds = [
@@ -61,45 +61,6 @@ export function PopularGrounds() {
   const [isLoading, setIsLoading] = useState(true)
   const [viewGround, setViewGround] = useState(null)
   const sliderRef = useRef(null)
-  const scrollRafRef = useRef(null)
-
-  // Keep manual horizontal scroll "circular" (no blank end).
-  useEffect(() => {
-    const el = sliderRef.current
-    if (!el) return
-
-    // Start slightly inside the loop so both directions feel natural.
-    const init = () => {
-      const base = el.scrollWidth / 2
-      if (Number.isFinite(base) && base > 0) {
-        el.scrollLeft = Math.max(1, Math.floor(base / 6))
-      }
-    }
-
-    // Wait one frame so layout/scrollWidth is ready.
-    const t = requestAnimationFrame(init)
-    return () => cancelAnimationFrame(t)
-  }, [popularGrounds.length])
-
-  const handleLoopScroll = () => {
-    const el = sliderRef.current
-    if (!el) return
-    if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current)
-
-    scrollRafRef.current = requestAnimationFrame(() => {
-      const base = el.scrollWidth / 2
-      if (!Number.isFinite(base) || base <= 0) return
-
-      // If user reaches the end of the duplicated list, wrap back.
-      if (el.scrollLeft >= base) {
-        el.scrollLeft = el.scrollLeft - base
-      }
-      // If user scrolls to the very start, wrap forward.
-      if (el.scrollLeft <= 0) {
-        el.scrollLeft = el.scrollLeft + base
-      }
-    })
-  }
 
   useEffect(() => {
     const fetchPopularGrounds = async () => {
@@ -152,105 +113,74 @@ export function PopularGrounds() {
 
     fetchPopularGrounds()
   }, [])
-  if (isLoading) {
-    return (
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold text-navy mb-4">Popular Grounds</h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-              Discover the most booked sports facilities in your area
-            </p>
-          </div>
-          <div className="flex justify-center">
-            <div className="text-gray-600">Loading popular grounds...</div>
-          </div>
-        </div>
-      </section>
-    )
+
+  const scrollByCard = (direction) => {
+    const el = sliderRef.current
+    if (!el) return
+    const card = el.querySelector("[data-card]")
+    const step = card ? card.getBoundingClientRect().width + 20 : el.clientWidth * 0.8
+    el.scrollBy({ left: direction * step, behavior: "smooth" })
   }
 
   return (
-    <motion.section
-      className="bg-white py-20"
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.45 }}
-    >
-      <div className="container mx-auto px-4">
-        <div className="mb-16 text-center">
-          <h2 className="mb-4 text-4xl font-bold tracking-tight text-navy md:text-5xl">Popular Grounds</h2>
-          <p className="mx-auto max-w-2xl text-xl text-gray-600">
-            Discover top-rated sports facilities near you
-          </p>
-        </div>
-
-        <div
-          ref={sliderRef}
-          onScroll={handleLoopScroll}
-          className="popular-slider -mx-4 px-4 overflow-x-auto overflow-y-hidden pb-4"
-        >
-          <div className="grounds-track flex gap-5 w-max">
-            {[...popularGrounds, ...popularGrounds].map((ground, idx) => (
-              <motion.article
-                key={`${ground.id}-${idx}`}
-                className="group relative h-[280px] md:h-[380px] w-[280px] sm:w-[320px] md:w-[360px] lg:w-[380px] flex-none rounded-2xl overflow-hidden border border-white/10 shadow-lg snap-start"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ duration: 0.4 }}
-              >
-                <img
-                  src={ground.image || "/placeholder.svg"}
-                  alt={ground.name}
-                  className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent group-hover:from-black/85 group-hover:via-black/60 transition duration-300" />
-
-                <Badge className="absolute top-4 left-4 z-20 bg-orange text-white">{ground.sport}</Badge>
-                <Badge className="absolute top-4 right-4 z-20 bg-white/95 text-navy">⭐ {ground.rating}</Badge>
-
-                <div className="absolute inset-0 z-10 flex items-end">
-                  <div className="m-4 w-[92%] rounded-xl bg-white/10 backdrop-blur-md p-4 text-white">
-                    <h3 className="text-2xl md:text-3xl font-bold">{ground.name}</h3>
-                    <p className="mt-1 text-sm text-gray-300">📍 {ground.location}</p>
-                    <p className="mt-2 text-2xl font-bold text-orange">{ground.priceLabel}</p>
-                    <p className="mt-1 text-sm text-gray-300">{ground.courts} courts available</p>
-
-                    <div className="mt-4 flex gap-2">
-                      <Link href={`/booking/${ground.id}`} className="flex-1">
-                        <Button className="w-full bg-orange hover:bg-orange/90 text-white transition duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-orange/30">
-                          Book Now
-                        </Button>
-                      </Link>
-                      <Button
-                        variant="outline"
-                        className="border-white bg-white text-navy hover:bg-white/90 hover:text-navy"
-                        onClick={() => setViewGround(ground)}
-                      >
-                        View
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </motion.article>
-            ))}
+    <section className="bg-surface py-20 sm:py-28" aria-labelledby="popular-heading">
+      <div className="container">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 id="popular-heading" className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
+              Popular Grounds
+            </h2>
+            <p className="mt-3 text-lg text-muted-foreground">Discover top-rated sports facilities near you.</p>
+          </div>
+          <div className="hidden gap-2 md:flex">
+            <Button variant="outline" size="icon" onClick={() => scrollByCard(-1)} aria-label="Scroll left">
+              <ChevronLeft className="size-5" />
+            </Button>
+            <Button variant="outline" size="icon" onClick={() => scrollByCard(1)} aria-label="Scroll right">
+              <ChevronRight className="size-5" />
+            </Button>
           </div>
         </div>
-
-        <div className="mt-12 text-center">
-          <Link href="/grounds">
-            <Button
-              size="lg"
-              variant="outline"
-              className="rounded-xl border-2 border-navy bg-transparent text-navy transition-all duration-300 ease-in-out hover:scale-105 hover:bg-navy hover:text-white hover:shadow-md"
-            >
-              View 
-            </Button>
-          </Link>
-        </div>
       </div>
+
+      <div
+        ref={sliderRef}
+        className="no-scrollbar relative mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 pb-6 md:scroll-px-8 md:px-8 xl:px-[max(2rem,calc((100vw-1200px)/2+2rem))] xl:scroll-px-[max(2rem,calc((100vw-1200px)/2+2rem))]"
+        aria-busy={isLoading}
+      >
+        {isLoading
+          ? Array.from({ length: 4 }, (_, i) => (
+              <GroundListingCardSkeleton key={i} className="w-[82%] max-w-[360px] shrink-0 sm:w-[340px]" />
+            ))
+          : popularGrounds.map((ground) => (
+              <div key={ground.id} data-card className="w-[82%] max-w-[360px] shrink-0 snap-start sm:w-[340px]">
+                <GroundListingCard
+                  ground={{ ...ground, address: ground.location }}
+                  showDescription={false}
+                  className="h-full"
+                >
+                  <div className="flex gap-2">
+                    <Button variant="secondary" className="flex-1" onClick={() => setViewGround(ground)}>
+                      View
+                    </Button>
+                    <Button asChild className="flex-1">
+                      <Link href={`/booking/${ground.id}`}>Book now</Link>
+                    </Button>
+                  </div>
+                </GroundListingCard>
+              </div>
+            ))}
+      </div>
+
+      <div className="container mt-6 text-center">
+        <Button asChild variant="navy" size="lg">
+          <Link href="/grounds">
+            See all grounds
+            <ArrowRight className="size-5" aria-hidden />
+          </Link>
+        </Button>
+      </div>
+
       <GroundGalleryModal
         ground={viewGround}
         isOpen={!!viewGround}
@@ -260,29 +190,6 @@ export function PopularGrounds() {
           router.push(`/booking/${groundId}`)
         }}
       />
-      <style jsx>{`
-        .popular-slider {
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-        }
-        .popular-slider::-webkit-scrollbar {
-          display: none;
-        }
-        .grounds-track {
-          animation: grounds-scroll 70s linear infinite;
-        }
-        .popular-slider:hover .grounds-track {
-          animation-play-state: paused;
-        }
-        @keyframes grounds-scroll {
-          0% {
-            transform: translateX(0);
-          }
-          100% {
-            transform: translateX(calc(-50% - 10px));
-          }
-        }
-      `}</style>
-    </motion.section>
+    </section>
   )
 }

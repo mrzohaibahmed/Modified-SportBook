@@ -15,22 +15,22 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
       <div className="flex flex-col">
         {ground.isDynamic ? (
           <>
-            <span className="text-lg font-bold text-orange">
+            <span className="text-base font-semibold text-foreground">
               Dynamic: {formatPKR(ground.dynamicPrice)}
-              <span className="text-sm font-medium text-gray-500">/hr</span>
+              <span className="text-sm font-normal text-muted-foreground"> / hour</span>
             </span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               Base: {formatPKR(ground.basePrice)}/hr
             </span>
           </>
         ) : (
-          <span className="text-lg font-bold text-orange">
+          <span className="text-base font-semibold text-foreground">
             {formatPKR(ground.price)}
-            <span className="text-sm font-medium text-gray-500">/hour</span>
+            <span className="text-sm font-normal text-muted-foreground"> / hour</span>
           </span>
         )}
       </div>
-      <span className="text-sm font-medium text-navy">{ground.courts} courts</span>
+      <span className="text-sm text-muted-foreground">{ground.courts} courts</span>
     </>
   )
 
@@ -41,66 +41,37 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
         priceContent={priceContent}
         titleAddon={
           !ground.isActive ? (
-            <Badge className="shrink-0 border border-yellow-400 bg-yellow-100 text-yellow-800">
+            <Badge className="shrink-0 border-0 bg-orange/20 text-foreground">
               Waiting for approval
             </Badge>
           ) : null
         }
       >
-        <Button
-          onClick={() => setIsGalleryOpen(true)}
-          variant="outline"
-          size="sm"
-          className="mb-3 w-full border-orange text-orange hover:bg-orange hover:text-white"
-        >
-          View Ground
-        </Button>
-
         <div className="grid grid-cols-2 gap-2">
-          <Button
-            onClick={() => onViewBookings(ground.id)}
-            variant="outline"
-            size="sm"
-            className="text-accent-blue border-accent-blue hover:bg-accent-blue hover:text-white"
-          >
-            View Bookings
+          <Button onClick={() => onViewBookings(ground.id)} size="sm">
+            Bookings
           </Button>
-          <Button
-            onClick={() => onBlockTime(ground.id)}
-            variant="outline"
-            size="sm"
-            className="text-accent-purple border-accent-purple hover:bg-accent-purple hover:text-white"
-          >
-            Block Time
+          <Button onClick={() => onBlockTime(ground.id)} variant="secondary" size="sm">
+            Block time
           </Button>
-          {onViewReviews && (
-            <Button
-              onClick={() => onViewReviews(ground.id)}
-              variant="outline"
-              size="sm"
-              className="col-span-2 text-orange border-orange hover:bg-orange hover:text-white"
-            >
-              View Reviews
-            </Button>
-          )}
-        </div>
-
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <Button
-            onClick={() => onEdit(ground)}
-            variant="outline"
-            size="sm"
-            className="text-navy border-navy hover:bg-navy hover:text-white"
-          >
+          <Button onClick={() => setIsGalleryOpen(true)} variant="secondary" size="sm">
+            View
+          </Button>
+          <Button onClick={() => onEdit(ground)} variant="secondary" size="sm">
             Edit
           </Button>
+          {onViewReviews && (
+            <Button onClick={() => onViewReviews(ground.id)} variant="secondary" size="sm" className="col-span-2">
+              View reviews
+            </Button>
+          )}
           <Button
             onClick={() => onDelete(ground.id)}
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="text-red-600 border-red-600 hover:bg-red-600 hover:text-white"
+            className="col-span-2 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
           >
-            Delete
+            Delete ground
           </Button>
         </div>
       </GroundListingCard>
@@ -109,7 +80,6 @@ export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTi
         ground={ground}
         isOpen={isGalleryOpen}
         onClose={() => setIsGalleryOpen(false)}
-        onBookNow={() => {}}
       />
     </>
   )

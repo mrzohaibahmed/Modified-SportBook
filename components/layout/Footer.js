@@ -1,54 +1,71 @@
+import Link from "next/link"
+
+const exploreLinks = [
+  { href: "/", label: "Home" },
+  { href: "/grounds", label: "Browse grounds" },
+  { href: "/about", label: "About us" },
+  { href: "/contact", label: "Contact" },
+]
+
+const legalLinks = [
+  { href: "/terms", label: "Terms of Service" },
+  { href: "/privacy", label: "Privacy Policy" },
+]
+
 export function Footer() {
   return (
-    <footer className="bg-navy text-white py-6 mt-auto">
-      <div className="container mx-auto px-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div>
-            <h3 className="text-lg font-bold text-orange mb-3">SportBook</h3>
-            <p className="text-sm text-gray-300">
-              Your premier destination for booking indoor sports facilities. Play your favorite sports anytime,
+    <footer className="mt-auto border-t border-border/70 bg-surface">
+      <div className="container py-12">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="sm:col-span-2 lg:col-span-2">
+            <p className="text-lg font-bold tracking-tight">
+              <span className="text-navy dark:text-white">Sport</span>
+              <span className="text-orange">Book</span>
+            </p>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              Your premier destination for booking indoor sports facilities. Play your favourite sports anytime,
               anywhere.
             </p>
           </div>
 
-          <div>
-            <h4 className="text-base font-semibold mb-3">Quick Links</h4>
-            <ul className="space-y-1.5 text-sm text-gray-300">
-              <li>
-                <a href="/" className="hover:text-orange transition-colors">
-                  Home
-                </a>
-              </li>
-              <li>
-                <a href="/grounds" className="hover:text-orange transition-colors">
-                  Browse Grounds
-                </a>
-              </li>
-              <li>
-                <a href="/about" className="hover:text-orange transition-colors">
-                  About Us
-                </a>
-              </li>
-              <li>
-                <a href="/contact" className="hover:text-orange transition-colors">
-                  Contact
-                </a>
-              </li>
+          <nav aria-label="Explore">
+            <h2 className="text-sm font-semibold text-foreground">Explore</h2>
+            <ul className="mt-3 space-y-2.5 text-sm">
+              {exploreLinks.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="text-muted-foreground transition-colors hover:text-foreground">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
+          </nav>
 
           <div>
-            <h4 className="text-base font-semibold mb-3">Contact Info</h4>
-            <div className="text-sm text-gray-300 space-y-1.5">
-              <p>Email: sportbook46@gmail.com</p>
-              <p>Phone: 03331873588, 03008842674, 03101450645</p>
-              <p>Address: Office No. 2, 6th Floor, 63 Building, Dream Gardens, Lahore, Pakistan</p>
-            </div>
+            <h2 className="text-sm font-semibold text-foreground">Contact</h2>
+            <ul className="mt-3 space-y-2.5 break-words text-sm text-muted-foreground">
+              <li>
+                <a href="mailto:sportbook46@gmail.com" className="transition-colors hover:text-foreground">
+                  sportbook46@gmail.com
+                </a>
+              </li>
+              <li>03331873588, 03008842674, 03101450645</li>
+              <li>Office No. 2, 6th Floor, 63 Building, Dream Gardens, Lahore, Pakistan</li>
+            </ul>
           </div>
         </div>
 
-        <div className="border-t border-gray-700 mt-6 pt-6 text-center text-sm text-gray-300">
+        <div className="mt-10 flex flex-col gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; 2026 SportBook. All rights reserved.</p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {legalLinks.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="transition-colors hover:text-foreground">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>

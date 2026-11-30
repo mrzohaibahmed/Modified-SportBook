@@ -118,9 +118,9 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         {/* Hero Section */}
-        <section className="bg-navy pb-24 text-white pt-32 sm:pt-40">
+        <section className="bg-navy pb-20 pt-16 text-white sm:pb-24 sm:pt-24">
           <div className="container mx-auto max-w-5xl px-6 py-6 text-center sm:px-10 sm:py-8">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">Contact Us</h1>
             <p className="text-xl md:text-2xl text-gray-200 max-w-4xl mx-auto">
@@ -138,7 +138,7 @@ export default function ContactPage() {
                   <CardContent className="p-6">
                     <div className="text-4xl mb-4">{info.icon}</div>
                     <h3 className="text-lg font-semibold text-navy mb-2">{info.title}</h3>
-                    <p className="text-orange font-medium mb-2">{info.details}</p>
+                    <p className="mb-2 break-words font-semibold text-foreground">{info.details}</p>
                     <p className="text-sm text-gray-600">{info.description}</p>
                   </CardContent>
                 </Card>
@@ -154,8 +154,8 @@ export default function ContactPage() {
               {/* Contact Form */}
               <div id="contact-form" className="scroll-mt-28">
                 <Card>
-                  <CardHeader className="bg-navy text-white rounded-t-lg">
-                    <CardTitle className="text-2xl">Send us a Message</CardTitle>
+                  <CardHeader className="px-6 pt-8">
+                    <CardTitle className="text-2xl font-bold tracking-tight">Send us a Message</CardTitle>
                   </CardHeader>
                   <CardContent className="p-6">
                     {isSubmitted ? (

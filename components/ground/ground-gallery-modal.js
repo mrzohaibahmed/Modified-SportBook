@@ -49,6 +49,16 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
     }
   }, [isOpen])
 
+  // Escape closes the dialog (fullscreen view handles its own Escape below).
+  useEffect(() => {
+    if (!isOpen || isFullscreen) return
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [isOpen, isFullscreen, onClose])
+
   const handlePrevImage = useCallback(() => {
     setCurrentImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))
   }, [images.length])
@@ -90,14 +100,14 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 backdrop-blur-[2px] sm:items-center"
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-sm sm:items-center"
         onClick={onClose}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ground-gallery-title"
       >
         <Card
-          className="my-auto flex w-[95%] max-w-2xl max-h-[92vh] flex-col gap-0 overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-0 py-0 shadow-2xl sm:w-full"
+          className="my-auto flex w-[95%] max-w-2xl max-h-[92vh] flex-col gap-0 overflow-hidden rounded-3xl border-0 bg-card p-0 py-0 shadow-lift sm:w-full"
           onClick={(e) => e.stopPropagation()}
         >
           <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
@@ -193,7 +203,7 @@ export function GroundGalleryModal({ ground, isOpen, onClose, onBookNow }) {
                     <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                       Courts
                     </p>
-                    <p className="text-2xl font-bold text-orange">{ground.courts}</p>
+                    <p className="text-2xl font-bold text-foreground">{ground.courts}</p>
                   </div>
                   <div className="rounded-xl border border-navy/10 bg-navy/5 px-4 py-3 text-center">
                     <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">

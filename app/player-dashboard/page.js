@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "../../contexts/auth-context"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
-import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Skeleton } from "@/components/ui/skeleton"
+import { CalendarCheck, CalendarDays, Heart, Wallet } from "lucide-react"
 import { FavoritesSection } from "@/components/player/favorites-section"
 import { MyBookings } from "@/components/player/my-bookings"
 import { ReviewModal } from "@/components/player/review-modal"
@@ -23,15 +24,26 @@ import { authFetch } from "@/lib/api-client"
 export default function PlayerDashboard() {
   const { user, logout } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [grounds, setGrounds] = useState([])
   const [bookings, setBookings] = useState([])
-  const [activeTab, setActiveTab] = useState("favorites")
+  const [activeTab, setActiveTab] = useState(
+    searchParams.get("tab") === "favorites" ? "favorites" : "bookings"
+  )
+  const [groundsLoading, setGroundsLoading] = useState(true)
+  const [bookingsLoading, setBookingsLoading] = useState(true)
   const [reviewModal, setReviewModal] = useState(null)
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [cancelDialog, setCancelDialog] = useState({ open: false, bookingId: null })
   const [messengerOpen, setMessengerOpen] = useState(false)
   const [messengerBookingId, setMessengerBookingId] = useState(null)
   const [chatUnread, setChatUnread] = useState(0)
+
+  // Keep the tab in sync with ?tab= (used by the mobile tab bar)
+  useEffect(() => {
+    const tab = searchParams.get("tab")
+    if (tab === "bookings" || tab === "favorites") setActiveTab(tab)
+  }, [searchParams])
 
   // Load real grounds and mark favorites from MongoDB
   useEffect(() => {
@@ -90,6 +102,8 @@ export default function PlayerDashboard() {
         setGrounds(withDynamic)
       } catch (e) {
         console.error('Failed to load grounds and favorites', e)
+      } finally {
+        setGroundsLoading(false)
       }
     }
     fetchGroundsAndFavorites()
@@ -167,6 +181,8 @@ export default function PlayerDashboard() {
         setBookings(Array.from(bookingsMap.values()));
       } catch (e) {
         console.error("Failed to load bookings", e);
+      } finally {
+        setBookingsLoading(false);
       }
     };
     fetchBookings();
@@ -321,8 +337,16 @@ export default function PlayerDashboard() {
     return isValidSpentStatus ? sum + (booking.totalPrice || 0) : sum
   }, 0)
 
+  const upcomingCount = bookings.filter((b) => b.status === "confirmed").length
+  const stats = [
+    { label: "Total bookings", value: bookings.length, icon: CalendarDays, loading: bookingsLoading },
+    { label: "Upcoming", value: upcomingCount, icon: CalendarCheck, loading: bookingsLoading },
+    { label: "Favourites", value: favoriteGrounds.length, icon: Heart, loading: groundsLoading },
+    { label: "Total spent", value: formatPKR(totalSpent), icon: Wallet, loading: bookingsLoading },
+  ]
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       <ConfirmDialog
         open={cancelDialog.open}
         onOpenChange={(open) => setCancelDialog((s) => ({ ...s, open }))}
@@ -333,87 +357,58 @@ export default function PlayerDashboard() {
         confirmVariantClassName="bg-red-600 hover:bg-red-700 text-white"
       />
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
-        <div className="container mx-auto px-4">
-          <div className="mb-8">
-            <div className="flex justify-between items-center">
-              <div>
-                <h1 className="text-3xl font-bold text-navy mb-2">{formatDashboardDisplayName(user.name)}</h1>
-                <p className="text-gray-600">Manage your favorites and bookings</p>
-              </div>
-              <Button
-                onClick={() => setShowEditProfile(true)}
-                variant="outline"
-                className="bg-transparent border-navy text-navy hover:bg-navy hover:text-white"
-              >
-                Edit Profile
-              </Button>
+      <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
+        <div className="container">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-muted-foreground">
+                Hi, {formatDashboardDisplayName(user.name)}
+              </p>
+              <h1 className="mt-1 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">My Bookings</h1>
             </div>
+            <Button onClick={() => setShowEditProfile(true)} variant="outline" className="self-start sm:self-auto">
+              Edit profile
+            </Button>
           </div>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-orange mb-2">{bookings.length}</div>
-                <div className="text-sm text-gray-600">Total Bookings</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-blue mb-2">
-                  {bookings.filter((b) => b.status === "confirmed").length}
-                </div>
-                <div className="text-sm text-gray-600">Upcoming</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-green mb-2">{favoriteGrounds.length}</div>
-                <div className="text-sm text-gray-600">Favorites</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-purple mb-2">
-                  {formatPKR(totalSpent)}
-                </div>
-                <div className="text-sm text-gray-600">Total Spent</div>
-              </CardContent>
-            </Card>
-          </div>
+          {/* Stats */}
+          <ul className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {stats.map(({ label, value, icon: Icon, loading }) => (
+              <li key={label} className="min-w-0 rounded-3xl bg-card p-5 shadow-soft">
+                <Icon className="size-5 text-orange" aria-hidden />
+                {loading ? (
+                  <Skeleton className="mt-4 h-8 w-16" />
+                ) : (
+                  <p className="mt-4 truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{value}</p>
+                )}
+                <p className="mt-0.5 text-sm text-muted-foreground">{label}</p>
+              </li>
+            ))}
+          </ul>
 
-          {/* Main Content Tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="grid w-full grid-cols-2 rounded-xl bg-gray-100 p-1">
-              <TabsTrigger
-                value="bookings"
-                className={`rounded-lg border transition-all duration-300 ${activeTab === "bookings" ? "bg-orange text-white border-orange shadow-sm" : "text-gray-700 bg-gray-200 border-gray-300 hover:bg-gray-300"}`}
-              >
-                My Bookings
-              </TabsTrigger>
-              <TabsTrigger
-                value="favorites"
-                className={`rounded-lg border transition-all duration-300 ${activeTab === "favorites" ? "bg-orange text-white border-orange shadow-sm" : "text-gray-700 bg-gray-200 border-gray-300 hover:bg-gray-300"}`}
-              >
-                My Favorites
-              </TabsTrigger>
+          {/* Segmented tabs */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-10 gap-8">
+            <TabsList className="grid h-12 w-full grid-cols-2 sm:w-80">
+              <TabsTrigger value="bookings">Bookings</TabsTrigger>
+              <TabsTrigger value="favorites">Favourites</TabsTrigger>
             </TabsList>
-
-            <TabsContent value="favorites">
-              <FavoritesSection
-                favoriteGrounds={favoriteGrounds}
-                onBookGround={handleBookGround}
-                onRemoveFavorite={handleToggleFavorite}
-              />
-            </TabsContent>
 
             <TabsContent value="bookings">
               <MyBookings
                 bookings={bookings}
+                isLoading={bookingsLoading}
                 onCancelBooking={handleCancelBooking}
                 onLeaveReview={handleLeaveReview}
                 onMessageOwner={handleMessageOwner}
+              />
+            </TabsContent>
+
+            <TabsContent value="favorites">
+              <FavoritesSection
+                favoriteGrounds={favoriteGrounds}
+                isLoading={groundsLoading}
+                onBookGround={handleBookGround}
+                onRemoveFavorite={handleToggleFavorite}
               />
             </TabsContent>
           </Tabs>
@@ -439,6 +434,7 @@ export default function PlayerDashboard() {
 
       {!messengerOpen && user && (
         <MessengerLauncher
+          className="hidden md:flex"
           unreadCount={chatUnread}
           onClick={() => {
             setMessengerBookingId(null)

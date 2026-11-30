@@ -21,11 +21,11 @@ export default function Error({ error, reset }) {
         <button
           type="button"
           onClick={() => reset()}
-          className="rounded-md bg-orange px-4 py-2 font-medium text-white hover:bg-orange/90"
+          className="inline-flex h-11 items-center rounded-full bg-orange px-5 font-semibold text-navy hover:bg-orange/90"
         >
           Try again
         </button>
-        <Link href="/" className="rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-700 hover:bg-white">
+        <Link href="/" className="inline-flex h-11 items-center rounded-full bg-secondary px-5 font-semibold text-foreground hover:bg-secondary/70">
           Go home
         </Link>
       </div>

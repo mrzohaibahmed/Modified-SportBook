@@ -1,245 +1,192 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/ui/theme-toggle"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { MobileTabBar } from "@/components/layout/MobileTabBar"
+import { useUnreadMessages } from "@/hooks/use-unread-messages"
 import { cn } from "@/lib/utils"
 
-/** Keeps white nav labels readable on bright areas behind frosted glass */
-const glassNavText = "drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
-
-/** Single global glass navbar — same on every page, no scroll-based changes */
-const navGlassClass =
-  "fixed isolate inset-x-0 top-0 z-50 w-full overflow-hidden border-b border-white/20 bg-white/20 backdrop-blur-md backdrop-saturate-150 shadow-[0_1px_0_0_rgba(255,255,255,0.2)_inset] transform will-change-[backdrop-filter]"
-
-function NavGlassTintLayers() {
-  return (
-    <>
-      <span className="pointer-events-none absolute inset-0 z-0 bg-black/10" aria-hidden />
-      <span className="pointer-events-none absolute inset-0 z-0 bg-white/10" aria-hidden />
-    </>
-  )
+export function dashboardHrefFor(user) {
+  if (user?.role === "admin") return "/admin-dashboard"
+  if (user?.role === "owner") return "/owner-dashboard"
+  return "/player-dashboard"
 }
 
-function NavLink({ href, children, onClick, className }) {
-  const pathname = usePathname()
-  const active =
-    href === "/"
-      ? pathname === "/"
-      : pathname === href || pathname?.startsWith(`${href}/`)
+function desktopLinksFor(user) {
+  if (!user) return [{ href: "/grounds", label: "Discover" }]
+  if (user.role === "owner")
+    return [
+      { href: "/owner-dashboard", label: "Dashboard" },
+      { href: "/messages", label: "Messages", badge: true },
+    ]
+  if (user.role === "admin")
+    return [
+      { href: "/grounds", label: "Discover" },
+      { href: "/admin-dashboard", label: "Admin" },
+    ]
+  return [
+    { href: "/grounds", label: "Discover" },
+    { href: "/player-dashboard", label: "Bookings" },
+    { href: "/messages", label: "Messages", badge: true },
+  ]
+}
 
+const secondaryLinks = [
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+]
+
+function NavLink({ href, active, children }) {
   return (
     <Link
       href={href}
-      onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative px-1.5 py-2 text-sm font-medium transition-all duration-300 ease-in-out",
-        glassNavText,
-        active ? "text-orange" : "text-white/90 hover:text-orange"
+        "relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
+        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
       )}
     >
-      <span className="relative z-10">{children}</span>
-      <span
-        className={cn(
-          "absolute bottom-0 left-0 h-0.5 rounded-full bg-orange transition-all duration-300 ease-out",
-          active ? "w-full opacity-100" : "w-0 opacity-0 group-hover:w-full group-hover:opacity-100"
-        )}
-        aria-hidden
-      />
+      {children}
     </Link>
   )
 }
 
-export function Header({ user, onLogout }) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
+function Wordmark() {
+  return (
+    <span className="text-xl font-bold tracking-tight sm:text-[1.35rem]">
+      <span className="text-navy dark:text-white">Sport</span>
+      <span className="text-orange">Book</span>
+    </span>
+  )
+}
+
+/**
+ * Global header: frosted-glass sticky bar on every page, plus the mobile
+ * bottom tab bar (pass hideTabBar on flows that have their own bottom bar).
+ */
+export function Header({ user, onLogout, hideTabBar = false }) {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname() || "/"
+  const unread = useUnreadMessages(user)
+
+  const isActive = (href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`))
 
   const handleLogout = async () => {
     try {
-      await onLogout()
+      await onLogout?.()
       router.push("/")
     } catch (error) {
       console.error("Logout failed:", error)
     }
   }
 
-  const dashboardHref =
-    user?.role === "admin"
-      ? "/admin-dashboard"
-      : user?.role === "owner"
-        ? "/owner-dashboard"
-        : "/player-dashboard"
-
-  const linkActive = (href) => {
-    if (href === "/") return pathname === "/"
-    return pathname === href || pathname?.startsWith(`${href}/`)
-  }
-
-  const closeMobile = () => setIsMenuOpen(false)
-
-  const loginBtnClass = cn(
-    "rounded-xl border-2 border-white/35 bg-white/15 text-white backdrop-blur-sm transition-all duration-300 ease-in-out hover:scale-105 hover:border-orange hover:bg-white/25 hover:shadow-md hover:shadow-orange/20",
-    glassNavText
-  )
-  const signupBtnClass =
-    "rounded-xl bg-orange text-white shadow-md shadow-orange/30 transition-all duration-300 ease-in-out hover:scale-105 hover:bg-orange/90 hover:shadow-lg hover:shadow-orange/40"
+  const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase()
 
   return (
-    <header className={navGlassClass}>
-      <NavGlassTintLayers />
+    <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[100] focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lift"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-glass backdrop-blur-xl backdrop-saturate-150">
+        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 md:h-16 md:px-8">
+          <Link href="/" aria-label="SportBook home" className="shrink-0 rounded-lg">
+            <Wordmark />
+          </Link>
 
-      <div className="relative z-10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex h-16 items-center justify-between sm:h-[4.25rem]">
-            <Link
-              href="/"
-              className="logo-text shrink-0 text-2xl font-bold text-orange transition-opacity duration-300 hover:opacity-90 sm:text-3xl"
-              aria-label="SportBook home"
-              onClick={closeMobile}
-            >
-              SportBook
-            </Link>
-
-            <nav className="hidden items-center gap-2 md:flex lg:gap-3">
-              <NavLink href="/">Home</NavLink>
-              <NavLink href="/grounds">Grounds</NavLink>
-              <NavLink href="/about">About</NavLink>
-              <NavLink href="/contact">Contact</NavLink>
-
-              {user ? (
-                <div className="ml-2 flex items-center gap-3 pl-2 lg:ml-4 lg:gap-4 lg:pl-4">
-                  <Link
-                    href={dashboardHref}
-                    className={cn(
-                      "group relative px-1.5 py-2 text-sm font-medium transition-all duration-300 ease-in-out",
-                      glassNavText,
-                      pathname?.includes("dashboard") ? "text-orange" : "text-white/90 hover:text-orange"
-                    )}
-                  >
-                    <span className="relative z-10">Dashboard</span>
-                    <span
-                      className={cn(
-                        "absolute bottom-0 left-0 h-0.5 rounded-full bg-orange transition-all duration-300 ease-out",
-                        pathname?.includes("dashboard")
-                          ? "w-full opacity-100"
-                          : "w-0 opacity-0 group-hover:w-full group-hover:opacity-100"
-                      )}
-                      aria-hidden
-                    />
-                  </Link>
-                  <Button
-                    onClick={handleLogout}
-                    variant="outline"
-                    size="sm"
-                    className={cn(loginBtnClass, "border-white/40 text-white hover:text-white")}
-                  >
-                    Logout
-                  </Button>
-                </div>
-              ) : (
-                <div className="ml-2 flex items-center gap-3 pl-2 lg:ml-4 lg:gap-4 lg:pl-4">
-                  <Link href="/login">
-                    <Button size="sm" variant="outline" className={loginBtnClass}>
-                      Login
-                    </Button>
-                  </Link>
-                  <Link href="/signup">
-                    <Button size="sm" className={signupBtnClass}>
-                      Sign Up
-                    </Button>
-                  </Link>
-                </div>
-              )}
-            </nav>
-
-            <button
-              type="button"
-              className={cn(
-                "rounded-lg p-2 text-white transition-colors duration-300 hover:bg-white/10 md:hidden",
-                glassNavText
-              )}
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-expanded={isMenuOpen}
-              aria-label="Toggle menu"
-            >
-              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-          </div>
-
-          {isMenuOpen && (
-            <div className="relative border-t border-white/20 md:hidden">
-              <NavGlassTintLayers />
-              <div className="relative z-10 flex flex-col gap-1 py-4">
-                {[
-                  { href: "/", label: "Home" },
-                  { href: "/grounds", label: "Grounds" },
-                  { href: "/about", label: "About" },
-                  { href: "/contact", label: "Contact" },
-                ].map(({ href, label }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={closeMobile}
-                    className={cn(
-                      "rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-300",
-                      glassNavText,
-                      linkActive(href) ? "bg-white/10 text-orange" : "text-white/90 hover:bg-white/5 hover:text-orange"
-                    )}
-                  >
-                    {label}
-                  </Link>
-                ))}
-                {user ? (
-                  <>
-                    <Link
-                      href={dashboardHref}
-                      onClick={closeMobile}
-                      className={cn(
-                        "rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-300",
-                        glassNavText,
-                        pathname?.includes("dashboard")
-                          ? "bg-white/10 text-orange"
-                          : "text-white/90 hover:bg-white/5 hover:text-orange"
-                      )}
-                    >
-                      Dashboard
-                    </Link>
-                    <Button
-                      onClick={() => {
-                        handleLogout()
-                        closeMobile()
-                      }}
-                      variant="outline"
-                      size="sm"
-                      className={cn(loginBtnClass, "mt-2 w-full border-white/40")}
-                    >
-                      Logout
-                    </Button>
-                  </>
-                ) : (
-                  <div className="mt-3 flex flex-col gap-3">
-                    <Link href="/login" onClick={closeMobile}>
-                      <Button variant="outline" size="sm" className={cn(loginBtnClass, "w-full")}>
-                        Login
-                      </Button>
-                    </Link>
-                    <Link href="/signup" onClick={closeMobile}>
-                      <Button size="sm" className={cn(signupBtnClass, "w-full")}>
-                        Sign Up
-                      </Button>
-                    </Link>
-                  </div>
+          <nav aria-label="Main" className="hidden min-w-0 items-center gap-1 md:flex">
+            {desktopLinksFor(user).map((link) => (
+              <NavLink key={link.href} href={link.href} active={isActive(link.href)}>
+                {link.label}
+                {link.badge && unread > 0 && (
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange px-1.5 text-[11px] font-bold leading-5 text-navy">
+                    <span className="sr-only">, </span>
+                    {unread > 99 ? "99+" : unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
                 )}
-              </div>
-            </div>
-          )}
+              </NavLink>
+            ))}
+            <span className="hidden lg:contents">
+              {secondaryLinks.map((link) => (
+                <NavLink key={link.href} href={link.href} active={isActive(link.href)}>
+                  {link.label}
+                </NavLink>
+              ))}
+            </span>
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle />
+            {user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="hidden h-10 items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-secondary md:inline-flex"
+                    aria-label="Account menu"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-white dark:text-navy">
+                      {initial}
+                    </span>
+                    <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+                  <DropdownMenuLabel className="px-2.5 py-2">
+                    <p className="truncate text-sm font-semibold">{user.name || "Your account"}</p>
+                    {user.email && <p className="truncate text-xs font-normal text-muted-foreground">{user.email}</p>}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2">
+                    <Link href="/profile">
+                      <UserRound className="size-4" aria-hidden /> Profile
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2">
+                    <Link href={dashboardHrefFor(user)}>
+                      <LayoutDashboard className="size-4" aria-hidden /> Dashboard
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={handleLogout} className="rounded-xl px-2.5 py-2">
+                    <LogOut className="size-4" aria-hidden /> Log out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <>
+                <Button asChild variant="ghost" size="sm" className="h-10">
+                  <Link href="/login">Log in</Link>
+                </Button>
+                <Button asChild size="sm" className="hidden h-10 sm:inline-flex">
+                  <Link href="/signup">Sign up</Link>
+                </Button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {!hideTabBar && (
+        <Suspense fallback={null}>
+          <MobileTabBar user={user} unread={unread} />
+        </Suspense>
+      )}
+    </>
   )
 }

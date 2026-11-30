@@ -101,14 +101,14 @@ export function LoginForm({ onLogin }) {
   }
 
   return (
-    <Card className="w-full max-w-md mx-auto gap-0 py-0 overflow-hidden rounded-xl border shadow-sm">
-      <CardHeader className="space-y-1 bg-navy px-5 py-4 text-white sm:px-6 sm:py-4">
-        <CardTitle className="text-center text-xl font-semibold sm:text-2xl">Login</CardTitle>
-        <CardDescription className="text-center text-sm text-gray-200">
+    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-3xl border-0 py-0 shadow-lift">
+      <CardHeader className="space-y-2 px-6 pb-2 pt-8 sm:px-8">
+        <CardTitle className="text-center text-3xl font-bold tracking-tight">Login</CardTitle>
+        <CardDescription className="text-center text-sm">
           Welcome back! Please sign in to your account
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-5 py-5 sm:px-6">
+      <CardContent className="px-6 pb-8 pt-4 sm:px-8">
         <form onSubmit={handleSubmit} noValidate autoComplete="on" className="space-y-3.5">
           <div>
             <Label htmlFor="email">Email</Label>
@@ -184,7 +184,7 @@ export function LoginForm({ onLogin }) {
                 type="button"
                 onClick={openForgotDialog}
                 disabled={loading}
-                className="font-medium text-orange transition-colors hover:text-orange/80 hover:underline disabled:pointer-events-none disabled:opacity-50"
+                className="font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4 transition-opacity hover:opacity-80 disabled:pointer-events-none disabled:opacity-50"
               >
                 Forgot password?
               </button>
@@ -193,7 +193,7 @@ export function LoginForm({ onLogin }) {
               Don&apos;t have an account?{" "}
               <Link
                 href="/signup"
-                className="font-medium text-orange hover:underline"
+                className="font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4 hover:opacity-80"
                 prefetch={true}
               >
                 Sign up

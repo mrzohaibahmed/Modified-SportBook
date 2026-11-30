@@ -1,18 +1,33 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "../../../contexts/auth-context";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { TimeSlotSelector } from "@/components/booking/time-slot-selector";
 import { BookingForm } from "@/components/booking/booking-form";
-import { BookingConfirmation } from "@/components/booking/booking-confirmation";
+import { DateStrip } from "@/components/booking/date-strip";
+import { PaymentSheet } from "@/components/booking/payment-sheet";
+import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal";
+import { GroundReviews } from "@/components/ground/ground-reviews";
+import {
+  CalendarDays,
+  ChevronLeft,
+  Images,
+  LayoutGrid,
+  MapPin,
+  Navigation,
+  SearchX,
+  Star,
+  Tag,
+  Trophy,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   getLocalDateString,
   getFirstBookableHourForDate,
@@ -24,6 +39,11 @@ import {
 import { formatPKR } from "@/lib/currency";
 import { showError, showWarning } from "@/lib/toast";
 import { apiFetch, authFetch } from "@/lib/api-client";
+
+const GroundLocationMap = dynamic(() => import("@/components/ground/ground-location-map"), {
+  ssr: false,
+  loading: () => <Skeleton className="size-full rounded-none" />,
+});
 
 function resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr) {
   const base = pricing?.basePrice ?? ground?.basePrice ?? ground?.price;
@@ -73,6 +93,9 @@ export default function BookingPage() {
   const [reservationGroupId, setReservationGroupId] = useState("");
   const [bookingId, setBookingId] = useState(null);
   const [displayPricePerHour, setDisplayPricePerHour] = useState(null);
+  // UI-only state for the redesigned page
+  const [isProceeding, setIsProceeding] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const todayStr = getLocalDateString();
   const shownRecommendationSignatureRef = useRef("");
   const maxBookableDateStr = getMaxBookableDateString();
@@ -777,7 +800,7 @@ export default function BookingPage() {
 
   // Early returns after hooks
   if (authLoading || !user || isRedirecting) {
-    return null;
+    return <BookingPageSkeleton user={user} logout={logout} />;
   }
 
   // Prevent ground owners from accessing booking page (double check)
@@ -786,41 +809,36 @@ export default function BookingPage() {
   }
 
   if (isLoadingGround) {
-    return (
-      <div className="min-h-screen flex flex-col">
-        <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
-          <div className="text-center text-gray-600">Loading ground...</div>
-        </main>
-        <Footer />
-      </div>
-    );
+    return <BookingPageSkeleton user={user} logout={logout} />;
   }
 
   if (!ground) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="flex min-h-screen flex-col">
         <Header user={user} onLogout={logout} />
-        <main className="flex-1 flex items-center justify-center pt-16 sm:pt-[4.25rem]">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-navy mb-4">Ground Not Found</h1>
-            <Button onClick={() => router.push("/grounds")} className="bg-orange hover:bg-orange/90 text-white">
-              Browse Grounds
-            </Button>
-          </div>
+        <main id="main" className="container flex flex-1 items-center justify-center py-16">
+          <EmptyState
+            icon={SearchX}
+            title="Ground not found"
+            description="This ground may have been removed or is no longer listed."
+            action={<Button onClick={() => router.push("/grounds")}>Browse grounds</Button>}
+            className="w-full max-w-md"
+          />
         </main>
         <Footer />
       </div>
     );
   }
 
-  const handleDateSelect = async () => {
-    const raw = String(selectedDate || "").trim();
+  // Date strip: picking a date on the first step continues straight to times.
+  const handleDateSelect = async (dateArg) => {
+    const raw = String((typeof dateArg === "string" ? dateArg : selectedDate) || "").trim();
     if (!raw) return;
     if (!isValidBookableYMD(raw, todayStr)) {
       showWarning("Please select a date from today up to 30 days ahead.");
       return;
     }
+    setSelectedDate(raw);
     await generateTimeSlotsAndFetchBlocks(true, raw);
     router.push(
       `/booking/${groundId}${bookingSearchFromState({
@@ -1115,6 +1133,59 @@ export default function BookingPage() {
     }
   };
 
+  // Releases a hold (if any) exactly like the existing back/cancel handlers.
+  const releaseHoldIfAny = () => {
+    if (reservationGroupId && user?.uid) {
+      authFetch("/api/reservations/release", {
+        method: "POST",
+        body: JSON.stringify({ reservationGroupId, playerId: user.uid }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+  };
+
+  // Date strip while already choosing times: switch day and start a fresh selection.
+  const handleChangeDate = (nextDate) => {
+    if (!nextDate || nextDate === selectedDate) return;
+    if (!isValidBookableYMD(nextDate, todayStr)) return;
+    releaseHoldIfAny();
+    setSelectedSlots([]);
+    setSelectedCourts([]);
+    setReservationGroupId("");
+    setSelectedDate(nextDate);
+    setCurrentStep("slot");
+    router.replace(
+      `/booking/${groundId}${bookingSearchFromState({ step: "slot", date: nextDate, reservationId: "" })}`
+    );
+  };
+
+  const handlePickDate = (ymd) => {
+    if (currentStep === "date") handleDateSelect(ymd);
+    else handleChangeDate(ymd);
+  };
+
+  const handleClearSelection = () => {
+    releaseHoldIfAny();
+    setReservationGroupId("");
+    setSelectedSlots([]);
+    setSelectedCourts([]);
+  };
+
+  const handleLeaveToGrounds = () => {
+    releaseHoldIfAny();
+    handleExitBookingToGrounds();
+  };
+
+  const handleBook = async () => {
+    if (isProceeding) return;
+    setIsProceeding(true);
+    try {
+      await handleProceedToForm();
+    } finally {
+      setIsProceeding(false);
+    }
+  };
+
   // Calculate total price from multi-selection
   const calculatePrice = () => {
     if (!selectedSlots.length || !ground) return 0;
@@ -1132,170 +1203,323 @@ export default function BookingPage() {
   };
 
   const headerPricePerHour = displayPricePerHour ?? ground.basePrice ?? ground.price;
+  const galleryImages = (ground.images || []).filter((u) => u && String(u).trim());
+  const heroImages = galleryImages.length ? galleryImages : ["/placeholder.svg"];
+  const totalPrice = calculatePrice();
+  const hasLocation =
+    typeof ground.latitude === "number" &&
+    !Number.isNaN(ground.latitude) &&
+    typeof ground.longitude === "number" &&
+    !Number.isNaN(ground.longitude);
+  const directionsUrl = hasLocation
+    ? `https://www.google.com/maps/dir/?api=1&destination=${ground.latitude},${ground.longitude}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ground.address || ground.name)}`;
+  const stepIndex = currentStep === "date" ? 0 : currentStep === "slot" ? 1 : 2;
+  const showTimes = currentStep !== "date" && !!selectedDate;
+  const canBook = currentStep === "slot" && selectedSlots.length > 0 && !isProceeding;
+  const rating = Number(ground.rating || 0);
 
-  return (
-    <div className="min-h-screen flex flex-col w-full max-w-full">
-      <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8 w-full max-w-full">
-        <div className="container mx-auto px-4 w-full max-w-full">
-          {/* Ground Info Header */}
-          <Card className="mb-8 w-full max-w-full overflow-hidden">
-            <CardContent className="p-6">
-              <div className="flex flex-col md:flex-row items-start md:items-center gap-3 md:gap-6 w-full max-w-full overflow-hidden">
-                <img
-                  src={ground.images[0] || "/placeholder.svg"}
-                  alt={ground.name}
-                  className="w-full md:w-32 h-auto md:h-32 object-cover rounded-lg"
-                />
-                <div className="flex-1 min-w-0 w-full max-w-full overflow-hidden">
-                  <div className="flex flex-wrap md:flex-nowrap items-start justify-between gap-2 mb-4 min-w-0 w-full">
-                    <div className="min-w-0">
-                      <h1 className="text-3xl font-bold text-navy mb-2">{ground.name}</h1>
-                      <div className="flex items-center gap-4 mb-2 flex-wrap">
-                        <Badge className="bg-orange text-white">{ground.sportType}</Badge>
-                        <span className="text-gray-600">⭐ {ground.rating}</span>
-                        <span className="text-gray-600">{ground.courts} courts</span>
-                      </div>
-                    </div>
-                    <div className="min-w-0 text-right md:text-right">
-                      <div className="text-2xl font-bold text-orange break-words">
-                        {formatPKR(headerPricePerHour)}/hour
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-gray-600 mb-2">{ground.description}</p>
-                  <p className="text-sm text-gray-500">📍 {ground.address}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+  const facts = [
+    { icon: Tag, label: "Price", value: `${formatPKR(headerPricePerHour)}`, sub: "per hour" },
+    { icon: LayoutGrid, label: "Courts", value: String(ground.courts || 0), sub: Number(ground.courts) === 1 ? "court" : "courts" },
+    { icon: Star, label: "Rating", value: rating > 0 ? rating.toFixed(1) : "New", sub: rating > 0 ? "out of 5" : "no ratings yet" },
+    { icon: Trophy, label: "Sport", value: ground.sportType || "—", sub: "indoor" },
+  ];
 
-          {/* Booking Steps */}
-          <div className="mb-8">
-            <div className="flex items-center justify-center space-x-4">
-              {["date", "slot", "form", "confirmation"].map((step, index) => (
-                <div key={step} className="flex items-center">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-all ${
-                      currentStep === step
-                        ? "bg-orange text-white"
-                        : ["date", "slot", "form", "confirmation"].indexOf(currentStep) > index
-                          ? "bg-orange text-white"
-                          : "bg-gray-300 text-gray-600"
-                    }`}
-                  >
-                    {index + 1}
-                  </div>
-                  {index < 3 && (
-                    <div
-                      className={`w-12 h-0.5 mx-2 transition-all ${
-                        ["date", "slot", "form", "confirmation"].indexOf(currentStep) > index
-                          ? "bg-orange"
-                          : "bg-gray-300"
-                      }`}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-center mt-2">
-              <div className="text-sm text-gray-600">
-                {currentStep === "date" && "Select Date"}
-                {currentStep === "slot" && "Choose Time & Court"}
-                {currentStep === "form" && "Booking Details"}
-                {currentStep === "confirmation" && "Confirmation"}
-              </div>
-            </div>
-          </div>
+  const bookingPanel = (
+    <div className="rounded-3xl bg-card p-5 shadow-lift ring-1 ring-border/60 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p>
+          <span className="text-2xl font-bold tracking-tight text-foreground">{formatPKR(headerPricePerHour)}</span>
+          <span className="text-sm text-muted-foreground"> / hour</span>
+        </p>
+        {ground.dynamic && selectedDate === todayStr && (
+          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-foreground">
+            Today&apos;s price
+          </span>
+        )}
+      </div>
 
-          {/* Step Content */}
-          {currentStep === "date" && (
-            <Card className="max-w-md mx-auto">
-              <CardHeader>
-                <CardTitle className="text-navy">Select Date</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="date">Choose your preferred date</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(String(e.target.value || ""))}
-                    onBlur={(e) => {
-                      const v = String(e.target.value || "").trim();
-                      if (!v) return;
-                      if (!isValidBookableYMD(v, todayStr)) {
-                        showWarning("Please select a date from today up to 30 days ahead.");
-                        setSelectedDate("");
-                      }
-                    }}
-                    min={todayStr}
-                    max={maxBookableDateStr}
-                    className="mt-1"
-                  />
-                </div>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <Button
-                    onClick={handleDateSelect}
-                    disabled={!isValidBookableYMD(String(selectedDate || "").trim(), todayStr)}
-                    className="w-full sm:flex-1 bg-orange hover:bg-orange/90 text-white"
-                  >
-                    Continue
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleExitBookingToGrounds}
-                    className="w-full sm:flex-1"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {currentStep === "slot" && (
-            <div className="space-y-6">
-              <TimeSlotSelector
-                selectedDate={selectedDate}
-                timeSlots={timeSlots}
-                courts={courts}
-                pricePerHour={headerPricePerHour}
-                onSlotSelect={handleSlotSelect}
-                selectedSlots={selectedSlots}
-                recommendedCount={recommendedSlots.length}
-                onRefresh={handleManualRefresh}
-                onCancel={handleCancelToDateStep}
-                isRefreshing={isRefreshing}
-              />
-              {selectedSlots.length > 0 && (
-                <div className="text-center">
-                  <Button onClick={handleProceedToForm} className="bg-orange hover:bg-orange/90 text-white" size="lg">
-                    Proceed to Booking Details ({selectedSlots.length} slot{selectedSlots.length > 1 ? "s" : ""}) — {formatPKR(calculatePrice())}
-                  </Button>
-                </div>
+      <ol className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold" aria-label="Booking progress">
+        {["Date", "Time", "Pay"].map((label, i) => (
+          <li key={label} className="flex items-center gap-2" aria-current={i === stepIndex ? "step" : undefined}>
+            <span
+              className={cn(
+                "flex size-6 items-center justify-center rounded-full transition-colors",
+                i <= stepIndex ? "bg-orange text-navy" : "bg-secondary text-muted-foreground"
               )}
-            </div>
-          )}
+            >
+              {i + 1}
+            </span>
+            <span className={i <= stepIndex ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+            {i < 2 && <span className="h-px w-5 bg-border" aria-hidden />}
+          </li>
+        ))}
+      </ol>
 
-          {currentStep === "form" && selectedSlots.length > 0 && (
-            <BookingForm
-              groundName={ground.name}
+      <div className="mt-6">
+        <h2 className="mb-3 text-base font-semibold text-foreground">{showTimes ? "Date" : "Pick a date"}</h2>
+        <DateStrip
+          todayStr={todayStr}
+          maxDateStr={maxBookableDateStr}
+          selectedDate={selectedDate}
+          onSelect={handlePickDate}
+          disabled={isProceeding}
+        />
+      </div>
+
+      <div className="mt-6">
+        {showTimes ? (
+          <>
+            <h2 className="mb-3 text-base font-semibold text-foreground">Pick your times</h2>
+            <TimeSlotSelector
               selectedDate={selectedDate}
-              selectedSlots={selectedSlots}
               timeSlots={timeSlots}
               courts={courts}
-              totalPrice={calculatePrice()}
-              onSubmitBooking={handleSubmitBooking}
-              onCancel={handleBackFromForm}
+              pricePerHour={headerPricePerHour}
+              onSlotSelect={handleSlotSelect}
+              selectedSlots={selectedSlots}
+              recommendedCount={recommendedSlots.length}
+              onRefresh={handleManualRefresh}
+              onCancel={handleClearSelection}
+              isRefreshing={isRefreshing}
             />
-          )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-secondary px-5 py-8 text-center">
+            <CalendarDays className="size-6 text-orange" aria-hidden />
+            <p className="text-sm font-medium text-foreground">Choose a date to see live availability</p>
+            <p className="text-xs text-muted-foreground">You can book up to 30 days ahead, one hour at a time.</p>
+          </div>
+        )}
+      </div>
 
+      <div className="mt-6 hidden items-center justify-between gap-4 border-t border-border pt-5 md:flex">
+        <div aria-live="polite">
+          <p className="text-xs text-muted-foreground">
+            {selectedSlots.length
+              ? `${selectedSlots.length} ${selectedSlots.length === 1 ? "slot" : "slots"} selected`
+              : "No slots selected"}
+          </p>
+          <p className="text-xl font-bold tracking-tight text-foreground">{formatPKR(totalPrice)}</p>
+        </div>
+        <Button size="lg" className="min-w-36" onClick={handleBook} disabled={!canBook}>
+          {isProceeding ? "Holding slots…" : "Book"}
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen w-full flex-col">
+      <Header user={user} onLogout={logout} hideTabBar />
+      <main id="main" className="flex-1 bg-background pb-16 pt-4 sm:pt-6">
+        <div className="container">
+          <button
+            type="button"
+            onClick={handleLeaveToGrounds}
+            className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronLeft className="size-5" aria-hidden />
+            Discover
+          </button>
+
+          {/* Hero */}
+          <div className="relative mt-3">
+            <div
+              className={cn(
+                "grid gap-2 overflow-hidden rounded-3xl",
+                heroImages.length >= 3 ? "md:h-[440px] md:grid-cols-3 md:grid-rows-2" : ""
+              )}
+            >
+              {heroImages.slice(0, heroImages.length >= 3 ? 3 : 1).map((src, i) => (
+                <button
+                  key={`${src}-${i}`}
+                  type="button"
+                  onClick={() => setGalleryOpen(true)}
+                  className={cn(
+                    "group relative block overflow-hidden bg-secondary",
+                    i === 0
+                      ? "aspect-[4/3] sm:aspect-[16/9] md:col-span-2 md:row-span-2 md:aspect-auto"
+                      : "hidden md:block",
+                    heroImages.length < 3 && "md:aspect-[21/9]"
+                  )}
+                  aria-label={i === 0 ? `View photos of ${ground.name}` : `View photo ${i + 1}`}
+                >
+                  <img
+                    src={src}
+                    alt=""
+                    className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  />
+                </button>
+              ))}
+            </div>
+            {galleryImages.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setGalleryOpen(true)}
+                className="absolute bottom-3 right-3 bg-glass backdrop-blur-md"
+              >
+                <Images className="size-4" aria-hidden />
+                {galleryImages.length > 1 ? `All ${galleryImages.length} photos` : "View photo"}
+              </Button>
+            )}
+          </div>
+
+          {/* Title */}
+          <div className="mt-6 sm:mt-8">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">{ground.name}</h1>
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground sm:text-base">
+              {rating > 0 && (
+                <span className="flex items-center gap-1 font-semibold text-foreground">
+                  <Star className="size-4 fill-orange text-orange" aria-hidden />
+                  {rating.toFixed(1)}
+                </span>
+              )}
+              <span>{ground.sportType}</span>
+              <span className="flex min-w-0 items-center gap-1">
+                <MapPin className="size-4 shrink-0" aria-hidden />
+                <span className="truncate">{ground.address}</span>
+              </span>
+            </p>
+          </div>
+
+          {/* Body: facts → booking panel → details on phones; panel sticks on the right on desktop */}
+          <div className="mt-8 flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-10">
+            <section aria-label="Quick facts" className="lg:col-start-1 lg:row-start-1">
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {facts.map(({ icon: Icon, label, value, sub }) => (
+                  <li key={label} className="min-w-0 rounded-2xl bg-secondary p-4">
+                    <Icon className="size-5 text-orange" aria-hidden />
+                    <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
+                    <p className="truncate text-base font-semibold text-foreground">{value}</p>
+                    <p className="text-xs text-muted-foreground">{sub}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <aside aria-label="Book this ground" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <div className="lg:sticky lg:top-24">{bookingPanel}</div>
+            </aside>
+
+            <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-2">
+              {ground.description && (
+                <section aria-labelledby="about-heading">
+                  <h2 id="about-heading" className="text-2xl font-bold tracking-tight text-foreground">
+                    About this ground
+                  </h2>
+                  <p className="mt-3 max-w-prose whitespace-pre-line text-base leading-relaxed text-muted-foreground">
+                    {ground.description}
+                  </p>
+                </section>
+              )}
+
+              <section aria-labelledby="location-heading">
+                <h2 id="location-heading" className="text-2xl font-bold tracking-tight text-foreground">
+                  Location
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">{ground.address}</p>
+                {hasLocation && (
+                  <div className="mt-4 h-64 overflow-hidden rounded-2xl bg-secondary sm:h-80">
+                    <GroundLocationMap latitude={ground.latitude} longitude={ground.longitude} name={ground.name} />
+                  </div>
+                )}
+                <Button asChild variant="secondary" className="mt-4">
+                  <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
+                    <Navigation className="size-4" aria-hidden />
+                    Get directions
+                  </a>
+                </Button>
+              </section>
+
+              <GroundReviews groundId={ground.id} />
+            </div>
+          </div>
         </div>
       </main>
       <Footer />
+
+      <MobileBookingBar
+        count={selectedSlots.length}
+        total={totalPrice}
+        onBook={handleBook}
+        disabled={!canBook}
+        busy={isProceeding}
+        hint={showTimes ? null : "Pick a date to start"}
+      />
+
+      <PaymentSheet
+        open={currentStep === "form" && selectedSlots.length > 0}
+        onOpenChange={(open) => {
+          if (!open) handleBackFromForm();
+        }}
+      >
+        <BookingForm
+          groundName={ground.name}
+          selectedDate={selectedDate}
+          selectedSlots={selectedSlots}
+          timeSlots={timeSlots}
+          courts={courts}
+          totalPrice={totalPrice}
+          onSubmitBooking={handleSubmitBooking}
+          onCancel={handleBackFromForm}
+        />
+      </PaymentSheet>
+
+      <GroundGalleryModal ground={ground} isOpen={galleryOpen} onClose={() => setGalleryOpen(false)} />
+    </div>
+  );
+}
+
+/** Sticky bottom bar on phones: live total + Book. */
+function MobileBookingBar({ count, total, onBook, disabled, busy, hint }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-bottombar", "");
+    return () => root.removeAttribute("data-bottombar");
+  }, []);
+
+  return (
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-glass backdrop-blur-xl backdrop-saturate-150 md:hidden">
+      <div className="container flex h-20 items-center justify-between gap-4">
+        <div className="min-w-0" aria-live="polite">
+          <p className="truncate text-xs text-muted-foreground">
+            {hint || (count ? `${count} ${count === 1 ? "slot" : "slots"} selected` : "No slots selected")}
+          </p>
+          <p className="text-xl font-bold tracking-tight text-foreground">{formatPKR(total)}</p>
+        </div>
+        <Button size="lg" className="min-w-32" onClick={onBook} disabled={disabled}>
+          {busy ? "Holding…" : "Book"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BookingPageSkeleton({ user, logout }) {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header user={user} onLogout={logout} hideTabBar />
+      <main id="main" className="flex-1 pb-16 pt-6" aria-busy="true">
+        <div className="container">
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="mt-4 aspect-[4/3] w-full rounded-3xl sm:aspect-[21/9]" />
+          <Skeleton className="mt-8 h-10 w-2/3 max-w-md" />
+          <Skeleton className="mt-3 h-5 w-1/2 max-w-sm" />
+          <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_420px]">
+            <div className="grid h-fit grid-cols-2 gap-3 sm:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-28 rounded-2xl" />
+              ))}
+            </div>
+            <Skeleton className="h-[28rem] rounded-3xl" />
+          </div>
+        </div>
+        <span className="sr-only">Loading ground…</span>
+      </main>
     </div>
   );
 }

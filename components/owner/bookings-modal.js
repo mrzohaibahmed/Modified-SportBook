@@ -98,7 +98,7 @@ export function BookingsModal({ groundId, groundName, bookings, onClose, onMessa
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 backdrop-blur-[2px] sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-sm sm:items-center">
       <ConfirmDialog
         open={unblockDialog.open}
         onOpenChange={(open) => setUnblockDialog((s) => ({ ...s, open }))}
@@ -109,8 +109,8 @@ export function BookingsModal({ groundId, groundName, bookings, onClose, onMessa
         onConfirm={confirmUnblock}
       />
 
-      <Card className="my-auto flex w-[95%] max-w-4xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-0 py-0 shadow-2xl sm:w-full">
-        <CardHeader className="shrink-0 space-y-4 rounded-t-2xl border-b border-white/10 bg-navy px-4 py-4 text-white sm:px-6">
+      <Card className="my-auto flex w-[95%] max-w-4xl max-h-[92vh] flex-col overflow-hidden rounded-3xl border-0 bg-card p-0 py-0 shadow-lift sm:w-full">
+        <CardHeader className="shrink-0 space-y-4 rounded-t-3xl border-b border-white/10 bg-navy px-4 py-4 text-white sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <CardTitle className="text-lg font-bold sm:text-xl">

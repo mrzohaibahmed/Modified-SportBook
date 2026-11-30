@@ -58,10 +58,10 @@ export function EditProfileModal({ user, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="bg-navy text-white rounded-t-lg">
-          <CardTitle className="text-xl">Edit Profile</CardTitle>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+      <Card className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border-0 shadow-lift" role="dialog" aria-modal="true">
+        <CardHeader className="px-6 pt-2">
+          <CardTitle className="text-2xl font-bold tracking-tight">Edit Profile</CardTitle>
         </CardHeader>
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -81,7 +81,7 @@ export function EditProfileModal({ user, onClose }) {
 
             <div>
               <Label>Email</Label>
-              <p className="mt-1 p-3 bg-gray-100 rounded-md text-sm text-gray-700 break-all">
+              <p className="mt-1 break-all rounded-xl bg-secondary p-3 text-sm text-muted-foreground">
                 {user?.email || "—"}
               </p>
               <p className="text-xs text-gray-500 mt-1">Email cannot be changed here.</p>
@@ -89,7 +89,7 @@ export function EditProfileModal({ user, onClose }) {
 
             <div>
               <Label>Account Type</Label>
-              <div className="mt-1 p-3 bg-gray-100 rounded-md">
+              <div className="mt-1 rounded-xl bg-secondary p-3">
                 <span className="capitalize font-medium text-navy">{user?.role}</span>
               </div>
             </div>
@@ -97,7 +97,7 @@ export function EditProfileModal({ user, onClose }) {
             <div className="flex gap-4 pt-4">
               <Button
                 type="submit"
-                className="flex-1 bg-orange hover:bg-orange/90 text-white"
+                className="flex-1"
                 disabled={saving}
               >
                 {saving ? "Saving…" : "Save Changes"}
@@ -119,7 +119,7 @@ export function EditProfileModal({ user, onClose }) {
                 variant="outline"
                 onClick={handleDeleteAccount}
                 disabled={deleting || saving}
-                className="mt-3 w-full border-red-200 bg-white text-red-600 hover:bg-red-50"
+                className="mt-3 w-full text-red-600 hover:bg-red-500/10 dark:text-red-400"
               >
                 {deleting ? "Deleting…" : "Delete my account"}
               </Button>

@@ -45,12 +45,12 @@ export function ReviewModal({ groundId, groundName, bookingId, onSubmitReview, o
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="bg-navy text-white rounded-t-lg">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+      <Card className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border-0 shadow-lift" role="dialog" aria-modal="true">
+        <CardHeader className="px-6 pt-2">
           <div className="flex items-center justify-between">
-            <CardTitle>Review - {groundName}</CardTitle>
-            <Button onClick={onClose} variant="ghost" size="sm" className="text-white hover:bg-white/20">
+            <CardTitle className="text-xl font-bold tracking-tight">Review {groundName}</CardTitle>
+            <Button onClick={onClose} variant="ghost" size="icon" className="size-9 rounded-full" aria-label="Close">
               ✕
             </Button>
           </div>
@@ -101,7 +101,7 @@ export function ReviewModal({ groundId, groundName, bookingId, onSubmitReview, o
             <p className="text-xs text-gray-500">Reviews cannot be edited after submission.</p>
 
             <div className="flex gap-4 pt-4">
-              <Button type="submit" className="flex-1 bg-orange hover:bg-orange/90 text-white" disabled={isSubmitting}>
+              <Button type="submit" className="flex-1" disabled={isSubmitting}>
                 {isSubmitting ? "Saving..." : "Save Review"}
               </Button>
               <Button type="button" variant="outline" onClick={onClose} className="flex-1 bg-transparent" disabled={isSubmitting}>

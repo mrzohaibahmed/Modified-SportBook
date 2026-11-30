@@ -3,9 +3,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Custom color palette for sports booking system */
+/* ------------------------------------------------------------------------ */
+/*  SportBook design tokens                                                  */
+/*  Brand colours are unchanged: navy #0b3450, orange #ff8a00 and the        */
+/*  existing accent colours. Everything else is a neutral surface/text tone. */
+/* ------------------------------------------------------------------------ */
 :root {
-  /* Sports Booking System Colors */
+  /* Brand */
   --navy-blue: #0b3450;
   --vibrant-orange: #ff8a00;
   --white: #ffffff;
@@ -15,77 +19,126 @@
   --accent-green: #27ae60;
   --accent-purple: #9b59b6;
 
-  /* Default theme variables */
+  /* Booking slot states (existing colours) */
+  --slot-open: var(--accent-green);
+  --slot-selected: var(--vibrant-orange);
+  --slot-held: #dc2626;
+  --slot-booked: #9ca3af;
+
+  /* Surfaces & text */
   --background: var(--white);
-  --foreground: var(--dark-gray);
+  --foreground: var(--navy-blue);
+  --surface: var(--muted-gray);
   --card: var(--white);
-  --card-foreground: var(--dark-gray);
+  --card-foreground: var(--navy-blue);
   --popover: var(--white);
-  --popover-foreground: var(--dark-gray);
-  --primary: var(--navy-blue);
-  --primary-foreground: var(--white);
-  --secondary: var(--muted-gray);
-  --secondary-foreground: var(--dark-gray);
+  --popover-foreground: var(--navy-blue);
+
+  /* Orange buttons carry navy text: white on #ff8a00 is only 2.4:1, navy is 5.5:1 */
+  --primary: var(--vibrant-orange);
+  --primary-foreground: var(--navy-blue);
+  --secondary: #eef1f5;
+  --secondary-foreground: var(--navy-blue);
   --muted: var(--muted-gray);
-  --muted-foreground: var(--dark-gray);
-  --accent: var(--vibrant-orange);
-  --accent-foreground: var(--white);
+  --muted-foreground: #4f5f6d;
+  --accent: color-mix(in srgb, var(--vibrant-orange) 12%, white);
+  --accent-foreground: var(--navy-blue);
   --destructive: #dc2626;
   --destructive-foreground: var(--white);
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: var(--accent-blue);
-  --radius: 0.625rem;
+  --border: rgb(11 52 80 / 0.1);
+  --input: rgb(11 52 80 / 0.16);
+  /* Focus ring: navy in light mode (13:1), orange in dark mode */
+  --ring: var(--navy-blue);
+  --radius: 1rem;
+
+  --glass: rgb(255 255 255 / 0.72);
+  --shadow-color: 11 52 80;
+
   --sidebar: var(--white);
-  --sidebar-foreground: var(--dark-gray);
-  --sidebar-primary: var(--navy-blue);
-  --sidebar-primary-foreground: var(--white);
-  --sidebar-accent: var(--vibrant-orange);
-  --sidebar-accent-foreground: var(--white);
-  --sidebar-border: #e5e7eb;
-  --sidebar-ring: var(--accent-blue);
+  --sidebar-foreground: var(--navy-blue);
+  --sidebar-primary: var(--vibrant-orange);
+  --sidebar-primary-foreground: var(--navy-blue);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--navy-blue);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: var(--vibrant-orange);
+  --chart-2: var(--navy-blue);
+  --chart-3: var(--accent-blue);
+  --chart-4: var(--accent-green);
+  --chart-5: var(--accent-purple);
+  /* Single-series bars: navy on light (13:1), orange on dark (7.6:1) */
+  --chart-bar: var(--navy-blue);
+  --chart-grid: rgb(11 52 80 / 0.08);
+
+  color-scheme: light;
 }
 
 .dark {
-  --background: var(--dark-gray);
-  --foreground: var(--white);
-  --card: var(--dark-gray);
-  --card-foreground: var(--white);
-  --popover: var(--dark-gray);
-  --popover-foreground: var(--white);
-  --primary: var(--white);
+  --background: #0e1013;
+  --foreground: #f3f5f7;
+  --surface: #0e1013;
+  --card: #181b1f;
+  --card-foreground: #f3f5f7;
+  --popover: #1d2025;
+  --popover-foreground: #f3f5f7;
+  --primary: var(--vibrant-orange);
   --primary-foreground: var(--navy-blue);
-  --secondary: var(--muted-gray);
-  --secondary-foreground: var(--white);
-  --muted: var(--muted-gray);
-  --muted-foreground: var(--white);
-  --accent: var(--vibrant-orange);
-  --accent-foreground: var(--white);
-  --destructive: #dc2626;
+  --secondary: #23272d;
+  --secondary-foreground: #f3f5f7;
+  --muted: #1d2025;
+  --muted-foreground: #a7b0ba;
+  --accent: rgb(255 138 0 / 0.16);
+  --accent-foreground: #f3f5f7;
+  --destructive: #ef4444;
   --destructive-foreground: var(--white);
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: var(--accent-blue);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: var(--dark-gray);
-  --sidebar-foreground: var(--white);
-  --sidebar-primary: var(--white);
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: var(--vibrant-orange);
+
+  --glass: rgb(20 22 26 / 0.72);
+  --shadow-color: 0 0 0;
+
+  --slot-booked: #4b5563;
+  --slot-held: #f87171;
+
+  --sidebar: #14171a;
+  --sidebar-foreground: #f3f5f7;
+  --sidebar-primary: var(--vibrant-orange);
   --sidebar-primary-foreground: var(--navy-blue);
-  --sidebar-accent: var(--vibrant-orange);
-  --sidebar-accent-foreground: var(--white);
-  --sidebar-border: #e5e7eb;
-  --sidebar-ring: var(--accent-blue);
+  --sidebar-accent: #23272d;
+  --sidebar-accent-foreground: #f3f5f7;
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-2: var(--vibrant-orange);
+  --chart-bar: var(--vibrant-orange);
+  --chart-grid: rgb(255 255 255 / 0.08);
+
+  color-scheme: dark;
+
+  /* Invert the neutral grey scale so existing gray-* utilities stay legible */
+  --color-gray-50: #15181c;
+  --color-gray-100: #1d2025;
+  --color-gray-200: #2a2e34;
+  --color-gray-300: #3a3f46;
+  --color-gray-400: #6b7480;
+  --color-gray-500: #8d96a1;
+  --color-gray-600: #a7b0ba;
+  --color-gray-700: #c4cbd2;
+  --color-gray-800: #dde2e7;
+  --color-gray-900: #eef1f4;
+  --color-gray-950: #f7f9fa;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -103,15 +156,39 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: oklch(0.646 0.222 41.116);
-  --color-chart-2: oklch(0.6 0.118 184.704);
-  --color-chart-3: oklch(0.398 0.07 227.392);
-  --color-chart-4: oklch(0.828 0.189 84.429);
-  --color-chart-5: oklch(0.769 0.188 70.08);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-glass: var(--glass);
+
+  /* Brand colours as real Tailwind colours, so bg-orange/90, border-orange,
+     ring-navy/20 etc. all work (they were silent no-ops before). */
+  --color-navy: var(--navy-blue);
+  --color-orange: var(--vibrant-orange);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-green: var(--accent-green);
+  --color-accent-purple: var(--accent-purple);
+  --color-muted-gray: var(--muted-gray);
+
+  --color-slot-open: var(--slot-open);
+  --color-slot-selected: var(--slot-selected);
+  --color-slot-held: var(--slot-held);
+  --color-slot-booked: var(--slot-booked);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --shadow-soft: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 6px 20px rgb(var(--shadow-color) / 0.06);
+  --shadow-lift: 0 2px 6px rgb(var(--shadow-color) / 0.06), 0 18px 40px rgb(var(--shadow-color) / 0.12);
+  --shadow-bar: 0 -1px 0 rgb(var(--shadow-color) / 0.06), 0 -8px 24px rgb(var(--shadow-color) / 0.06);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -122,74 +199,37 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Animation keyframes for homepage */
-@keyframes slideInDelayed {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
   }
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11";
+    /* Safety net only; layouts themselves are built not to overflow */
+    overflow-x: clip;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
   }
-}
-
-@keyframes fadeInOut {
-  0%,
-  100% {
-    opacity: 0;
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
-  50% {
-    opacity: 1;
+  ::selection {
+    background: color-mix(in srgb, var(--vibrant-orange) 30%, transparent);
   }
 }
 
-/* Added staggered animation classes for smoother text entrance */
-.slide-in {
-  animation: slideIn 0.8s ease-out;
-}
-
-.slide-in-delayed {
-  animation: slideInDelayed 1s ease-out 0.2s both;
-}
-
-.slide-in-delayed-2 {
-  animation: slideInDelayed 1s ease-out 0.4s both;
-}
-
-.slide-in-delayed-3 {
-  animation: slideInDelayed 1s ease-out 0.6s both;
-}
-
-.slide-in-delayed-4 {
-  animation: slideInDelayed 1s ease-out 0.8s both;
-}
-
-.fade-in-out {
-  animation: fadeInOut 2s ease-in-out;
-}
-
-/* Custom utility classes */
-.bg-navy {
-  background-color: var(--navy-blue);
-}
-.bg-orange {
-  background-color: var(--vibrant-orange);
-}
-.bg-muted-gray {
-  background-color: var(--muted-gray);
-}
+/* ------------------------------------------------------------------------ */
+/*  Legacy utility classes (kept so existing markup keeps working)           */
+/* ------------------------------------------------------------------------ */
 .text-navy {
   color: var(--navy-blue);
 }
@@ -205,66 +245,177 @@
 .text-accent-purple {
   color: var(--accent-purple);
 }
-
-/* Responsive design utilities */
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 1rem;
+.bg-muted-gray {
+  background-color: var(--surface);
 }
 
+/* Contrast guard for legacy markup that pairs white text with orange fills:
+   navy on orange is 5.5:1 (AA), white on orange is 2.4:1 (fails). */
+.bg-orange.text-white,
+.bg-orange .text-white {
+  color: var(--navy-blue);
+}
+
+/* Light greys used on navy/dark panels must stay light in dark mode too */
+.dark :is(.bg-navy, .bg-black) :is(.text-gray-100, .text-gray-200, .text-gray-300) {
+  color: rgb(255 255 255 / 0.8);
+}
+
+/* Dark mode: map hard-coded light surfaces/text to theme tokens */
+.dark .text-navy {
+  color: var(--foreground);
+}
+.dark .bg-white {
+  background-color: var(--card);
+}
+.dark .hover\:bg-white:hover {
+  background-color: var(--secondary);
+}
+.dark .bg-gray-50\/80,
+.dark .bg-gray-50\/40 {
+  background-color: var(--surface);
+}
+.dark .text-black {
+  color: var(--foreground);
+}
+.dark .border-white {
+  border-color: var(--border);
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Layout helpers                                                           */
+/* ------------------------------------------------------------------------ */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
 @media (min-width: 768px) {
   .container {
-    padding: 0 2rem;
-  }
-}
-/* Navbar styling improvements for better readability and spacing */
-.site-header .container {
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
-}
-
-@media (min-width: 1024px) {
-  .site-header .container {
-    padding-left: 2.5rem;
-    padding-right: 2.5rem;
+    padding-inline: 2rem;
   }
 }
 
-.logo-text {
-  letter-spacing: 0.5px;
-  font-weight: 700;
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.nav-link {
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  position: relative;
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.nav-link::after {
-  content: "";
-  position: absolute;
-  width: 0;
-  height: 2px;
-  bottom: -4px;
-  left: 0;
-  background-color: var(--vibrant-orange);
-  transition: width 0.3s ease;
-}
-
-.nav-link:hover::after {
-  width: 100%;
-}
-
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
+/* Mobile bottom UI: tab bar and the booking bar. Floating buttons and page
+   content move up so nothing hides behind them. */
+@media (max-width: 767px) {
+  html[data-tabbar] body {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
-  body {
-    @apply bg-background text-foreground;
+  html[data-bottombar] body {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+  html[data-tabbar] .chatbot-toggle {
+    bottom: calc(env(safe-area-inset-bottom) + 5rem) !important;
+  }
+  html[data-tabbar] .chatbot-panel {
+    bottom: calc(env(safe-area-inset-bottom) + 9.25rem) !important;
+    height: min(560px, calc(100dvh - 11rem)) !important;
+  }
+  html[data-bottombar] .chatbot-toggle,
+  html[data-bottombar] .chatbot-panel {
+    display: none !important;
+  }
+}
+
+/* Chatbot panel in dark mode */
+.dark .chatbot-panel {
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Motion                                                                   */
+/* ------------------------------------------------------------------------ */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes check-circle {
+  from {
+    stroke-dashoffset: 166;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes check-mark {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes check-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.check-anim {
+  animation: check-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.check-anim circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: check-circle 0.6s cubic-bezier(0.65, 0, 0.45, 1) 0.1s forwards;
+}
+.check-anim path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: check-mark 0.35s cubic-bezier(0.65, 0, 0.45, 1) 0.6s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .check-anim circle,
+  .check-anim path {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -272,4 +423,8 @@
 .leaflet-marker-icon.custom-marker-icon {
   background: transparent !important;
   border: none !important;
+}
+.leaflet-container {
+  font-family: inherit;
+  z-index: 0;
 }

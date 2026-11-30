@@ -196,14 +196,14 @@ export function SignupForm({ onSignup }) {
   }
 
   return (
-    <Card className="w-full max-w-md mx-auto gap-0 py-0 overflow-hidden rounded-xl border shadow-sm">
-      <CardHeader className="space-y-1 bg-navy px-5 py-4 text-white sm:px-6 sm:py-4">
-        <CardTitle className="text-center text-xl font-semibold sm:text-2xl">Sign Up</CardTitle>
-        <CardDescription className="text-center text-sm text-gray-200">
+    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-3xl border-0 py-0 shadow-lift">
+      <CardHeader className="space-y-2 px-6 pb-2 pt-8 sm:px-8">
+        <CardTitle className="text-center text-3xl font-bold tracking-tight">Sign Up</CardTitle>
+        <CardDescription className="text-center text-sm">
           Create your account to get started
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-5 py-5 sm:px-6">
+      <CardContent className="px-6 pb-8 pt-4 sm:px-8">
         {verificationNotice && (
           <div
             className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-navy"
@@ -212,7 +212,7 @@ export function SignupForm({ onSignup }) {
             <p className="font-medium text-navy">{verificationNotice}</p>
             <p className="mt-2 text-gray-700">
               After verifying, you can{" "}
-              <Link href="/login" className="font-medium text-orange hover:underline" prefetch={true}>
+              <Link href="/login" className="font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4 hover:opacity-80" prefetch={true}>
                 go to the login page
               </Link>
               .
@@ -487,7 +487,7 @@ export function SignupForm({ onSignup }) {
 
           <p className="mt-4 text-center text-sm text-gray-600">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-orange hover:underline" prefetch={true}>
+            <Link href="/login" className="font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4 hover:opacity-80" prefetch={true}>
               Log in
             </Link>
           </p>

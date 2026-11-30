@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Chatbot } from "@/components/chatbot/chatbot";
 import { getAppUrl } from "@/lib/app-url";
+import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata = {
   metadataBase: new URL(getAppUrl()),
@@ -27,18 +28,30 @@ export const metadata = {
   },
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1013" },
+  ],
+};
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable}`}>
-        <Suspense fallback={<div className="flex items-center justify-center h-screen text-gray-600">Loading...</div>}>
-          <AuthProvider>
-            {children}
-            <Chatbot />
-          </AuthProvider>
-        </Suspense>
+        <ThemeProvider>
+          <Suspense fallback={<div className="min-h-screen bg-background" aria-busy="true" />}>
+            <AuthProvider>
+              {children}
+              <Chatbot />
+            </AuthProvider>
+          </Suspense>
 
-        <Toaster />
+          <Toaster />
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>

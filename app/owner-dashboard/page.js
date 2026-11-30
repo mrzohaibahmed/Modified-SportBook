@@ -1,12 +1,18 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "../../contexts/auth-context"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Switch } from "@/components/ui/switch"
+import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/ui/empty-state"
+import { WeeklyBookingsChart } from "@/components/owner/weekly-bookings-chart"
+import { OwnerBookingCard } from "@/components/dashboard/owner-booking-card"
+import { getLocalDateString } from "@/lib/booking-datetime"
+import { cn } from "@/lib/utils"
 import { AddGroundForm } from "@/components/owner/add-ground-form"
 import { GroundCard } from "@/components/owner/ground-card"
 import { BlockTimeInterface } from "@/components/owner/block-time-interface"
@@ -21,11 +27,41 @@ import { fetchBrowsePrices } from "@/lib/pricing-client"
 import { formatPKR } from "@/lib/currency"
 import { adminFetchOptions } from "@/lib/api-no-store"
 import { authFetch } from "@/lib/api-client"
-import { Loader2 } from "lucide-react"
+import {
+  Building2,
+  CalendarDays,
+  CalendarX,
+  CreditCard,
+  ExternalLink,
+  LayoutDashboard,
+  LayoutGrid,
+  MessageCircle,
+  Plus,
+  Settings,
+  Wallet,
+  Zap,
+} from "lucide-react"
+
+const SECTIONS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "grounds", label: "Grounds", icon: Building2 },
+  { id: "bookings", label: "Bookings", icon: CalendarDays },
+  { id: "settings", label: "Settings", icon: Settings },
+]
+
+const UPCOMING_PAGE = 8
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const sectionParam = searchParams.get("section")
+  const [section, setSection] = useState(
+    SECTIONS.some((x) => x.id === sectionParam) ? sectionParam : "overview"
+  )
+  const [groundsLoading, setGroundsLoading] = useState(true)
+  const [bookingsLoading, setBookingsLoading] = useState(true)
+  const [upcomingVisible, setUpcomingVisible] = useState(UPCOMING_PAGE)
   const [grounds, setGrounds] = useState([])
   const [showAddForm, setShowAddForm] = useState(false)
   const [selectedGroundForBookings, setSelectedGroundForBookings] = useState(null)
@@ -44,6 +80,16 @@ export default function OwnerDashboard() {
 
   // Ref for smooth scrolling to Add Ground form
   const formRef = useRef(null)
+
+  // Keep the visible section in sync with ?section= (mobile tab bar links here)
+  useEffect(() => {
+    if (SECTIONS.some((x) => x.id === sectionParam)) setSection(sectionParam)
+  }, [sectionParam])
+
+  const goToSection = (id) => {
+    setSection(id)
+    router.replace(id === "overview" ? "/owner-dashboard" : `/owner-dashboard?section=${id}`, { scroll: false })
+  }
 
   // Fetch Stripe Connect status for owner
   useEffect(() => {
@@ -213,6 +259,8 @@ export default function OwnerDashboard() {
         setGrounds(withPricing)
       } catch (error) {
         console.error("Error fetching grounds:", error)
+      } finally {
+        setGroundsLoading(false)
       }
     }
 
@@ -274,6 +322,8 @@ export default function OwnerDashboard() {
         }
       } catch (e) {
         console.error("Failed to load owner bookings", e)
+      } finally {
+        setBookingsLoading(false)
       }
     }
     fetchOwnerBookings()
@@ -415,6 +465,17 @@ export default function OwnerDashboard() {
       console.error("Error saving ground:", error)
       showError("An error occurred while saving the ground. Please try again.")
     }
+  }
+
+  const openAddGround = () => {
+    setEditingGround(null)
+    setShowAddForm(true)
+    if (section !== "grounds") goToSection("grounds")
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }, 50)
+    })
   }
 
   const handleEditGround = (ground) => {
@@ -559,8 +620,63 @@ export default function OwnerDashboard() {
       0
     )
 
+  const todayStr = getLocalDateString()
+  const upcomingBookings = bookings
+    .filter((b) => b.status !== "cancelled" && b.status !== "canceled" && String(b.date || "") >= todayStr)
+    .sort((a, b) => {
+      const byDate = String(a.date || "").localeCompare(String(b.date || ""))
+      if (byDate !== 0) return byDate
+      return String(a.startTime || "").localeCompare(String(b.startTime || ""))
+    })
+  const needsStripeSetup =
+    stripeStatus?.hasAccount && (!stripeStatus?.charges_enabled || !stripeStatus?.payouts_enabled)
+
+  const statCards = [
+    { label: "Grounds", value: grounds.length, icon: Building2, loading: groundsLoading },
+    { label: "Courts", value: grounds.reduce((sum, g) => sum + (Number(g.courts) || 0), 0), icon: LayoutGrid, loading: groundsLoading },
+    { label: "Bookings", value: totalValidBookings, icon: CalendarDays, loading: bookingsLoading },
+    { label: "Revenue", value: formatPKR(totalValidRevenue), icon: Wallet, loading: bookingsLoading },
+  ]
+
+  const currentSection = SECTIONS.find((x) => x.id === section) || SECTIONS[0]
+
+  const stripeBanner = needsStripeSetup && (
+    <div className="flex flex-col gap-4 rounded-3xl bg-accent p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <CreditCard className="mt-0.5 size-5 shrink-0 text-orange" aria-hidden />
+        <div>
+          <p className="font-semibold text-foreground">Stripe setup required</p>
+          <p className="text-sm text-muted-foreground">
+            Your Stripe account is restricted until you complete onboarding. This is required by Stripe to enable
+            payments and transfers.
+          </p>
+        </div>
+      </div>
+      <Button onClick={handleStripeOnboarding} disabled={stripeLoading} className="shrink-0">
+        {stripeLoading ? "Opening…" : "Complete Stripe setup"}
+      </Button>
+    </div>
+  )
+
+  const dynamicPricingRow = (
+    <div className="flex items-center justify-between gap-4 px-5 py-4">
+      <div className="min-w-0">
+        <label htmlFor="dynamic-pricing" className="font-medium text-foreground">
+          Dynamic pricing
+        </label>
+        <p className="text-sm text-muted-foreground">Adjust same-day prices for weather and peak hours.</p>
+      </div>
+      <Switch
+        id="dynamic-pricing"
+        checked={dynamicPricingEnabled}
+        onCheckedChange={handleToggleDynamicPricing}
+        className="h-7 w-12 [&>span]:size-6"
+      />
+    </div>
+  )
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       <ConfirmDialog
         open={deleteDialog.open}
         onOpenChange={(open) => setDeleteDialog((s) => ({ ...s, open }))}
@@ -570,164 +686,279 @@ export default function OwnerDashboard() {
         onConfirm={confirmDeleteGround}
       />
       <Header user={user} onLogout={logout} />
-      <main className="flex-1 bg-muted-gray pt-24 pb-8 sm:pt-[6.25rem] sm:pb-8">
-        <div className="container mx-auto px-4">
-          <div className="mb-8">
-            <div className="flex justify-between items-center">
-              <div>
-                <h1 className="text-3xl font-bold text-navy mb-2">{formatDashboardDisplayName(user.name)}</h1>
-                <p className="text-gray-600">Manage your sports facilities, bookings and earnings</p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <Button
-                  onClick={handleOpenStripeDashboard}
-                  className="w-full sm:w-auto bg-white border-2 border-orange text-orange font-semibold shadow-sm transition-all duration-200 hover:bg-orange hover:text-white hover:border-orange hover:shadow-md"
-                  disabled={stripeLoading}
-                  title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
-                >
-                  {stripeLoading ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Loader2 size={16} className="animate-spin" />
-                      Processing...
-                    </span>
-                  ) : (
-                    "Stripe Dashboard"
+      <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
+        <div className="container lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+          {/* Sidebar (desktop) */}
+          <aside className="hidden lg:block" aria-label="Dashboard sections">
+            <nav className="sticky top-24 space-y-1">
+              <p className="mb-4 truncate px-3 text-sm font-medium text-muted-foreground">
+                {formatDashboardDisplayName(user.name)}
+              </p>
+              {SECTIONS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => goToSection(id)}
+                  aria-current={section === id ? "page" : undefined}
+                  className={cn(
+                    "flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition-colors",
+                    section === id ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
                   )}
-                </Button>
-                <Button
-                  onClick={handleToggleDynamicPricing}
-                  variant="outline"
-                  className={dynamicPricingEnabled 
-                    ? "w-full sm:w-auto bg-green-50 border-green-500 text-green-700 hover:bg-green-100" 
-                    : "w-full sm:w-auto bg-transparent border-gray-300 text-gray-700 hover:bg-gray-100"}
                 >
-                  {dynamicPricingEnabled ? "Dynamic Pricing: ON" : "Dynamic Pricing: OFF"}
-                </Button>
-                <Button
-                  onClick={() => setShowEditProfile(true)}
-                  variant="outline"
-                  className="w-full sm:w-auto bg-transparent border-navy text-navy transition-colors hover:bg-orange hover:text-white hover:border-orange"
-                >
-                  Edit Profile
-                </Button>
+                  <Icon className={cn("size-5", section === id && "text-orange")} aria-hidden />
+                  {label}
+                </button>
+              ))}
+              <a
+                href="/messages"
+                className="flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground"
+              >
+                <MessageCircle className="size-5" aria-hidden />
+                Messages
+                {chatUnread > 0 && (
+                  <span className="ml-auto min-w-5 rounded-full bg-orange px-1.5 text-center text-[11px] font-bold leading-5 text-navy">
+                    {chatUnread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
+              </a>
+            </nav>
+          </aside>
+
+          <div className="min-w-0">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-muted-foreground lg:hidden">
+                  {formatDashboardDisplayName(user.name)}
+                </p>
+                <h1 className="mt-1 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+                  {currentSection.label}
+                </h1>
               </div>
-            </div>
-          </div>
-
-          {/* Stripe onboarding banner */}
-          {stripeStatus?.hasAccount && (!stripeStatus?.charges_enabled || !stripeStatus?.payouts_enabled) && (
-            <Card className="mb-6 border-orange">
-              <CardContent className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <div>
-                  <div className="font-semibold text-navy">Stripe setup required</div>
-                  <div className="text-sm text-gray-600">
-                    Your Stripe account is restricted until you complete onboarding. This is required by Stripe to enable
-                    payments and transfers.
-                  </div>
-                </div>
-                <Button
-                  onClick={handleStripeOnboarding}
-                  className="bg-orange hover:bg-orange/90 text-white"
-                  disabled={stripeLoading}
-                >
-                  Complete Stripe Setup
+              {section !== "settings" && (
+                <Button onClick={openAddGround} className="self-start sm:self-auto">
+                  <Plus className="size-4" aria-hidden />
+                  Add ground
                 </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Dashboard stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-orange mb-2">{grounds.length}</div>
-                <div className="text-sm text-gray-600">Total Grounds</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-purple mb-2">
-                  {grounds.reduce((sum, g) => sum + g.courts, 0)}
-                </div>
-                <div className="text-sm text-gray-600">Total Courts</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-blue mb-2">
-                  {totalValidBookings}
-                </div>
-                <div className="text-sm text-gray-600">Total Bookings</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="text-3xl font-bold text-accent-green mb-2">
-                  {formatPKR(totalValidRevenue)}
-                </div>
-                <div className="text-sm text-gray-600">Total Revenue</div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Add new ground */}
-          <div className="mb-8">
-            <Button onClick={() => setShowAddForm(true)} className="bg-orange hover:bg-orange/90 text-white" size="lg">
-              + Add New Ground
-            </Button>
-          </div>
-
-          {showAddForm && (
-            <div ref={formRef} className="mb-8">
-              <AddGroundForm
-                key={editingGround?.id ?? "new"}
-                onAddGround={handleAddGround}
-                onCancel={handleCancelForm}
-                initialData={editingGround}
-              />
+              )}
             </div>
-          )}
 
-          {/* My Grounds Section */}
-          <div>
-            <h2 className="text-2xl font-bold text-navy mb-6">My Grounds</h2>
-            {grounds.length === 0 ? (
-              <Card>
-                <CardContent className="p-12 text-center">
-                  <div className="text-gray-500 mb-4">
-                    <svg className="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1}
-                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-4m-5 0H3m2 0h4M9 7h6m-6 4h6m-6 4h6"
+            {/* Section switcher (phones & tablets) */}
+            <div
+              role="tablist"
+              aria-label="Dashboard sections"
+              className="no-scrollbar relative -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 lg:hidden"
+            >
+              {SECTIONS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={section === id}
+                  onClick={() => goToSection(id)}
+                  className={cn(
+                    "h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors",
+                    section === id ? "bg-navy text-white dark:bg-white dark:text-navy" : "bg-card text-foreground shadow-soft"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 space-y-8">
+              {/* OVERVIEW */}
+              {section === "overview" && (
+                <>
+                  {stripeBanner}
+                  <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
+                    {statCards.map(({ label, value, icon: Icon, loading }) => (
+                      <li key={label} className="min-w-0 rounded-3xl bg-card p-5 shadow-soft">
+                        <Icon className="size-5 text-orange" aria-hidden />
+                        {loading ? (
+                          <Skeleton className="mt-4 h-8 w-20" />
+                        ) : (
+                          <p className="mt-4 truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            {value}
+                          </p>
+                        )}
+                        <p className="mt-0.5 text-sm text-muted-foreground">Total {label.toLowerCase()}</p>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <WeeklyBookingsChart bookings={bookings} isLoading={bookingsLoading} />
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="overflow-hidden rounded-3xl bg-card shadow-soft">{dynamicPricingRow}</div>
+                    <button
+                      type="button"
+                      onClick={handleOpenStripeDashboard}
+                      disabled={stripeLoading}
+                      title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
+                      className="flex items-center justify-between gap-4 rounded-3xl bg-card px-5 py-4 text-left shadow-soft transition-shadow hover:shadow-lift disabled:opacity-60"
+                    >
+                      <span>
+                        <span className="block font-medium text-foreground">
+                          {stripeLoading ? "Opening Stripe…" : "Stripe dashboard"}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">Payouts, balances and transfers.</span>
+                      </span>
+                      <ExternalLink className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {/* GROUNDS */}
+              {section === "grounds" && (
+                <>
+                  {showAddForm && (
+                    <div ref={formRef} className="scroll-mt-24">
+                      <AddGroundForm
+                        key={editingGround?.id ?? "new"}
+                        onAddGround={handleAddGround}
+                        onCancel={handleCancelForm}
+                        initialData={editingGround}
                       />
-                    </svg>
+                    </div>
+                  )}
+
+                  {groundsLoading ? (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+                      {Array.from({ length: 3 }, (_, i) => (
+                        <div key={i} className="rounded-3xl bg-card p-2.5 shadow-soft">
+                          <Skeleton className="aspect-[4/3] rounded-2xl" />
+                          <div className="space-y-2 p-2 pt-4">
+                            <Skeleton className="h-5 w-2/3" />
+                            <Skeleton className="h-4 w-1/2" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : grounds.length === 0 ? (
+                    <EmptyState
+                      icon={Building2}
+                      title="List your first ground"
+                      description="Add your facility with photos, courts and pricing — players can book it as soon as it's approved."
+                      action={
+                        <Button onClick={openAddGround}>
+                          <Plus className="size-4" aria-hidden />
+                          Add your first ground
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                      {grounds.map((ground) => (
+                        <GroundCard
+                          key={ground.id}
+                          ground={ground}
+                          onEdit={handleEditGround}
+                          onDelete={handleDeleteGround}
+                          onViewBookings={handleViewBookings}
+                          onBlockTime={handleBlockTime}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* BOOKINGS */}
+              {section === "bookings" && (
+                <section aria-labelledby="upcoming-heading">
+                  <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h2 id="upcoming-heading" className="text-2xl font-bold tracking-tight text-foreground">
+                        Upcoming
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Every booked slot across your grounds. Open a ground for blocked slots and feedback.
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-700 mb-2">No grounds added yet</h3>
-                  <p className="text-gray-500 mb-4">Start by adding your first sports facility</p>
-                  <Button onClick={() => setShowAddForm(true)} className="bg-orange hover:bg-orange/90 text-white">
-                    Add Your First Ground
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {grounds.map((ground) => (
-                  <GroundCard
-                    key={ground.id}
-                    ground={ground}
-                    onEdit={handleEditGround}
-                    onDelete={handleDeleteGround}
-                    onViewBookings={handleViewBookings}
-                    onBlockTime={handleBlockTime}
-                  />
-                ))}
-              </div>
-            )}
+                  {bookingsLoading ? (
+                    <div className="space-y-4" aria-busy="true">
+                      <Skeleton className="h-40 rounded-3xl bg-card" />
+                      <Skeleton className="h-40 rounded-3xl bg-card" />
+                    </div>
+                  ) : upcomingBookings.length === 0 ? (
+                    <EmptyState
+                      icon={CalendarX}
+                      title="No upcoming bookings"
+                      description="New bookings will appear here the moment players pay."
+                    />
+                  ) : (
+                    <div className="space-y-4">
+                      {upcomingBookings.slice(0, upcomingVisible).map((booking) => (
+                        <OwnerBookingCard
+                          key={booking.id}
+                          booking={booking}
+                          onMessagePlayer={handleMessagePlayer}
+                        />
+                      ))}
+                      {upcomingBookings.length > upcomingVisible && (
+                        <Button variant="secondary" onClick={() => setUpcomingVisible((n) => n + UPCOMING_PAGE)}>
+                          Show more ({upcomingBookings.length - upcomingVisible} left)
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* SETTINGS */}
+              {section === "settings" && (
+                <>
+                  {stripeBanner}
+                  <section>
+                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">Pricing</h2>
+                    <div className="overflow-hidden rounded-3xl bg-card shadow-soft">{dynamicPricingRow}</div>
+                  </section>
+                  <section>
+                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">Payouts</h2>
+                    <div className="divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-soft">
+                      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="font-medium text-foreground">Stripe Express</p>
+                          <p className="text-sm text-muted-foreground">
+                            {!stripeStatus?.hasAccount
+                              ? "Stripe account not created yet."
+                              : needsStripeSetup
+                              ? "Onboarding incomplete — payouts are restricted."
+                              : "Connected. You receive 90% of each booking."}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {needsStripeSetup && (
+                            <Button size="sm" onClick={handleStripeOnboarding} disabled={stripeLoading}>
+                              Complete setup
+                            </Button>
+                          )}
+                          <Button size="sm" variant="secondary" onClick={handleOpenStripeDashboard} disabled={stripeLoading}>
+                            <Zap className="size-4" aria-hidden />
+                            {stripeLoading ? "Processing…" : "Stripe dashboard"}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                  <section>
+                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">Account</h2>
+                    <div className="flex items-center justify-between gap-4 rounded-3xl bg-card px-5 py-4 shadow-soft">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{user.name}</p>
+                        <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                      </div>
+                      <Button size="sm" variant="secondary" onClick={() => setShowEditProfile(true)}>
+                        Edit profile
+                      </Button>
+                    </div>
+                  </section>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </main>
@@ -752,20 +983,18 @@ export default function OwnerDashboard() {
       )}
 
       {selectedGroundForBlocking && (
-  <BlockTimeInterface
-    groundId={selectedGroundForBlocking.id}
-    groundName={selectedGroundForBlocking.name}
-    ownerId={user.uid}
-    courts={Array.from(
-      { length: grounds.find((g) => g.id === selectedGroundForBlocking.id)?.courts || 0 },
-      (_, i) => ({ id: i + 1, name: `Court ${i + 1}` })
-    )}
-    onBlockSlots={handleTimeBlock}
-    onClose={() => setSelectedGroundForBlocking(null)}
-  />
-)}
-
-
+        <BlockTimeInterface
+          groundId={selectedGroundForBlocking.id}
+          groundName={selectedGroundForBlocking.name}
+          ownerId={user.uid}
+          courts={Array.from(
+            { length: grounds.find((g) => g.id === selectedGroundForBlocking.id)?.courts || 0 },
+            (_, i) => ({ id: i + 1, name: `Court ${i + 1}` })
+          )}
+          onBlockSlots={handleTimeBlock}
+          onClose={() => setSelectedGroundForBlocking(null)}
+        />
+      )}
 
       {showEditProfile && user && (
         <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
@@ -773,6 +1002,7 @@ export default function OwnerDashboard() {
 
       {!messengerOpen && user && (
         <MessengerLauncher
+          className="hidden md:flex"
           unreadCount={chatUnread}
           onClick={() => {
             setMessengerBookingId(null)

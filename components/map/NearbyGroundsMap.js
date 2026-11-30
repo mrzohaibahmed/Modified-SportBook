@@ -76,10 +76,10 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
   const center = userLocation || { lat: 31.5204, lng: 74.3587 }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-5xl h-[90vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+      <Card className="flex h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-0 py-0 shadow-lift">
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div className="sticky top-0 z-10 bg-white p-4 border-b flex items-center justify-between">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-card p-4 sm:px-6">
             <div>
               <h2 className="text-lg font-semibold text-navy">Nearby Grounds</h2>
               <p className="text-xs text-gray-500">
@@ -89,7 +89,7 @@ export function NearbyGroundsMap({ isOpen, grounds, onClose, onBookGround }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-800"
+              className="inline-flex h-10 items-center rounded-full bg-secondary px-4 text-sm font-semibold text-foreground hover:bg-secondary/70"
             >
               Close
             </button>

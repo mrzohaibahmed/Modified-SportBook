@@ -22,14 +22,14 @@ export function OwnerBookingCard({ booking, className, onMessagePlayer }) {
   return (
     <Card
       className={cn(
-        "overflow-hidden border border-gray-200/80 border-l-4 border-l-orange bg-white shadow-sm transition-shadow hover:shadow-md",
+        "overflow-hidden rounded-3xl border-0 bg-card py-0 shadow-soft transition-shadow hover:shadow-lift",
         className
       )}
     >
       <CardContent className="p-4 sm:p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy/10 text-sm font-semibold text-navy">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-white dark:text-navy">
               {(booking.playerName || "P").charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -48,21 +48,21 @@ export function OwnerBookingCard({ booking, className, onMessagePlayer }) {
             </div>
           </div>
 
-          <div className="rounded-lg bg-muted-gray/60 px-3 py-2 text-left sm:text-right">
+          <div className="rounded-2xl bg-secondary px-3 py-2 text-left sm:text-right">
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total</p>
-            <p className="text-lg font-bold text-orange">{formatPKR(booking.totalPrice)}</p>
+            <p className="text-lg font-bold text-foreground">{formatPKR(booking.totalPrice)}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-lg border border-orange/15 bg-orange/5 px-3 py-2.5">
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
               <Calendar className="size-3.5 text-orange" aria-hidden />
               Date
             </div>
             <p className="text-sm font-semibold text-navy">{formatBookingDate(booking.date)}</p>
           </div>
-          <div className="rounded-lg border border-navy/10 bg-navy/5 px-3 py-2.5">
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
               <Clock className="size-3.5 text-navy" aria-hidden />
               Time
@@ -71,14 +71,14 @@ export function OwnerBookingCard({ booking, className, onMessagePlayer }) {
               {booking.startTime} – {booking.endTime}
             </p>
           </div>
-          <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
               <User className="size-3.5 text-gray-400" aria-hidden />
               Court
             </div>
             <p className="text-sm font-semibold text-navy">Court {booking.court}</p>
           </div>
-          <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
               <Hash className="size-3.5 text-gray-400" aria-hidden />
               Booking ID
@@ -90,13 +90,12 @@ export function OwnerBookingCard({ booking, className, onMessagePlayer }) {
         </div>
 
         {canMessage && (
-          <div className="border-t border-gray-100 pt-3">
+          <div className="border-t border-border pt-3">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => onMessagePlayer(booking)}
-              className="border-navy text-navy hover:bg-navy/10"
             >
               <MessageSquare className="mr-1.5 size-3.5" aria-hidden />
               Message Player
@@ -112,7 +111,7 @@ export function OwnerBlockedSlotCard({ block, onUnblock, className }) {
   return (
     <Card
       className={cn(
-        "overflow-hidden border border-gray-200/80 border-l-4 border-l-red-500 bg-white shadow-sm transition-shadow hover:shadow-md",
+        "overflow-hidden rounded-3xl border-0 bg-card py-0 shadow-soft ring-1 ring-inset ring-slot-held/30",
         className
       )}
     >
@@ -124,12 +123,12 @@ export function OwnerBlockedSlotCard({ block, onUnblock, className }) {
               <Badge className="bg-red-600 text-white hover:bg-red-600">Blocked</Badge>
             </div>
             {block.reason && (
-              <p className="rounded-lg border border-red-100 bg-red-50/60 px-3 py-2 text-sm text-gray-700">
+              <p className="rounded-2xl bg-slot-held/10 px-3 py-2 text-sm text-foreground">
                 {block.reason}
               </p>
             )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-orange/15 bg-orange/5 px-3 py-2.5">
+              <div className="rounded-2xl bg-secondary px-3 py-2.5">
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                   Date
                 </p>
@@ -139,7 +138,7 @@ export function OwnerBlockedSlotCard({ block, onUnblock, className }) {
                     : "N/A"}
                 </p>
               </div>
-              <div className="rounded-lg border border-navy/10 bg-navy/5 px-3 py-2.5">
+              <div className="rounded-2xl bg-secondary px-3 py-2.5">
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                   Time
                 </p>
@@ -147,13 +146,13 @@ export function OwnerBlockedSlotCard({ block, onUnblock, className }) {
                   {block.startTime} – {block.endTime}
                 </p>
               </div>
-              <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+              <div className="rounded-2xl bg-secondary px-3 py-2.5">
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                   Court
                 </p>
                 <p className="text-sm font-semibold text-navy">Court {block.court}</p>
               </div>
-              <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+              <div className="rounded-2xl bg-secondary px-3 py-2.5">
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                   Created
                 </p>
@@ -170,7 +169,7 @@ export function OwnerBlockedSlotCard({ block, onUnblock, className }) {
             onClick={() => onUnblock(block)}
             variant="outline"
             size="sm"
-            className="shrink-0 border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
+            className="shrink-0 border-0 bg-accent-green/15 text-foreground hover:bg-accent-green/25"
           >
             Unblock
           </Button>

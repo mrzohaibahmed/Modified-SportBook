@@ -1,13 +1,14 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { MapPin, Star } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { formatPKR } from "@/lib/currency"
 
 /**
- * Shared ground listing card shell used across grounds browse, favorites, and owner dashboard.
+ * Large photo card shared by Discover, the home page, favourites and the
+ * owner dashboard. `topRight` sits on the photo (e.g. a favourite button),
+ * `children` renders the action buttons.
  */
 export function GroundListingCard({
   ground,
@@ -15,77 +16,94 @@ export function GroundListingCard({
   topRight = null,
   titleAddon = null,
   priceContent = null,
+  // eslint-disable-next-line no-unused-vars
   showRatingOnImage = true,
+  showDescription = true,
+  imageClassName,
   children,
 }) {
-  const imageSrc =
-    (Array.isArray(ground.images) ? ground.images[0] : null) ||
-    ground.images?.[0] ||
-    "/placeholder.svg"
-
-  const addressLine =
-    ground.address?.split(",")[0]?.trim() || ground.address || "Location not available"
-
+  const imageSrc = (Array.isArray(ground.images) ? ground.images[0] : null) || "/placeholder.svg"
+  const addressLine = ground.address?.split(",")[0]?.trim() || ground.address || "Location not available"
   const rating = Number(ground.rating || 0)
 
   return (
-    <Card
+    <article
       className={cn(
-        "group gap-0 overflow-hidden border border-gray-200/80 bg-white p-0 py-0 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange/25 hover:shadow-xl",
+        "group flex min-w-0 flex-col rounded-3xl bg-card p-2.5 shadow-soft transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-lift",
         className
       )}
     >
-      <div className="relative overflow-hidden">
+      <div className={cn("relative aspect-[4/3] overflow-hidden rounded-2xl bg-secondary", imageClassName)}>
         <img
           src={imageSrc}
           alt={ground.name}
-          className="block h-48 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          loading="lazy"
+          className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy/50 via-transparent to-transparent" />
-        <Badge className="absolute left-3 top-3 border-0 bg-orange text-white shadow-md">
-          {ground.sportType}
-        </Badge>
-        {topRight}
-        {showRatingOnImage && rating > 0 && (
-          <div className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-            <Star className="size-3.5 fill-yellow-400 text-yellow-400" aria-hidden />
-            {rating.toFixed(1)}
-          </div>
+        {ground.sportType && (
+          <span className="absolute left-3 top-3 rounded-full bg-glass px-3 py-1 text-xs font-semibold text-foreground backdrop-blur-md">
+            {ground.sportType}
+          </span>
         )}
+        {topRight}
       </div>
 
-      <CardHeader className="gap-1 px-4 pb-2 pt-4">
-        <div className="flex items-start justify-between gap-2">
-          <CardTitle className="line-clamp-1 text-lg text-navy">{ground.name}</CardTitle>
-          {titleAddon}
+      <div className="flex flex-1 flex-col px-2 pb-2 pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="line-clamp-1 text-lg font-semibold leading-snug text-foreground">{ground.name}</h3>
+          {rating > 0 && (
+            <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-foreground">
+              <Star className="size-4 fill-orange text-orange" aria-hidden />
+              {rating.toFixed(1)}
+              <span className="sr-only"> out of 5</span>
+            </span>
+          )}
         </div>
-        <div className="flex items-start gap-1.5 text-sm text-gray-600">
-          <MapPin className="mt-0.5 size-3.5 shrink-0 text-orange" aria-hidden />
-          <span className="line-clamp-1">{addressLine}</span>
-        </div>
-      </CardHeader>
-
-      <CardContent className="px-4 pb-5 pt-0">
-        {ground.description && (
-          <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-gray-600">
-            {ground.description}
-          </p>
+        {titleAddon && <div className="mt-1.5">{titleAddon}</div>}
+        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <MapPin className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{addressLine}</span>
+        </p>
+        {showDescription && ground.description && (
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{ground.description}</p>
         )}
 
-        <div className="mb-4 flex items-center justify-between rounded-lg bg-muted-gray/60 px-3 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {priceContent ?? (
             <>
-              <span className="text-lg font-bold text-orange">
-                {formatPKR(ground.price)}
-                <span className="text-sm font-medium text-gray-500">/hour</span>
-              </span>
-              <span className="text-sm font-medium text-navy">{ground.courts} courts</span>
+              <p className="text-base">
+                <span className="font-semibold text-foreground">{formatPKR(ground.price)}</span>
+                <span className="text-sm text-muted-foreground"> / hour</span>
+              </p>
+              {ground.courts ? (
+                <span className="text-sm text-muted-foreground">
+                  {ground.courts} {Number(ground.courts) === 1 ? "court" : "courts"}
+                </span>
+              ) : null}
             </>
           )}
         </div>
 
-        {children}
-      </CardContent>
-    </Card>
+        {children && <div className="mt-4">{children}</div>}
+      </div>
+    </article>
+  )
+}
+
+/** Placeholder with the same footprint as GroundListingCard. */
+export function GroundListingCardSkeleton({ className }) {
+  return (
+    <div className={cn("rounded-3xl bg-card p-2.5 shadow-soft", className)}>
+      <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+      <div className="space-y-2.5 px-2 pb-2 pt-4">
+        <Skeleton className="h-5 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-4 w-1/3" />
+        <div className="flex gap-2 pt-2">
+          <Skeleton className="h-11 flex-1 rounded-full" />
+          <Skeleton className="h-11 flex-1 rounded-full" />
+        </div>
+      </div>
+    </div>
   )
 }

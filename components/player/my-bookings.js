@@ -1,10 +1,11 @@
 "use client"
 
 import { useMemo, useState, useEffect } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { AdminEmptyState } from "@/components/admin/admin-empty-state"
+import { EmptyState } from "@/components/ui/empty-state"
 import { DashboardSectionHeader } from "@/components/dashboard/dashboard-section-header"
-import { PlayerBookingCard } from "@/components/dashboard/player-booking-card"
+import { PlayerBookingCard, PlayerBookingCardSkeleton } from "@/components/dashboard/player-booking-card"
 import { paginateItems, getVisiblePages } from "@/lib/admin-table-utils"
 import { cn } from "@/lib/utils"
 import { Calendar, ChevronLeft, ChevronRight, History } from "lucide-react"
@@ -24,19 +25,19 @@ function PastBookingsPagination({
   const visiblePages = getVisiblePages(currentPage, totalPages)
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200/80 bg-white px-4 py-4 shadow-sm sm:flex-row sm:justify-between">
-      <p className="text-sm text-gray-600">
-        Showing <span className="font-semibold text-navy">{startIndex}–{endIndex}</span> of{" "}
-        <span className="font-semibold text-navy">{totalItems}</span> past bookings
+    <nav aria-label="Past bookings pagination" className="flex flex-col items-center gap-3 pt-2 sm:flex-row sm:justify-between">
+      <p className="text-sm text-muted-foreground">
+        Showing <span className="font-semibold text-foreground">{startIndex}–{endIndex}</span> of{" "}
+        <span className="font-semibold text-foreground">{totalItems}</span> past bookings
       </p>
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(currentPage - 1)}
-          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          className="h-9"
           aria-label="Previous page"
         >
           <ChevronLeft className="size-4" />
@@ -51,15 +52,10 @@ function PastBookingsPagination({
             <Button
               key={page}
               type="button"
-              variant="outline"
+              variant={page === currentPage ? "default" : "ghost"}
               size="sm"
               onClick={() => onPageChange(page)}
-              className={cn(
-                "h-9 min-w-9 px-3",
-                page === currentPage
-                  ? "border-orange bg-orange text-white hover:bg-orange hover:text-white"
-                  : "border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5"
-              )}
+              className="h-9 min-w-9 px-3"
               aria-label={`Page ${page}`}
               aria-current={page === currentPage ? "page" : undefined}
             >
@@ -69,22 +65,22 @@ function PastBookingsPagination({
         )}
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(currentPage + 1)}
-          className="h-9 border-gray-200 text-navy hover:border-orange/40 hover:bg-orange/5 disabled:opacity-50"
+          className="h-9"
           aria-label="Next page"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight className="size-4" />
         </Button>
       </div>
-    </div>
+    </nav>
   )
 }
 
-export function MyBookings({ bookings, onCancelBooking, onLeaveReview, onMessageOwner }) {
+export function MyBookings({ bookings, isLoading = false, onCancelBooking, onLeaveReview, onMessageOwner }) {
   const [pastPage, setPastPage] = useState(1)
 
   const upcomingBookings = useMemo(
@@ -114,8 +110,18 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview, onMessage
     setPastPage(1)
   }, [pastBookings.length])
 
+  if (isLoading) {
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <PlayerBookingCardSkeleton />
+        <PlayerBookingCardSkeleton />
+        <span className="sr-only">Loading your bookings…</span>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-12">
       <section>
         <DashboardSectionHeader
           title="Upcoming Bookings"
@@ -123,13 +129,16 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview, onMessage
         />
 
         {upcomingBookings.length === 0 ? (
-          <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-sm">
-            <AdminEmptyState
-              icon={Calendar}
-              title="No upcoming bookings"
-              description="Book a ground to see your reservations here."
-            />
-          </div>
+          <EmptyState
+            icon={Calendar}
+            title="Nothing booked yet"
+            description="Find a court you love and your upcoming games will show up here."
+            action={
+              <Button asChild>
+                <Link href="/grounds">Discover grounds</Link>
+              </Button>
+            }
+          />
         ) : (
           <div className="space-y-4">
             {upcomingBookings.map((booking) => (
@@ -157,13 +166,11 @@ export function MyBookings({ bookings, onCancelBooking, onLeaveReview, onMessage
         />
 
         {pastBookings.length === 0 ? (
-          <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-sm">
-            <AdminEmptyState
-              icon={History}
-              title="No past bookings"
-              description="Your booking history will appear here."
-            />
-          </div>
+          <EmptyState
+            icon={History}
+            title="No past bookings"
+            description="Games you've played will be listed here, ready for a quick review."
+          />
         ) : (
           <div className="space-y-4">
             {pastPagination.paginatedItems.map((booking) => (

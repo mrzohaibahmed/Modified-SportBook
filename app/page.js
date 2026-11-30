@@ -13,7 +13,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         <HeroSection />
         <FeaturesSection />
         <PopularGrounds />

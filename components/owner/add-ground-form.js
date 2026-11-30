@@ -344,8 +344,8 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   return (
     <>
-      <Card className="mx-auto w-full max-w-2xl gap-0 overflow-hidden rounded-xl border border-gray-200/80 bg-white p-0 py-0 shadow-md">
-        <CardHeader className="rounded-t-xl bg-navy px-4 py-3 text-white">
+      <Card className="mx-auto w-full max-w-2xl gap-0 overflow-hidden rounded-3xl border-0 bg-card p-0 py-0 shadow-soft">
+        <CardHeader className="rounded-t-3xl bg-navy px-5 py-4 text-white">
           <CardTitle className="text-lg font-semibold">
             {initialData ? "Edit Ground" : "Add New Ground"}
           </CardTitle>
