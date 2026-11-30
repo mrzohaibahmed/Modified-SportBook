@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { decodeTestToken, getTestFirebaseUser } from "../helpers/tokens";
+import { decodeTestToken, getTestFirebaseUser, getTestAdminBucket } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 
 vi.mock("@/lib/firebase-admin", () => ({
@@ -7,6 +7,7 @@ vi.mock("@/lib/firebase-admin", () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
     getUser: async (uid) => getTestFirebaseUser(uid),
   }),
+  getAdminBucket: () => getTestAdminBucket(),
 }));
 
 const { GET: overviewGET } = await import("@/app/api/admin/overview/route");

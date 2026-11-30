@@ -7,12 +7,24 @@ import { AuthProvider } from "../contexts/auth-context";
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Chatbot } from "@/components/chatbot/chatbot";
+import { getAppUrl } from "@/lib/app-url";
 
 export const metadata = {
-  title: "SportBook - Indoor Sports Booking System",
+  metadataBase: new URL(getAppUrl()),
+  title: {
+    default: "SportBook – Book indoor sports grounds in Lahore",
+    template: "%s | SportBook",
+  },
   description:
-    "Book indoor sports facilities online. Cricket, Football, Tennis, Badminton, and more.",
-  generator: "v0.app",
+    "Find and book indoor cricket, futsal, badminton, tennis and other sports grounds in Lahore. See live availability and pay online.",
+  applicationName: "SportBook",
+  icons: { icon: "/brand/logo.png", apple: "/brand/logo.png" },
+  openGraph: {
+    type: "website",
+    siteName: "SportBook",
+    title: "SportBook – Book indoor sports grounds in Lahore",
+    description: "Find and book indoor sports grounds in Lahore. See live availability and pay online.",
+  },
 };
 
 export default function RootLayout({ children }) {

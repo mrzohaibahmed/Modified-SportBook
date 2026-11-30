@@ -1,7 +1,7 @@
 // Regression tests for the unauthenticated / IDOR endpoints found in the
 // production-readiness audit.
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { decodeTestToken, getTestFirebaseUser } from "../helpers/tokens";
+import { decodeTestToken, getTestFirebaseUser, getTestAdminBucket } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 import { makeFakeStripe } from "../helpers/fake-stripe";
 
@@ -10,6 +10,7 @@ vi.mock("@/lib/firebase-admin", () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
     getUser: async (uid) => getTestFirebaseUser(uid),
   }),
+  getAdminBucket: () => getTestAdminBucket(),
 }));
 
 const { POST: LOGIN_LINK } = await import("@/app/api/stripe/connect/login-link/route");

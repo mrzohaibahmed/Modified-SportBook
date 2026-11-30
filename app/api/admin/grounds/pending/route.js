@@ -3,6 +3,7 @@ import Ground from "@/models/Ground";
 import User from "@/models/User";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
+import { withViewableUrls, GROUND_DOCUMENT_FIELDS } from "@/lib/private-files";
 
 export { dynamic };
 
@@ -11,7 +12,10 @@ export async function GET(request) {
     await requireAdmin(request);
     await connectToDatabase();
 
-    const grounds = await Ground.find({ isActive: false }).lean();
+    // Private verification documents become 15-minute signed URLs (admin only).
+    const grounds = await Promise.all(
+      (await Ground.find({ isActive: false }).lean()).map((g) => withViewableUrls(g, GROUND_DOCUMENT_FIELDS))
+    );
 
     if (grounds.length === 0) {
       return jsonNoStore({ grounds: [] }, { status: 200 });

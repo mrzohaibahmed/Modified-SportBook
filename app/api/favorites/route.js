@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Ground from "@/models/Ground";
@@ -54,6 +55,9 @@ export async function POST(request) {
     if (!groundId) {
       return NextResponse.json({ message: "Ground ID is required" }, { status: 400 });
     }
+    if (typeof groundId !== "string" || !mongoose.Types.ObjectId.isValid(groundId)) {
+      return NextResponse.json({ message: "Invalid ground ID" }, { status: 400 });
+    }
 
     // Verify ground exists
     const ground = await Ground.findById(groundId);
@@ -92,6 +96,9 @@ export async function DELETE(request) {
 
     if (!groundId) {
       return NextResponse.json({ message: "Ground ID is required" }, { status: 400 });
+    }
+    if (!mongoose.Types.ObjectId.isValid(groundId)) {
+      return NextResponse.json({ message: "Invalid ground ID" }, { status: 400 });
     }
 
     await User.findByIdAndUpdate(

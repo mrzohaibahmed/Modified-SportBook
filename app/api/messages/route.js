@@ -4,6 +4,7 @@ import { connectToDatabase } from "@/lib/mongodb"
 import Conversation from "@/models/Conversation"
 import Message from "@/models/Message"
 import { requireUser, AuthError } from "@/lib/auth/server-auth"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit"
 
 function serializeMessage(msg) {
   return {
@@ -81,6 +82,12 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const { uid: senderId } = await requireUser(request)
+    const limited = await checkRateLimit(request, "messages-send", {
+      limit: 30,
+      windowMs: 60 * 1000,
+      identifier: senderId,
+    })
+    if (!limited.allowed) return rateLimitResponse(limited.retryAfterSeconds)
     await connectToDatabase()
     const body = await request.json()
     const { conversationId, text } = body

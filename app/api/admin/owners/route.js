@@ -4,6 +4,7 @@ import Ground from "@/models/Ground";
 import Booking from "@/models/Booking";
 import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { requireAdmin, AuthError } from "@/lib/auth/server-auth";
+import { withViewableUrls, CNIC_IMAGE_FIELDS } from "@/lib/private-files";
 
 export { dynamic };
 
@@ -12,7 +13,10 @@ export async function GET(request) {
     await requireAdmin(request);
     await connectToDatabase();
 
-    const owners = await User.find({ role: "owner" }).lean();
+    // Private CNIC photos become 15-minute signed URLs (admin only).
+    const owners = await Promise.all(
+      (await User.find({ role: "owner" }).lean()).map((o) => withViewableUrls(o, CNIC_IMAGE_FIELDS))
+    );
     const uids = owners.map((o) => o.uid);
 
     const [groundAgg, bookingAgg] = await Promise.all([

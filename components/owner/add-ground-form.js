@@ -13,10 +13,18 @@ const MapSelectorModal = dynamic(
   { ssr: false }
 )
 import { MapPin, Upload, X, FileText } from "lucide-react"
-import { showWarning } from "@/lib/toast"
+import { showWarning, showError } from "@/lib/toast"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/auth-context"
+import { isPdfSource } from "@/lib/file-utils"
+import {
+  uploadGroundPhoto,
+  uploadGroundDocument,
+  MAX_GROUND_PHOTO_BYTES,
+  MAX_DOCUMENT_BYTES,
+} from "@/lib/storage-upload"
 
-const MAX_DOC_SIZE = 2 * 1024 * 1024 // 2 MB
+const MAX_GROUND_PHOTOS = 10
 
 const formFieldClass =
   "h-10 rounded-md border border-gray-200 bg-white px-3 text-sm text-navy shadow-sm transition-[border-color,box-shadow] duration-200 placeholder:text-gray-400 focus-visible:border-orange focus-visible:ring-2 focus-visible:ring-orange/25 focus-visible:outline-none"
@@ -118,6 +126,9 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [isAddressResolving, setIsAddressResolving] = useState(false)
+  const { user } = useAuth()
+  const [uploadingCount, setUploadingCount] = useState(0)
+  const [docPreviews, setDocPreviews] = useState({})
   const skipNextGeocodeRef = useRef(false)
   const fileInputRef = useRef(null)
   const businessCertInputRef = useRef(null)
@@ -125,6 +136,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   useEffect(() => {
     setFormData(buildFormDataFromInitial(initialData))
+    setDocPreviews({})
     if (initialData?.address) {
       skipNextGeocodeRef.current = true
     }
@@ -178,6 +190,11 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
   const handleSubmit = (e) => {
   e.preventDefault();
 
+  if (uploadingCount > 0) {
+    showWarning("Please wait for your files to finish uploading.")
+    return
+  }
+
   if (!formData.name || !formData.address || !formData.price || !formData.sportType) {
     showWarning("Please fill all required fields (Name, Address, Sport Type, Price per hour).")
     return;
@@ -217,51 +234,75 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 };
 
 
-  const handleImageUpload = (e) => {
-    const files = e.target.files
-    if (files) {
-      Array.from(files).forEach((file) => {
-        if (file.type.startsWith("image/")) {
-          const reader = new FileReader()
-          reader.onload = (event) => {
-            const imageDataUrl = event.target?.result
-            setFormData((prev) => ({
-              ...prev,
-              images: [...prev.images, imageDataUrl],
-            }))
-          }
-          reader.readAsDataURL(file)
-        }
-      })
+  // Runs an upload while keeping the submit button disabled until it ends.
+  const trackUpload = async (work, failureMessage) => {
+    if (!user?.uid) {
+      showError("Please sign in again before uploading files.")
+      return null
     }
+    setUploadingCount((n) => n + 1)
+    try {
+      return await work()
+    } catch (error) {
+      console.error(failureMessage, error)
+      showError(failureMessage)
+      return null
+    } finally {
+      setUploadingCount((n) => n - 1)
+    }
+  }
+
+  // Photos upload straight from the browser to Firebase Storage; only the
+  // resulting URL is sent to our API (large inline photos exceeded the
+  // server's request size limit).
+  const handleImageUpload = (e) => {
+    const files = Array.from(e.target.files || []).filter((file) => file.type.startsWith("image/"))
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
+    if (formData.images.length + files.length > MAX_GROUND_PHOTOS) {
+      showWarning(`You can add at most ${MAX_GROUND_PHOTOS} photos.`)
+      return
+    }
+    files.forEach(async (file) => {
+      if (file.size > MAX_GROUND_PHOTO_BYTES) {
+        showWarning(`${file.name} is larger than 5 MB.`)
+        return
+      }
+      const url = await trackUpload(
+        () => uploadGroundPhoto(file, user.uid),
+        `Couldn't upload ${file.name}. Please try again.`
+      )
+      if (url) {
+        setFormData((prev) => ({ ...prev, images: [...prev.images, url] }))
+      }
+    })
   }
 
   const handleImageAdd = () => {
     fileInputRef.current?.click()
   }
 
-  const readDocumentFile = (file, field) => {
+  // Verification documents go to PRIVATE storage: the form keeps only the
+  // storage path, plus a local preview of the file that was just picked.
+  const readDocumentFile = async (file, field) => {
     const isImage = file.type.startsWith("image/")
     const isPdf = file.type === "application/pdf"
     if (!isImage && !isPdf) {
       showWarning("Please upload an image or PDF file.")
       return
     }
-    if (file.size > MAX_DOC_SIZE) {
+    if (file.size > MAX_DOCUMENT_BYTES) {
       showWarning("Document must be smaller than 2 MB.")
       return
     }
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      setFormData((prev) => ({
-        ...prev,
-        [field]: event.target?.result || "",
-      }))
-    }
-    reader.readAsDataURL(file)
+    const path = await trackUpload(
+      () => uploadGroundDocument(file, user.uid),
+      "Couldn't upload the document. Please try again."
+    )
+    if (!path) return
+    setFormData((prev) => ({ ...prev, [field]: path }))
+    setDocPreviews((prev) => ({ ...prev, [field]: { url: URL.createObjectURL(file), isPdf } }))
   }
 
   const handleDocumentUpload = (e, field, inputRef) => {
@@ -272,12 +313,19 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
 
   const clearDocument = (field, inputRef) => {
     setFormData((prev) => ({ ...prev, [field]: "" }))
+    setDocPreviews((prev) => ({ ...prev, [field]: undefined }))
     if (inputRef.current) inputRef.current.value = ""
   }
 
-  const renderDocumentPreview = (dataUrl, label) => {
-    if (!dataUrl) return null
-    if (dataUrl.startsWith("data:application/pdf")) {
+  // Preview source: the file just picked (local object URL), otherwise the
+  // value from the server (a short-lived signed URL, or a legacy data URL).
+  const renderDocumentPreview = (field, label) => {
+    const value = formData[field]
+    if (!value) return null
+    const picked = docPreviews[field]
+    const dataUrl = picked?.url || value
+    const isPdf = picked ? picked.isPdf : isPdfSource(value)
+    if (isPdf) {
       return (
         <div className="flex items-center gap-2 rounded-lg border bg-muted-gray p-3 text-sm text-navy">
           <FileText size={20} className="text-orange shrink-0" />
@@ -440,7 +488,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 {formData.businessRegistrationCertificate ? (
                   <div className="relative mt-1">
                     {renderDocumentPreview(
-                      formData.businessRegistrationCertificate,
+                      "businessRegistrationCertificate",
                       "Business Registration Certificate"
                     )}
                     <button
@@ -477,7 +525,7 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                 />
                 {formData.utilityBillCopy ? (
                   <div className="relative mt-1">
-                    {renderDocumentPreview(formData.utilityBillCopy, "Utility Bill")}
+                    {renderDocumentPreview("utilityBillCopy", "Utility Bill")}
                     <button
                       type="button"
                       onClick={() => clearDocument("utilityBillCopy", utilityBillInputRef)}
@@ -511,7 +559,9 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
                         className="size-14 shrink-0 rounded object-cover"
                       />
                       <span className="flex-1 truncate text-sm text-gray-600">
-                        {image.startsWith("data:") ? `Image ${index + 1}` : image}
+                        {image.startsWith("data:") || image.startsWith("https://firebasestorage.googleapis.com/")
+                          ? `Image ${index + 1}`
+                          : image}
                       </span>
                       <Button
                         type="button"
@@ -552,8 +602,12 @@ export function AddGroundForm({ onAddGround, onCancel, initialData }) {
             </FormSection>
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="flex-1 bg-orange text-white hover:bg-orange/90">
-                {initialData ? "Update Ground" : "Add Ground"}
+              <Button
+                type="submit"
+                disabled={uploadingCount > 0}
+                className="flex-1 bg-orange text-white hover:bg-orange/90"
+              >
+                {uploadingCount > 0 ? "Uploading files…" : initialData ? "Update Ground" : "Add Ground"}
               </Button>
               <Button type="button" variant="outline" onClick={onCancel} className="flex-1 bg-transparent">
                 Cancel

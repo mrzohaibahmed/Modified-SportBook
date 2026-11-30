@@ -19,6 +19,7 @@ import { findSlotConflict } from "@/lib/booking/conflicts";
 import { supersedeOpenCheckouts } from "@/lib/booking/checkout-orders";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
 import { requireUser, AuthError } from "@/lib/auth/server-auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 // Stripe requires expires_at to be at least 30 minutes after creation; a
 // minute of margin absorbs clock skew between us and Stripe.
@@ -55,6 +56,12 @@ function conflictResponse(message) {
 export async function POST(request) {
   try {
     const { uid: playerId, email: tokenEmail } = await requireUser(request);
+    const limited = await checkRateLimit(request, "checkout-session", {
+      limit: 10,
+      windowMs: 10 * 60 * 1000,
+      identifier: playerId,
+    });
+    if (!limited.allowed) return rateLimitResponse(limited.retryAfterSeconds);
 
     const stripe = getStripe();
     if (!stripe) {

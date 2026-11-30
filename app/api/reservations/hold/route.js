@@ -14,6 +14,7 @@ import {
 import { normalizeRequestedSlots } from "@/lib/booking/slots";
 import { findSlotConflict } from "@/lib/booking/conflicts";
 import { requireUser, AuthError } from "@/lib/auth/server-auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const DEFAULT_TTL_SECONDS = 5 * 60; // 5 minutes
 const MAX_TTL_SECONDS = 15 * 60;
@@ -50,6 +51,15 @@ function parsePositiveInt(val) {
 export async function POST(request) {
   try {
     const { uid: playerId } = await requireUser(request);
+    // The booking page refreshes its hold about once a minute; this leaves
+    // plenty of room for normal use while stopping scripted slot-grabbing.
+    const limited = await checkRateLimit(request, "reservations-hold", {
+      limit: 30,
+      windowMs: 60 * 1000,
+      identifier: playerId,
+    });
+    if (!limited.allowed) return rateLimitResponse(limited.retryAfterSeconds);
+
     const body = await request.json().catch(() => ({}));
     const { groundId, date } = body;
     const reservationGroupId =

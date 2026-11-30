@@ -24,7 +24,7 @@ import { getOptionalToken } from "@/lib/auth/server-auth";
 
 export async function POST(req) {
   try {
-    const { allowed, retryAfterSeconds } = checkRateLimit(req, "chatbot", {
+    const { allowed, retryAfterSeconds } = await checkRateLimit(req, "chatbot", {
       limit: 30,
       windowMs: 60 * 1000, // 30 messages per minute per IP
     });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { finalizeCheckoutSession } from "@/lib/booking/finalize-checkout";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const STATUS_BY_CODE = {
   not_paid: 400,
@@ -24,6 +25,11 @@ const STATUS_BY_CODE = {
 // exactly one refund).
 export async function POST(request) {
   try {
+    // Each call hits the Stripe API; keep a scripted client from burning
+    // through our Stripe rate limit.
+    const limited = await checkRateLimit(request, "stripe-confirm", { limit: 30, windowMs: 60 * 1000 });
+    if (!limited.allowed) return rateLimitResponse(limited.retryAfterSeconds);
+
     const stripe = getStripe();
     if (!stripe) {
       return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });

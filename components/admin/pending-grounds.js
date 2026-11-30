@@ -15,6 +15,7 @@ import { adminFetchOptions } from "@/lib/api-no-store";
 import { authFetch } from "@/lib/api-client";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
+import { isPdfSource } from "@/lib/file-utils";
 
 function isDisplayableImage(src) {
   return (
@@ -34,7 +35,8 @@ function DocumentPreview({ dataUrl, label, onImageClick }) {
     );
   }
 
-  if (dataUrl.startsWith("data:application/pdf")) {
+  // Data URL (legacy) or a signed Storage URL ending in .pdf
+  if (isPdfSource(dataUrl)) {
     return (
       <a
         href={dataUrl}

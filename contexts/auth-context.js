@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { auth } from "@/lib/firebase";
 import {
   createUserWithEmailAndPassword,
@@ -14,12 +14,14 @@ import {
 } from "firebase/auth";
 import { showError, showSuccess } from "@/lib/toast";
 import { authFetch, getAuthToken } from "@/lib/api-client";
+import { uploadCnicImage, dataUrlToBlob } from "@/lib/storage-upload";
 
 const AuthContext = createContext(undefined);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const signupInProgressRef = useRef(false);
 
   // 📧 Send verification email
   const sendVerificationEmailSafely = async (firebaseUser) => {
@@ -112,6 +114,9 @@ export function AuthProvider({ children }) {
   // 🟢 SIGNUP
   const signup = async ({ email, password, name, role, cnic, cnicFrontImage, cnicBackImage }) => {
     setIsLoading(true);
+    // The new account is unverified; keep the session listener from signing
+    // it out until signup has finished uploading and creating the profile.
+    signupInProgressRef.current = true;
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -128,11 +133,17 @@ export function AuthProvider({ children }) {
       // until the first verified login, so verifying and logging in on
       // another device silently turned owners into players.
       try {
-        await createProfileForNewUser(firebaseUser, {
-          name,
-          role,
-          ...(role === "owner" ? { cnic, cnicFrontImage, cnicBackImage } : {}),
-        });
+        let ownerFields = {};
+        if (role === "owner") {
+          // CNIC photos go straight to private Firebase Storage; only their
+          // storage paths are saved in the profile.
+          const [frontPath, backPath] = await Promise.all([
+            uploadCnicImage(dataUrlToBlob(cnicFrontImage), firebaseUser.uid, "front"),
+            uploadCnicImage(dataUrlToBlob(cnicBackImage), firebaseUser.uid, "back"),
+          ]);
+          ownerFields = { cnic, cnicFrontImage: frontPath, cnicBackImage: backPath };
+        }
+        await createProfileForNewUser(firebaseUser, { name, role, ...ownerFields });
       } catch (profileError) {
         // 409 = an older profile with this email exists (e.g. the user
         // re-registered after their previous Firebase account was deleted).
@@ -179,6 +190,7 @@ export function AuthProvider({ children }) {
       if (error?.code) wrapped.code = error.code;
       throw wrapped;
     } finally {
+      signupInProgressRef.current = false;
       setIsLoading(false);
     }
   };
@@ -326,8 +338,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // ❗ Prevent unverified session
+        // ❗ Prevent unverified session (except while signup itself is
+        // still uploading documents for the brand-new account)
         if (!firebaseUser.emailVerified) {
+          if (signupInProgressRef.current) return;
           await signOut(auth);
           setUser(null);
           setIsLoading(false);

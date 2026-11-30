@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Cloud Storage for Firebase security rules for SportBook.
+// Deploy with:  firebase deploy --only storage
+//
+// Admins never read private files directly: the server checks their role in
+// MongoDB and hands out 15-minute signed URLs (lib/private-files.js).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Public ground photos: anyone can view; only the owner (with a
+    // verified email) can upload images under 5 MB.
+    match /grounds/{uid}/photos/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Private ground verification documents (business certificate, utility
+    // bill): images or PDFs under 2 MB, visible only to their owner.
+    match /grounds/{uid}/documents/{fileName} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.resource.size < 2 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+    }
+
+    // Private CNIC photos, uploaded during signup -- before the email is
+    // verified, so no email_verified requirement here.
+    match /owners/{uid}/cnic/{fileName} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Everything else is closed.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

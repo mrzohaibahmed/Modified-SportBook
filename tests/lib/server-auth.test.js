@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { decodeTestToken, TEST_USERS, getTestFirebaseUser } from "../helpers/tokens";
+import { decodeTestToken, TEST_USERS, getTestFirebaseUser, getTestAdminBucket } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 
 vi.mock("@/lib/firebase-admin", () => ({
@@ -7,6 +7,7 @@ vi.mock("@/lib/firebase-admin", () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
     getUser: async (uid) => getTestFirebaseUser(uid),
   }),
+  getAdminBucket: () => getTestAdminBucket(),
 }));
 
 // Imported after the mock so server-auth.js picks up the mocked admin SDK.

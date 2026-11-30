@@ -38,6 +38,15 @@ export async function getTestFirebaseUser(uid) {
   return { uid };
 }
 
+/** Stand-in for the Admin SDK storage bucket: signs any path predictably. */
+export function getTestAdminBucket() {
+  return {
+    file: (path) => ({
+      getSignedUrl: async () => [`https://signed.test/${path}?sig=1`],
+    }),
+  };
+}
+
 export function decodeTestToken(token) {
   if (token === "expired-token") {
     const err = new Error("Token expired");

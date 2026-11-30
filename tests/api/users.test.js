@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { decodeTestToken, getTestFirebaseUser } from "../helpers/tokens";
+import { decodeTestToken, getTestFirebaseUser, getTestAdminBucket } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 
 // "deleted-old-uid" is a Firebase account that no longer exists (see
@@ -9,6 +9,7 @@ vi.mock("@/lib/firebase-admin", () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
     getUser: async (uid) => getTestFirebaseUser(uid),
   }),
+  getAdminBucket: () => getTestAdminBucket(),
 }));
 
 const { POST } = await import("@/app/api/users/route");
@@ -69,7 +70,7 @@ describe("POST /api/users (account creation / role escalation)", () => {
   it("rejects oversized CNIC images", async () => {
     const res = await signup("token-unverified-1", {
       role: "owner",
-      cnicFrontImage: "x".repeat(2_300_000),
+      cnicFrontImage: `data:image/png;base64,${"x".repeat(2_300_000)}`,
     });
     expect(res.status).toBe(413);
   });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { finalizeCheckoutSession } from "@/lib/booking/finalize-checkout";
 import { releaseExpiredCheckout } from "@/lib/booking/checkout-orders";
+import { reportError, reportWarning } from "@/lib/monitoring";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -54,7 +55,7 @@ export async function POST(request) {
       const { released } = await releaseExpiredCheckout(event.data.object);
       return NextResponse.json({ received: true, released }, { status: 200 });
     } catch (error) {
-      console.error("❌ Error releasing expired checkout:", error);
+      reportError(error, { message: "Error releasing expired checkout" });
       return NextResponse.json({ message: "Webhook processing failed" }, { status: 500 });
     }
   }
@@ -74,7 +75,11 @@ export async function POST(request) {
       // Paid sessions that can't become a booking have already been
       // refunded by finalizeCheckoutSession (a failed refund throws and
       // lands in the 500 branch below, so Stripe retries it).
-      console.error(`❌ Webhook could not finalize checkout session ${session.id}: ${result.code} - ${result.message}`);
+      reportWarning("Paid checkout session did not become a booking", {
+        sessionId: session.id,
+        code: result.code,
+        refunded: !!result.refunded,
+      });
       return NextResponse.json({ received: true, code: result.code }, { status: 200 });
     }
 
@@ -82,7 +87,7 @@ export async function POST(request) {
   } catch (error) {
     // A transient failure (e.g. MongoDB temporarily unreachable) -- return a
     // non-2xx so Stripe retries delivery automatically over the next ~3 days.
-    console.error("❌ Error processing Stripe webhook:", error);
+    reportError(error, { message: "Error processing Stripe webhook (Stripe will retry)" });
     return NextResponse.json({ message: "Webhook processing failed" }, { status: 500 });
   }
 }

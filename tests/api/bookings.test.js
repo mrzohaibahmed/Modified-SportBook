@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import mongoose from "mongoose";
-import { decodeTestToken, getTestFirebaseUser } from "../helpers/tokens";
+import { decodeTestToken, getTestFirebaseUser, getTestAdminBucket } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 import { makeFakeStripe } from "../helpers/fake-stripe";
 
@@ -9,6 +9,7 @@ vi.mock("@/lib/firebase-admin", () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
     getUser: async (uid) => getTestFirebaseUser(uid),
   }),
+  getAdminBucket: () => getTestAdminBucket(),
 }));
 
 const { GET, PUT, DELETE } = await import("@/app/api/bookings/route");

@@ -7,6 +7,8 @@ import { dynamic, jsonNoStore } from "@/lib/api-no-store";
 import { getLocalDateString } from "@/lib/booking-datetime";
 import { requireOwner, requireOwnership, getOptionalUser, AuthError } from "@/lib/auth/server-auth";
 import { parseBody } from "@/lib/validate";
+import { isDataUrl, isOwnGroundDocumentPath } from "@/lib/file-utils";
+import { withViewableUrls, GROUND_DOCUMENT_FIELDS } from "@/lib/private-files";
 
 export { dynamic };
 
@@ -19,10 +21,39 @@ const createGroundSchema = z.object({
   pricePerHour: z.coerce.number().positive("Price per hour must be greater than 0"),
   numberOfCourts: z.coerce.number().int().positive().optional().default(1),
   sportType: z.string().trim().min(1, "Sport type is required"),
-  images: z.array(z.string()).optional().default([]),
+  images: z.array(z.string()).max(10, "At most 10 photos").optional().default([]),
   businessRegistrationCertificate: z.string().trim().min(1, "Business Registration Certificate is required."),
   utilityBillCopy: z.string().trim().min(1, "Utility bill copy is required."),
 });
+
+const MAX_IMAGES = 10;
+// Legacy grounds stored photos/documents inline as base64 data URLs.
+const MAX_LEGACY_INLINE_CHARS = 3_000_000;
+
+// Ground photos: Firebase Storage download URLs (uploaded from the browser),
+// app-relative placeholders, other https URLs, or legacy inline images.
+function isAcceptableImage(value) {
+  if (typeof value !== "string" || !value) return false;
+  if (isDataUrl(value)) return value.startsWith("data:image/") && value.length <= MAX_LEGACY_INLINE_CHARS;
+  if (value.startsWith("/")) return value.length <= 512;
+  return value.startsWith("https://") && value.length <= 2048;
+}
+
+// Verification documents: a private storage path in the OWNER's own folder
+// (see storage.rules), or a legacy inline image/PDF. Anything else -- e.g.
+// the short-lived signed URL the edit form received for display -- is not a
+// new upload and is ignored on update.
+function isAcceptableDocument(value, ownerId) {
+  if (typeof value !== "string" || !value) return false;
+  if (isOwnGroundDocumentPath(value, ownerId)) return true;
+  return (
+    isDataUrl(value) &&
+    (value.startsWith("data:image/") || value.startsWith("data:application/pdf")) &&
+    value.length <= MAX_LEGACY_INLINE_CHARS
+  );
+}
+
+const withDocUrls = (ground) => withViewableUrls(ground, GROUND_DOCUMENT_FIELDS);
 
 const LAHORE_LAT_MIN = 31.15;
 const LAHORE_LAT_MAX = 31.75;
@@ -77,7 +108,7 @@ export async function GET(request) {
       if (!ground || (!ground.isActive && !canSeePrivate)) {
         return jsonNoStore({ message: "Ground not found" }, { status: 404 });
       }
-      return jsonNoStore(canSeePrivate ? ground : withoutPrivateDocs(ground), { status: 200 });
+      return jsonNoStore(canSeePrivate ? await withDocUrls(ground) : withoutPrivateDocs(ground), { status: 200 });
     }
 
     if (ownerId) {
@@ -87,7 +118,7 @@ export async function GET(request) {
       // the "edit ground" form -- trimming it there would silently drop an
       // owner's other photos on their next save.
       const grounds = canSeePrivate
-        ? await Ground.find({ ownerId }).lean()
+        ? await Promise.all((await Ground.find({ ownerId }).lean()).map(withDocUrls))
         : await Ground.find({ ownerId, isActive: true }, PRIVATE_DOC_PROJECTION).lean();
       return jsonNoStore(grounds, { status: 200 });
     }
@@ -139,6 +170,18 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    if (!images.every(isAcceptableImage)) {
+      return jsonNoStore({ message: "One of the photos is invalid. Please upload it again." }, { status: 400 });
+    }
+    if (
+      !isAcceptableDocument(businessRegistrationCertificate, ownerId) ||
+      !isAcceptableDocument(utilityBillCopy, ownerId)
+    ) {
+      return jsonNoStore(
+        { message: "Please upload the verification documents again." },
+        { status: 400 }
+      );
+    }
 
     const newGround = await Ground.create({
       ownerId,
@@ -158,7 +201,7 @@ export async function POST(request) {
     });
 
     return jsonNoStore(
-      { message: "Ground added successfully", ground: newGround },
+      { message: "Ground added successfully", ground: await withDocUrls(newGround) },
       { status: 201 }
     );
   } catch (error) {
@@ -190,6 +233,9 @@ export async function PUT(request) {
         { status: 400 }
       );
     }
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      return jsonNoStore({ message: "Invalid ground ID" }, { status: 400 });
+    }
 
     const existing = await Ground.findById(id);
     if (!existing) {
@@ -220,12 +266,14 @@ export async function PUT(request) {
       patch.numberOfCourts = Math.floor(nCourts);
     }
     assignIfValid("sportType", rest.sportType, (v) => typeof v === "string" && v.trim().length > 0);
-    if (Array.isArray(rest.images)) patch.images = rest.images;
-    if (typeof rest.businessRegistrationCertificate === "string" && rest.businessRegistrationCertificate) {
-      patch.businessRegistrationCertificate = rest.businessRegistrationCertificate;
+    if (Array.isArray(rest.images)) {
+      if (rest.images.length > MAX_IMAGES || !rest.images.every(isAcceptableImage)) {
+        return jsonNoStore({ message: "One of the photos is invalid. Please upload it again." }, { status: 400 });
+      }
+      patch.images = rest.images;
     }
-    if (typeof rest.utilityBillCopy === "string" && rest.utilityBillCopy) {
-      patch.utilityBillCopy = rest.utilityBillCopy;
+    for (const field of GROUND_DOCUMENT_FIELDS) {
+      if (isAcceptableDocument(rest[field], existing.ownerId)) patch[field] = rest[field];
     }
     // Approval (isActive) is an admin decision. Owners sending isActive is
     // ignored -- otherwise an owner could publish an unverified ground
@@ -244,7 +292,7 @@ export async function PUT(request) {
 
     if (Object.keys(patch).length === 0) {
       return jsonNoStore(
-        { message: "No valid fields to update", ground: existing },
+        { message: "No valid fields to update", ground: await withDocUrls(existing) },
         { status: 200 }
       );
     }
@@ -256,7 +304,7 @@ export async function PUT(request) {
     );
 
     return jsonNoStore(
-      { message: "Ground updated successfully", ground: updatedGround },
+      { message: "Ground updated successfully", ground: await withDocUrls(updatedGround) },
       { status: 200 }
     );
   } catch (error) {

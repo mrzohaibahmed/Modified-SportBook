@@ -5,6 +5,7 @@ import Stripe from "stripe";
 import { getAdminAuth } from "@/lib/firebase-admin";
 import { authenticateRequest, requireAdmin, AuthError } from "@/lib/auth/server-auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { isDataUrl, isOwnCnicPath } from "@/lib/file-utils";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -57,7 +58,7 @@ async function firebaseAccountIsGone(uid) {
 // waiting in one browser's localStorage until first login.
 export async function POST(req) {
   try {
-    const { allowed, retryAfterSeconds } = checkRateLimit(req, "users-create", {
+    const { allowed, retryAfterSeconds } = await checkRateLimit(req, "users-create", {
       limit: 10,
       windowMs: 60 * 60 * 1000, // 10 account syncs/creations per hour per IP
     });
@@ -78,8 +79,19 @@ export async function POST(req) {
     const cnicFrontImage = typeof body.cnicFrontImage === "string" ? body.cnicFrontImage : "";
     const cnicBackImage = typeof body.cnicBackImage === "string" ? body.cnicBackImage : "";
 
-    if (cnicFrontImage.length > MAX_CNIC_IMAGE_CHARS || cnicBackImage.length > MAX_CNIC_IMAGE_CHARS) {
-      return json({ message: "CNIC images must be smaller than 1.5 MB each." }, 413);
+    // CNIC photos are private Firebase Storage paths under the caller's own
+    // folder. (Older clients sent inline base64 images; still accepted,
+    // size-capped.) Anything else -- e.g. a path in someone else's folder --
+    // is rejected.
+    for (const value of [cnicFrontImage, cnicBackImage]) {
+      if (!value) continue;
+      if (isDataUrl(value)) {
+        if (value.length > MAX_CNIC_IMAGE_CHARS) {
+          return json({ message: "CNIC images must be smaller than 1.5 MB each." }, 413);
+        }
+      } else if (!isOwnCnicPath(value, uid)) {
+        return json({ message: "Invalid CNIC image upload." }, 400);
+      }
     }
 
     const email = normalizeEmail(decoded.email);

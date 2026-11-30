@@ -10,6 +10,8 @@ import { requireUser, requireAdmin, AuthError } from "@/lib/auth/server-auth";
 import { refundPaymentIntent } from "@/lib/booking/refunds";
 import { zonedDateTimeToDate, formatYMDForDisplay } from "@/lib/booking-datetime";
 import { formatPKR } from "@/lib/currency";
+import { runInBackground } from "@/lib/background";
+import { reportError } from "@/lib/monitoring";
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2;
 const CANCELLABLE_STATUSES = ["confirmed", "pending"];
@@ -125,6 +127,11 @@ export async function PUT(request) {
     const body = await request.json();
     const { id, status } = body;
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
+    // Must be a plain id string: a JSON object like {"$ne": null} would
+    // otherwise be treated as a query operator.
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ message: "Invalid booking ID" }, { status: 400 });
+    }
 
     const existingBooking = await Booking.findById(id).lean();
     if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });
@@ -189,7 +196,7 @@ export async function PUT(request) {
           metadata: { bookingId: String(existingBooking._id), cancelledBy: uid },
         });
       } catch (refundError) {
-        console.error(`❌ Refund failed for booking ${existingBooking._id}:`, refundError);
+        reportError(refundError, { message: "Refund failed while cancelling a booking", bookingId: String(existingBooking._id) });
         return NextResponse.json(
           {
             message:
@@ -264,12 +271,12 @@ export async function PUT(request) {
           ...(refundLine ? [refundLine, ""] : []),
           "If you did not request this, please contact support.",
         ].join("\n");
-        sendBookingCancellationEmail({
+        runInBackground(() => sendBookingCancellationEmail({
           to: playerTo,
           subject: "Your SportsBook Booking Was Cancelled",
           text,
           html,
-        });
+        }), "player cancellation email");
       }
 
       const ownerTo = owner?.email;
@@ -301,12 +308,12 @@ export async function PUT(request) {
           "You can review your updated schedule from the owner dashboard.",
         ].join("\n");
 
-        sendBookingCancellationEmail({
+        runInBackground(() => sendBookingCancellationEmail({
           to: ownerTo,
           subject: `Booking cancelled: ${updated.groundName} — ${bookingDate}`,
           text: ownerText,
           html: ownerHtml,
-        });
+        }), "owner cancellation email");
       }
     }
 
@@ -343,6 +350,9 @@ export async function DELETE(request) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ message: "Booking ID is required" }, { status: 400 });
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ message: "Invalid booking ID" }, { status: 400 });
+    }
 
     const existingBooking = await Booking.findById(id).lean();
     if (!existingBooking) return NextResponse.json({ message: "Booking not found" }, { status: 404 });

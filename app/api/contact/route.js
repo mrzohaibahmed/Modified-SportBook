@@ -13,7 +13,7 @@ const contactSchema = z.object({
 
 export async function POST(request) {
   try {
-    const { allowed, retryAfterSeconds } = checkRateLimit(request, "contact", {
+    const { allowed, retryAfterSeconds } = await checkRateLimit(request, "contact", {
       limit: 5,
       windowMs: 10 * 60 * 1000, // 5 messages per 10 minutes per IP
     });
