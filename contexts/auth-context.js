@@ -10,6 +10,7 @@ import {
   updateProfile,
   sendPasswordResetEmail,
   sendEmailVerification,
+  deleteUser,
 } from "firebase/auth";
 import { showError, showSuccess } from "@/lib/toast";
 import { authFetch, getAuthToken } from "@/lib/api-client";
@@ -67,6 +68,36 @@ export function AuthProvider({ children }) {
     return res.json();
   };
 
+  // Creates the MongoDB profile for a just-created (not yet verified)
+  // Firebase user. Uses the new user's own token directly rather than
+  // authFetch(): onAuthStateChanged signs unverified users out as soon as
+  // they appear, so auth.currentUser may already be null here.
+  const createProfileForNewUser = async (firebaseUser, profile) => {
+    const token = await firebaseUser.getIdToken();
+    const res = await fetch("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(profile),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const error = new Error(errBody?.message || "Failed to create your account. Please try again.");
+      error.status = res.status;
+      throw error;
+    }
+    return res.json();
+  };
+
+  const clearLegacyPendingSignup = () => {
+    [
+      "pending_user_role",
+      "pending_user_name",
+      "pending_user_cnic",
+      "pending_user_cnic_front",
+      "pending_user_cnic_back",
+    ].forEach((key) => localStorage.removeItem(key));
+  };
+
   // ✅ Fetch user from MongoDB
   const fetchUserFromMongo = async (uid) => {
     try {
@@ -92,6 +123,33 @@ export function AuthProvider({ children }) {
 
       const firebaseUser = userCredential.user;
 
+      // Create the MongoDB profile (role, owner CNIC documents) right away,
+      // server-side. Previously this waited in this browser's localStorage
+      // until the first verified login, so verifying and logging in on
+      // another device silently turned owners into players.
+      try {
+        await createProfileForNewUser(firebaseUser, {
+          name,
+          role,
+          ...(role === "owner" ? { cnic, cnicFrontImage, cnicBackImage } : {}),
+        });
+      } catch (profileError) {
+        // 409 = an older profile with this email exists (e.g. the user
+        // re-registered after their previous Firebase account was deleted).
+        // The server only re-links it once the email is verified, which the
+        // first verified login does automatically -- so keep this account.
+        if (profileError.status !== 409) {
+          // Otherwise don't leave a Firebase account without a profile
+          // behind -- remove it so the user can simply sign up again.
+          try {
+            await deleteUser(firebaseUser);
+          } catch {
+            // ignore; the login flow can still create the profile later
+          }
+          throw profileError;
+        }
+      }
+
       // Send verification email
       const sent = await sendVerificationEmailSafely(firebaseUser);
       if (!sent) {
@@ -99,18 +157,7 @@ export function AuthProvider({ children }) {
         throw new Error("Failed to send verification email. Please try again.");
       }
 
-      // Save pending data locally until verified login
-      localStorage.setItem("pending_user_role", role);
-      localStorage.setItem("pending_user_name", name);
-      if (role === "owner") {
-        localStorage.setItem("pending_user_cnic", cnic || "");
-        localStorage.setItem("pending_user_cnic_front", cnicFrontImage || "");
-        localStorage.setItem("pending_user_cnic_back", cnicBackImage || "");
-      } else {
-        localStorage.removeItem("pending_user_cnic");
-        localStorage.removeItem("pending_user_cnic_front");
-        localStorage.removeItem("pending_user_cnic_back");
-      }
+      clearLegacyPendingSignup();
 
       // Force logout until verification
       await signOut(auth);
@@ -159,10 +206,17 @@ export function AuthProvider({ children }) {
         throw new Error(message);
       }
 
+      // The server only accepts tokens whose email is verified. A token
+      // minted before the user clicked the verification link still says
+      // "unverified", so force a fresh one.
+      await firebaseUser.getIdToken(true);
+
       // Fetch from MongoDB
       let userFromDb = await fetchUserFromMongo(firebaseUser.uid);
 
-      // First verified login → create Mongo record
+      // Profiles are created at signup. This fallback only covers accounts
+      // that signed up before that change (their role may still be waiting
+      // in this browser's localStorage).
       if (!userFromDb) {
         const pendingRole =
           localStorage.getItem("pending_user_role") || "player";
@@ -184,12 +238,7 @@ export function AuthProvider({ children }) {
         }
 
         userFromDb = await saveUserToMongo(userPayload);
-
-        localStorage.removeItem("pending_user_role");
-        localStorage.removeItem("pending_user_name");
-        localStorage.removeItem("pending_user_cnic");
-        localStorage.removeItem("pending_user_cnic_front");
-        localStorage.removeItem("pending_user_cnic_back");
+        clearLegacyPendingSignup();
       }
 
       const loggedInUser = {

@@ -14,16 +14,20 @@ import { RevenueAnalytics } from "@/components/admin/revenue-analytics";
 import { BookingDetails } from "@/components/admin/booking-details";
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  // Wait for the session to be restored before deciding: on a page refresh
+  // `user` is briefly null while Firebase reloads it, which used to bounce
+  // admins to /login every time.
   useEffect(() => {
+    if (isLoading) return;
     if (!user || user.role !== "admin") {
       router.push("/login");
     }
-  }, [user, router]);
+  }, [user, isLoading, router]);
 
   useEffect(() => {
     if (!mobileNavOpen) return;

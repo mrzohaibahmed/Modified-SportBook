@@ -2,6 +2,7 @@
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Stripe from "stripe";
+import { getAdminAuth } from "@/lib/firebase-admin";
 import { authenticateRequest, requireAdmin, AuthError } from "@/lib/auth/server-auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -13,6 +14,18 @@ const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
 // admin-only action (not implemented yet).
 const VALID_ROLES = ["player", "owner"];
 
+// The signup form caps each CNIC photo at 1.5 MB; base64 adds ~37%.
+const MAX_CNIC_IMAGE_CHARS = 2_200_000;
+const MAX_NAME_CHARS = 100;
+const MAX_CNIC_CHARS = 20;
+
+function json(body, status) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 function normalizeEmail(email) {
   if (typeof email !== "string") return "";
   return email.trim().toLowerCase();
@@ -22,6 +35,26 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function text(value, max) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** True when `uid` no longer exists in Firebase Auth (account was deleted). */
+async function firebaseAccountIsGone(uid) {
+  try {
+    await getAdminAuth().getUser(uid);
+    return false;
+  } catch (error) {
+    if (error?.code === "auth/user-not-found") return true;
+    throw error;
+  }
+}
+
+// POST /api/users
+// Creates (or returns) the MongoDB profile for the signed-in Firebase user.
+// Called at signup -- before the email is verified -- so the role and owner
+// verification documents are stored server-side immediately instead of
+// waiting in one browser's localStorage until first login.
 export async function POST(req) {
   try {
     const { allowed, retryAfterSeconds } = checkRateLimit(req, "users-create", {
@@ -33,29 +66,32 @@ export async function POST(req) {
     // Identity comes from the verified Firebase token, never the request
     // body -- this is what closes both the role-escalation and the
     // uid-reassignment/account-hijack issues this route used to have.
-    const decoded = await authenticateRequest(req);
+    // Creation is the one action allowed before email verification.
+    const decoded = await authenticateRequest(req, { requireVerifiedEmail: false });
     const uid = decoded.uid;
+    const emailVerified = decoded.email_verified === true;
 
-    const body = await req.json();
-    let { name, role, cnic, cnicFrontImage, cnicBackImage } = body;
+    const body = await req.json().catch(() => ({}));
+    const role = VALID_ROLES.includes(body.role) ? body.role : "player";
+    const name = text(body.name, MAX_NAME_CHARS);
+    const cnic = text(body.cnic, MAX_CNIC_CHARS);
+    const cnicFrontImage = typeof body.cnicFrontImage === "string" ? body.cnicFrontImage : "";
+    const cnicBackImage = typeof body.cnicBackImage === "string" ? body.cnicBackImage : "";
+
+    if (cnicFrontImage.length > MAX_CNIC_IMAGE_CHARS || cnicBackImage.length > MAX_CNIC_IMAGE_CHARS) {
+      return json({ message: "CNIC images must be smaller than 1.5 MB each." }, 413);
+    }
 
     const email = normalizeEmail(decoded.email);
     if (!email) {
-      return new Response(JSON.stringify({ message: "email is required" }), { status: 400 });
+      return json({ message: "email is required" }, 400);
     }
-    if (!VALID_ROLES.includes(role)) {
-      role = "player";
-    }
-    if (typeof name !== "string") name = "";
-    if (typeof cnic !== "string") cnic = "";
-    if (typeof cnicFrontImage !== "string") cnicFrontImage = "";
-    if (typeof cnicBackImage !== "string") cnicBackImage = "";
 
     await connectToDatabase();
 
     let user = await User.findOne({ uid });
     if (user) {
-      return new Response(JSON.stringify(user), { status: 200 });
+      return json(user, 200);
     }
 
     user = await User.findOne({ email });
@@ -66,14 +102,25 @@ export async function POST(req) {
     }
 
     if (user) {
-      if (user.uid !== uid) {
-        user = await User.findOneAndUpdate(
-          { _id: user._id },
-          { $set: { uid, email, name: name || user.name || "" } },
-          { new: true, runValidators: true }
+      // A profile with this email already belongs to a different Firebase
+      // account. Re-linking it is only legitimate when the caller has
+      // proven they own the inbox AND the old Firebase account was deleted
+      // (e.g. the user re-registered). Otherwise anyone who created an
+      // unverified Firebase account with someone else's email could take
+      // over that person's profile -- including an admin's.
+      const mayRelink = emailVerified && (await firebaseAccountIsGone(user.uid));
+      if (!mayRelink) {
+        return json(
+          { message: "An account with this email already exists. Try logging in or resetting your password." },
+          409
         );
       }
-      return new Response(JSON.stringify(user), { status: 200 });
+      user = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $set: { uid, email, name: name || user.name || "" } },
+        { new: true, runValidators: true }
+      );
+      return json(user, 200);
     }
 
     let stripeAccountId = null;
@@ -105,18 +152,28 @@ export async function POST(req) {
       userData.cnicFrontImage = cnicFrontImage;
       userData.cnicBackImage = cnicBackImage;
     }
-    user = await User.create(userData);
-    return new Response(JSON.stringify(user), { status: 201 });
+
+    try {
+      user = await User.create(userData);
+    } catch (createError) {
+      // Two concurrent signup calls for the same uid: return the winner.
+      if (createError?.code === 11000) {
+        const existing = await User.findOne({ uid });
+        if (existing) return json(existing, 200);
+      }
+      throw createError;
+    }
+    return json(user, 201);
   } catch (error) {
     if (error instanceof AuthError) {
-      return new Response(JSON.stringify({ message: error.message }), { status: error.status });
+      return json({ message: error.message }, error.status);
     }
     console.error("POST /api/users error:", error);
     const message =
       error?.code === 11000
         ? "An account with this email already exists. Try logging in or use a different email."
         : "Failed to save user";
-    return new Response(JSON.stringify({ message }), { status: 500 });
+    return json({ message }, 500);
   }
 }
 
@@ -127,12 +184,12 @@ export async function GET(req) {
     await requireAdmin(req);
     await connectToDatabase();
     const users = await User.find().limit(50).lean();
-    return new Response(JSON.stringify(users), { status: 200 });
+    return json(users, 200);
   } catch (error) {
     if (error instanceof AuthError) {
-      return new Response(JSON.stringify({ message: error.message }), { status: error.status });
+      return json({ message: error.message }, error.status);
     }
     console.error("GET /api/users error:", error);
-    return new Response(JSON.stringify({ message: "Failed to load users" }), { status: 500 });
+    return json({ message: "Failed to load users" }, 500);
   }
 }

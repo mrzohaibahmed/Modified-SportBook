@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { decodeTestToken, TEST_USERS } from "../helpers/tokens";
+import { decodeTestToken, TEST_USERS, getTestFirebaseUser } from "../helpers/tokens";
 import { makeRequest, authHeader } from "../helpers/request";
 
 vi.mock("@/lib/firebase-admin", () => ({
   getAdminAuth: () => ({
     verifyIdToken: async (token) => decodeTestToken(token),
+    getUser: async (uid) => getTestFirebaseUser(uid),
   }),
 }));
 

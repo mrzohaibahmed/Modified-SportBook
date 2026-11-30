@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:unique-uid": "node --env-file=.env.local scripts/ensure-user-uid-unique.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

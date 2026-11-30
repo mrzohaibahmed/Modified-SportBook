@@ -3,7 +3,9 @@ import mongoose from "mongoose";
 
 const UserSchema = new mongoose.Schema(
   {
-    uid: { type: String, required: true, index: true }, // Firebase UID
+    // Firebase UID -- unique: every route resolves "who is calling" by uid,
+    // so two documents sharing one would make identity ambiguous.
+    uid: { type: String, required: true, unique: true },
     name: { type: String },
     email: { type: String, required: true, unique: true },
     role: { type: String, enum: ["player", "owner", "admin"], default: "player" },
