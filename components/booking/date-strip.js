@@ -47,12 +47,11 @@ export function DateStrip({ todayStr, maxDateStr, selectedDate, onSelect, disabl
         ref={scrollerRef}
         role="radiogroup"
         aria-label="Choose a date"
-        className="no-scrollbar relative -mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-1"
+        className="no-scrollbar relative -mx-1 flex snap-x items-start gap-2 overflow-x-auto px-1 py-1"
       >
         {dates.map((ymd, i) => {
           const p = partsFor(ymd)
           const selected = ymd === selectedDate
-          const label = i === 0 ? "Today" : i === 1 ? "Tmrw" : p.weekday
           return (
             <button
               key={ymd}
@@ -64,25 +63,21 @@ export function DateStrip({ todayStr, maxDateStr, selectedDate, onSelect, disabl
               disabled={disabled}
               onClick={() => onSelect(ymd)}
               className={cn(
-                "flex h-[4.5rem] w-14 shrink-0 snap-start flex-col items-center justify-center rounded-2xl text-center transition-all disabled:opacity-60",
+                "grid w-[54px] shrink-0 snap-start justify-items-center gap-0.5 rounded-2xl py-2 transition-colors disabled:opacity-60",
                 selected
-                  ? "bg-orange text-navy shadow-sm"
-                  : "bg-secondary text-foreground hover:bg-secondary/70"
+                  ? "bg-navy text-white dark:bg-white dark:text-navy"
+                  : "bg-card text-foreground shadow-[inset_0_0_0_0.5px_var(--border)] hover:bg-card/70"
               )}
             >
-              <span className={cn("text-[11px] font-medium", selected ? "text-navy" : "text-muted-foreground")}>
-                {label}
+              <span className={cn("text-xs font-medium", selected ? "opacity-75" : "text-muted-foreground")}>
+                {i === 0 ? "Today" : p.weekday}
               </span>
-              <span className="text-lg font-bold leading-tight">{p.day}</span>
-              <span className={cn("text-[10px] font-medium uppercase", selected ? "text-navy" : "text-muted-foreground")}>
-                {p.month}
-              </span>
+              <span className="text-xl font-bold leading-tight">{p.day}</span>
             </button>
           )
         })}
       </div>
-      <div className="pointer-events-none absolute inset-y-0 -right-1 hidden w-10 bg-gradient-to-l from-card to-transparent sm:block" />
-      <div className="mt-2 hidden justify-end gap-1 sm:flex">
+            <div className="mt-2 hidden justify-end gap-1 sm:flex">
         <button
           type="button"
           onClick={() => scrollBy(-1)}

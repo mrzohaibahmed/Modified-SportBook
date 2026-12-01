@@ -168,7 +168,7 @@ export default function PaymentSuccessPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
-      <main id="main" className="flex-1 bg-background pb-16 pt-10 sm:pt-16">
+      <main id="main" className="flex-1 bg-background pb-10 pt-2 md:pb-16 md:pt-12">
         <div className="container">
           <BookingConfirmation
             bookingId={booking._id}

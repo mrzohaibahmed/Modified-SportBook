@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { addDaysToYMD, getDayOfWeekForYMD, getLocalDateString, formatYMDForDisplay } from "@/lib/booking-datetime"
-import { formatPKR } from "@/lib/currency"
+import { formatPrice } from "@/lib/price-format"
 
 /**
  * This week's (Mon–Sun, Lahore time) booked hours, from the owner's
@@ -36,7 +36,8 @@ export function useWeeklyBookingStats(bookings) {
     })
     const totalHours = days.reduce((s, d) => s + d.hours, 0)
     const totalRevenue = days.reduce((s, d) => s + d.revenue, 0)
-    return { days, totalHours, totalRevenue }
+    const peak = totalHours > 0 ? days.reduce((best, d) => (d.hours > best.hours ? d : best), days[0]) : null
+    return { days, totalHours, totalRevenue, peak }
   }, [bookings])
 }
 
@@ -47,7 +48,7 @@ function ChartTooltip({ active, payload }) {
     <div className="rounded-xl bg-popover px-3 py-2 text-xs shadow-lift ring-1 ring-border">
       <p className="font-semibold text-foreground">{d.full}</p>
       <p className="mt-0.5 text-muted-foreground">
-        {d.hours} {d.hours === 1 ? "hour" : "hours"} booked · {formatPKR(d.revenue)}
+        {d.hours} {d.hours === 1 ? "hour" : "hours"} booked · {formatPrice(d.revenue)}
       </p>
     </div>
   )
@@ -70,24 +71,28 @@ function DayTick({ x, y, payload, days }) {
 }
 
 export function WeeklyBookingsChart({ bookings, isLoading = false }) {
-  const { days, totalHours, totalRevenue } = useWeeklyBookingStats(bookings)
+  const { days, totalHours, totalRevenue, peak } = useWeeklyBookingStats(bookings)
 
   return (
-    <section aria-labelledby="weekly-chart-title" className="rounded-3xl bg-card p-5 shadow-soft sm:p-6">
+    <section aria-labelledby="weekly-chart-title" className="rounded-[20px] bg-card p-4 shadow-soft sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="weekly-chart-title" className="text-lg font-semibold text-foreground">
-            Hours booked this week
+          <h2 id="weekly-chart-title" className="text-[17px] font-semibold text-foreground">
+            Bookings this week
           </h2>
-          <p className="text-sm text-muted-foreground">Monday to Sunday, all grounds</p>
+          <p className="text-[13px] text-muted-foreground">Hours booked, Monday to Sunday</p>
         </div>
         <div className="ml-auto text-right">
-          <p className="text-3xl font-bold tracking-tight text-foreground">{isLoading ? "—" : totalHours}</p>
-          <p className="text-xs text-muted-foreground">{isLoading ? " " : `${formatPKR(totalRevenue)} this week`}</p>
+          <p className="text-2xl font-bold tracking-tight text-foreground">
+            {isLoading ? "—" : `${totalHours} ${totalHours === 1 ? "hr" : "hrs"}`}
+          </p>
+          <p className="text-[13px] text-muted-foreground">
+            {isLoading ? " " : peak ? `Peak ${peak.label} · ${formatPrice(totalRevenue)}` : formatPrice(totalRevenue)}
+          </p>
         </div>
       </div>
 
-      <div className="mt-6 h-56 sm:h-64" aria-hidden="true">
+      <div className="mt-5 h-48 sm:h-56" aria-hidden="true">
         {isLoading ? (
           <div className="flex h-full items-end gap-3 px-2 pb-6">
             {[40, 65, 30, 80, 55, 70, 45].map((h, i) => (
@@ -114,7 +119,7 @@ export function WeeklyBookingsChart({ bookings, isLoading = false }) {
                 tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
               />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: "var(--secondary)", radius: 8 }} />
-              <Bar dataKey="hours" fill="var(--chart-bar)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+              <Bar dataKey="hours" fill="var(--chart-bar)" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -134,7 +139,7 @@ export function WeeklyBookingsChart({ bookings, isLoading = false }) {
             <tr key={d.ymd}>
               <th scope="row">{d.full}</th>
               <td>{d.hours}</td>
-              <td>{formatPKR(d.revenue)}</td>
+              <td>{formatPrice(d.revenue)}</td>
             </tr>
           ))}
         </tbody>

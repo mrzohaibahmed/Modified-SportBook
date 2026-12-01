@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { formatPKR } from "@/lib/currency"
+import { formatPrice as formatPKR } from "@/lib/price-format"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { GroundListingCard, GroundListingCardSkeleton } from "@/components/ground/ground-listing-card"
 
@@ -123,7 +123,7 @@ export function PopularGrounds() {
   }
 
   return (
-    <section className="bg-surface py-20 sm:py-28" aria-labelledby="popular-heading">
+    <section className="bg-card py-20 sm:py-28" aria-labelledby="popular-heading">
       <div className="container">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>

@@ -5,21 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "../../contexts/auth-context"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
-import { StatValue } from "@/components/ui/stat-value"
-import { CalendarCheck, CalendarDays, Heart, Wallet } from "lucide-react"
+import { PageTitle } from "@/components/layout/page-title"
+import { friendlyDate, getBookingSlots, timeSpan } from "@/components/dashboard/player-booking-card"
+import { formatPrice } from "@/lib/price-format"
 import { FavoritesSection } from "@/components/player/favorites-section"
 import { MyBookings } from "@/components/player/my-bookings"
 import { ReviewModal } from "@/components/player/review-modal"
-import { EditProfileModal } from "@/components/profile/edit-profile-modal"
-import { formatDashboardDisplayName } from "@/lib/display-name"
 import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-window"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
 import { fetchBrowsePrices } from "@/lib/pricing-client"
 import { Button } from "@/components/ui/button"
-import { formatPKR } from "@/lib/currency"
 import { authFetch } from "@/lib/api-client"
 
 export default function PlayerDashboard() {
@@ -28,23 +25,21 @@ export default function PlayerDashboard() {
   const searchParams = useSearchParams()
   const [grounds, setGrounds] = useState([])
   const [bookings, setBookings] = useState([])
-  const [activeTab, setActiveTab] = useState(
-    searchParams.get("tab") === "favorites" ? "favorites" : "bookings"
-  )
+  const [segment, setSegment] = useState("upcoming")
   const [groundsLoading, setGroundsLoading] = useState(true)
   const [bookingsLoading, setBookingsLoading] = useState(true)
   const [reviewModal, setReviewModal] = useState(null)
-  const [showEditProfile, setShowEditProfile] = useState(false)
   const [cancelDialog, setCancelDialog] = useState({ open: false, bookingId: null })
   const [messengerOpen, setMessengerOpen] = useState(false)
   const [messengerBookingId, setMessengerBookingId] = useState(null)
   const [chatUnread, setChatUnread] = useState(0)
 
-  // Keep the tab in sync with ?tab= (used by the mobile tab bar)
+  // ?tab=favorites (older links) scrolls to the favourites row.
+  const wantsFavourites = searchParams.get("tab") === "favorites"
   useEffect(() => {
-    const tab = searchParams.get("tab")
-    if (tab === "bookings" || tab === "favorites") setActiveTab(tab)
-  }, [searchParams])
+    if (!wantsFavourites || groundsLoading) return
+    document.getElementById("favourites")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [wantsFavourites, groundsLoading])
 
   // Load real grounds and mark favorites from MongoDB
   useEffect(() => {
@@ -323,10 +318,6 @@ export default function PlayerDashboard() {
     }
   }
 
-  const handleUpdateProfile = (updatedUser) => {
-    showSuccess("Profile updated successfully")
-  }
-
   const handleMessageOwner = (booking) => {
     setMessengerBookingId(booking.id)
     setMessengerOpen(true)
@@ -338,16 +329,23 @@ export default function PlayerDashboard() {
     return isValidSpentStatus ? sum + (booking.totalPrice || 0) : sum
   }, 0)
 
-  const upcomingCount = bookings.filter((b) => b.status === "confirmed").length
+  const upcomingList = bookings
+    .filter((b) => b.status === "confirmed" || b.status === "pending")
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))
+  const nextGame = upcomingList.find((b) => b.status === "confirmed")
+  const nextSlots = nextGame ? getBookingSlots(nextGame) : []
+  const nextDirections =
+    nextGame && typeof nextGame.groundLatitude === "number" && typeof nextGame.groundLongitude === "number"
+      ? `https://www.google.com/maps/dir/?api=1&destination=${nextGame.groundLatitude},${nextGame.groundLongitude}`
+      : null
+
   const stats = [
-    { label: "Total bookings", value: bookings.length, icon: CalendarDays, loading: bookingsLoading },
-    { label: "Upcoming", value: upcomingCount, icon: CalendarCheck, loading: bookingsLoading },
-    { label: "Favourites", value: favoriteGrounds.length, icon: Heart, loading: groundsLoading },
-    { label: "Total spent", value: formatPKR(totalSpent), icon: Wallet, loading: bookingsLoading },
+    { label: "Total bookings", value: String(bookings.length), note: `${upcomingList.length} upcoming` },
+    { label: "Total spent", value: formatPrice(totalSpent), note: "All time" },
   ]
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <ConfirmDialog
         open={cancelDialog.open}
         onOpenChange={(open) => setCancelDialog((s) => ({ ...s, open }))}
@@ -358,66 +356,123 @@ export default function PlayerDashboard() {
         confirmVariantClassName="bg-red-600 hover:bg-red-700 text-white"
       />
       <Header user={user} onLogout={logout} />
-      <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
-        <div className="container">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <main id="main" className="flex-1 pb-10 pt-10 md:pb-16 md:pt-9">
+        <div className="mx-auto w-full max-w-[1180px] px-4 md:px-10">
+          <PageTitle
+            title="Bookings"
+            subtitle="Your games and favourites"
+            desktopTitle="My bookings"
+            desktopSubtitle="Your games and favourite grounds"
+          />
+
+          <div className="mt-4 lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_410px] lg:items-start lg:gap-10">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-muted-foreground">
-                Hi, {formatDashboardDisplayName(user.name)}
-              </p>
-              <h1 className="mt-1 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">My Bookings</h1>
-            </div>
-            <Button onClick={() => setShowEditProfile(true)} variant="outline" className="self-start sm:self-auto">
-              Edit profile
-            </Button>
-          </div>
+              <ul className="grid grid-cols-2 gap-2.5">
+                {stats.map((s) => (
+                  <li key={s.label} className="min-w-0 rounded-[20px] bg-card px-4 py-3.5 shadow-soft">
+                    <p className="text-[13px] text-muted-foreground">{s.label}</p>
+                    {bookingsLoading ? (
+                      <Skeleton className="my-1 h-7 w-20" />
+                    ) : (
+                      <p className="truncate text-[clamp(18px,5.5vw,22px)] font-bold tracking-[-0.02em] text-foreground">
+                        {s.value}
+                      </p>
+                    )}
+                    <p className="text-xs font-semibold text-slot-open-fg">{s.note}</p>
+                  </li>
+                ))}
+              </ul>
 
-          {/* Stats */}
-          <ul className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-            {stats.map(({ label, value, icon: Icon, loading }) => (
-              <li key={label} className="min-w-0 rounded-3xl bg-card p-5 shadow-soft">
-                <Icon className="size-5 text-orange" aria-hidden />
-                {loading ? (
-                  <Skeleton className="mt-4 h-8 w-16" />
-                ) : (
-                  <StatValue value={value} />
-                )}
-                <p className="mt-0.5 text-sm text-muted-foreground">{label}</p>
-              </li>
-            ))}
-          </ul>
+              <div role="tablist" aria-label="Bookings" className="mt-3 flex rounded-[10px] bg-control p-0.5 lg:w-[280px]">
+                {[
+                  { id: "upcoming", label: "Upcoming" },
+                  { id: "past", label: "Past" },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={segment === t.id}
+                    onClick={() => setSegment(t.id)}
+                    className={
+                      segment === t.id
+                        ? "min-h-[34px] flex-1 rounded-lg bg-card text-sm font-semibold text-foreground shadow-[0_2px_6px_rgba(0,0,0,0.1)]"
+                        : "min-h-[34px] flex-1 rounded-lg text-sm font-semibold text-foreground/80"
+                    }
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
 
-          {/* Segmented tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-10 gap-8">
-            <TabsList className="grid h-12 w-full grid-cols-2 sm:w-80">
-              <TabsTrigger value="bookings">Bookings</TabsTrigger>
-              <TabsTrigger value="favorites">Favourites</TabsTrigger>
-            </TabsList>
+              <div className="mt-3.5" role="tabpanel">
+                <MyBookings
+                  bookings={bookings}
+                  isLoading={bookingsLoading}
+                  segment={segment}
+                  onCancelBooking={handleCancelBooking}
+                  onLeaveReview={handleLeaveReview}
+                  onMessageOwner={handleMessageOwner}
+                />
+              </div>
 
-            <TabsContent value="bookings">
-              <MyBookings
-                bookings={bookings}
-                isLoading={bookingsLoading}
-                onCancelBooking={handleCancelBooking}
-                onLeaveReview={handleLeaveReview}
-                onMessageOwner={handleMessageOwner}
-              />
-            </TabsContent>
-
-            <TabsContent value="favorites">
               <FavoritesSection
                 favoriteGrounds={favoriteGrounds}
                 isLoading={groundsLoading}
                 onBookGround={handleBookGround}
                 onRemoveFavorite={handleToggleFavorite}
               />
-            </TabsContent>
-          </Tabs>
+            </div>
+
+            {/* Desktop: next game */}
+            <aside className="hidden lg:sticky lg:top-[88px] lg:block" aria-label="Next game">
+              {nextGame ? (
+                <div className="overflow-hidden rounded-[20px] bg-card shadow-soft">
+                  <div className="relative aspect-video bg-secondary">
+                    <img src={nextGame.groundImage || "/placeholder.svg"} alt="" className="size-full object-cover" />
+                    <span className="absolute left-3 top-3 rounded-full bg-glass px-2.5 py-[5px] text-xs font-semibold text-foreground backdrop-blur-md">
+                      Next game · {friendlyDate(nextGame.date)}
+                    </span>
+                  </div>
+                  <div className="px-4 pb-4 pt-3.5">
+                    <p className="text-lg font-bold text-foreground">{nextGame.groundName}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {timeSpan(nextSlots)}
+                      {nextSlots[0]?.court != null ? ` · Court ${[...new Set(nextSlots.map((s) => s.court))].join(", ")}` : ""}
+                    </p>
+                    <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                      {nextDirections ? (
+                        <Button asChild>
+                          <a href={nextDirections} target="_blank" rel="noopener noreferrer">
+                            Directions
+                          </a>
+                        </Button>
+                      ) : (
+                        <Button asChild>
+                          <a href={`/booking/${nextGame.groundId}`}>View ground</a>
+                        </Button>
+                      )}
+                      <Button variant="secondary" onClick={() => handleMessageOwner(nextGame)}>
+                        Message
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-[20px] bg-card p-5 shadow-soft">
+                  <p className="font-semibold text-foreground">No games coming up</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Pick a ground and book an hour or two.</p>
+                  <Button asChild className="mt-4 w-full">
+                    <a href="/grounds">Browse grounds</a>
+                  </Button>
+                </div>
+              )}
+            </aside>
+          </div>
         </div>
       </main>
       <Footer />
 
-      {/* Review Modal */}
       {reviewModal && (
         <ReviewModal
           groundId={reviewModal.groundId}
@@ -426,11 +481,6 @@ export default function PlayerDashboard() {
           onSubmitReview={handleSubmitReview}
           onClose={() => setReviewModal(null)}
         />
-      )}
-
-      {/* Edit Profile Modal */}
-      {showEditProfile && user && (
-        <EditProfileModal user={user} onClose={() => setShowEditProfile(false)} />
       )}
 
       {!messengerOpen && user && (

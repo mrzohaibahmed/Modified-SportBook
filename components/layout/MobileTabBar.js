@@ -68,9 +68,9 @@ export function MobileTabBar({ user, unread = 0 }) {
   return (
     <nav
       aria-label="Primary"
-      className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-glass backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-border bg-glass backdrop-blur-xl backdrop-saturate-[1.8] md:hidden"
     >
-      <ul className={cn("mx-auto grid h-16 max-w-md", tabs.length === 3 ? "grid-cols-3" : "grid-cols-4")}>
+      <ul className={cn("mx-auto grid h-[58px] max-w-md px-2 pt-1", tabs.length === 3 ? "grid-cols-3" : "grid-cols-4")}>
         {tabs.map(({ key, href, label, icon: Icon, badge }) => {
           const active = current === key
           return (
@@ -79,13 +79,13 @@ export function MobileTabBar({ user, unread = 0 }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
-                  active ? "text-foreground" : "text-muted-foreground"
+                  "flex h-full flex-col items-center justify-center gap-[3px] text-[10.5px] font-medium transition-colors",
+                  active ? "font-semibold text-foreground" : "text-muted-foreground"
                 )}
               >
                 <span className="relative">
                   <Icon
-                    className={cn("size-6 transition-transform", active && "scale-105 text-orange")}
+                    className={cn("size-[25px] transition-transform", active && "text-orange")}
                     strokeWidth={active ? 2.4 : 1.9}
                     aria-hidden
                   />

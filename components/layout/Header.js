@@ -3,7 +3,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react"
+import { ChevronDown, LayoutDashboard, LogOut, MapPin, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
 import {
@@ -25,7 +25,12 @@ export function dashboardHrefFor(user) {
 }
 
 function desktopLinksFor(user) {
-  if (!user) return [{ href: "/grounds", label: "Discover" }]
+  if (!user)
+    return [
+      { href: "/grounds", label: "Browse grounds" },
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
+    ]
   if (user.role === "owner")
     return [
       { href: "/owner-dashboard", label: "Dashboard" },
@@ -33,48 +38,32 @@ function desktopLinksFor(user) {
     ]
   if (user.role === "admin")
     return [
-      { href: "/grounds", label: "Discover" },
+      { href: "/grounds", label: "Browse grounds" },
       { href: "/admin-dashboard", label: "Admin" },
     ]
   return [
-    { href: "/grounds", label: "Discover" },
-    { href: "/player-dashboard", label: "Bookings" },
+    { href: "/grounds", label: "Browse grounds" },
+    { href: "/player-dashboard", label: "My bookings" },
     { href: "/messages", label: "Messages", badge: true },
   ]
 }
 
-const secondaryLinks = [
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
-]
-
-function NavLink({ href, active, children }) {
+/** Navy logo tile with the orange pin, as in the mockup. */
+export function Logo({ className }) {
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
-        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
-      )}
-    >
-      {children}
-    </Link>
-  )
-}
-
-function Wordmark() {
-  return (
-    <span className="text-xl font-bold tracking-tight sm:text-[1.35rem]">
-      <span className="text-navy dark:text-white">Sport</span>
-      <span className="text-orange">Book</span>
+    <span className={cn("flex items-center gap-2 text-xl font-extrabold tracking-[-0.02em] text-foreground", className)}>
+      <span className="flex size-[26px] items-center justify-center rounded-lg bg-navy">
+        <MapPin className="size-[15px] text-orange" strokeWidth={2.4} aria-hidden />
+      </span>
+      SportBook
     </span>
   )
 }
 
 /**
- * Global header: frosted-glass sticky bar on every page, plus the mobile
- * bottom tab bar (pass hideTabBar on flows that have their own bottom bar).
+ * Desktop: frosted-glass sticky header. Phones: no top header at all; the
+ * bottom tab bar is the navigation (pass hideTabBar on flows that have their
+ * own bottom bar, like booking).
  */
 export function Header({ user, onLogout, hideTabBar = false }) {
   const router = useRouter()
@@ -92,7 +81,14 @@ export function Header({ user, onLogout, hideTabBar = false }) {
     }
   }
 
-  const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase()
+  const initials = (user?.name || user?.email || "?")
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")[0])
+    .filter(Boolean)
+    .join("")
+    .slice(0, 2)
+    .toUpperCase()
 
   return (
     <>
@@ -102,46 +98,49 @@ export function Header({ user, onLogout, hideTabBar = false }) {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-glass backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 md:h-16 md:px-8">
+      <header className="sticky top-0 z-50 hidden w-full border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150 md:block">
+        <div className="mx-auto flex h-16 w-full max-w-[1260px] items-center gap-8 px-8 lg:px-10">
           <Link href="/" aria-label="SportBook home" className="shrink-0 rounded-lg">
-            <Wordmark />
+            <Logo />
           </Link>
 
-          <nav aria-label="Main" className="hidden min-w-0 items-center gap-1 md:flex">
-            {desktopLinksFor(user).map((link) => (
-              <NavLink key={link.href} href={link.href} active={isActive(link.href)}>
-                {link.label}
-                {link.badge && unread > 0 && (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange px-1.5 text-[11px] font-bold leading-5 text-navy">
-                    <span className="sr-only">, </span>
-                    {unread > 99 ? "99+" : unread}
-                    <span className="sr-only"> unread</span>
-                  </span>
-                )}
-              </NavLink>
-            ))}
-            <span className="hidden lg:contents">
-              {secondaryLinks.map((link) => (
-                <NavLink key={link.href} href={link.href} active={isActive(link.href)}>
+          <nav aria-label="Main" className="flex min-w-0 items-center gap-1.5">
+            {desktopLinksFor(user).map((link) => {
+              const active = isActive(link.href)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[15px] transition-colors",
+                    active ? "bg-secondary font-semibold text-foreground" : "font-medium text-muted-foreground hover:text-foreground"
+                  )}
+                >
                   {link.label}
-                </NavLink>
-              ))}
-            </span>
+                  {link.badge && unread > 0 && (
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange px-1.5 text-[11px] font-bold leading-5 text-navy">
+                      {unread > 99 ? "99+" : unread}
+                      <span className="sr-only"> unread</span>
+                    </span>
+                  )}
+                </Link>
+              )
+            })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="hidden h-10 items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-secondary md:inline-flex"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-secondary"
                     aria-label="Account menu"
                   >
-                    <span className="flex size-8 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-white dark:text-navy">
-                      {initial}
+                    <span className="flex size-8 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">
+                      {initials}
                     </span>
                     <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
                   </button>
@@ -173,7 +172,7 @@ export function Header({ user, onLogout, hideTabBar = false }) {
                 <Button asChild variant="ghost" size="sm" className="h-10">
                   <Link href="/login">Log in</Link>
                 </Button>
-                <Button asChild size="sm" className="hidden h-10 sm:inline-flex">
+                <Button asChild size="sm" className="h-10">
                   <Link href="/signup">Sign up</Link>
                 </Button>
               </>

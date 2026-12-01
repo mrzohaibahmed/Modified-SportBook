@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowRight, CalendarCheck, CreditCard, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
+import { Logo } from "@/components/layout/Header"
 import { cn } from "@/lib/utils"
 
 const backgroundImages = [
@@ -36,7 +37,10 @@ export function HeroSection() {
 
   return (
     <section className="overflow-hidden bg-background">
-      <div className="container pt-12 text-center sm:pt-20 lg:pt-24">
+      <div className="container pt-8 text-center sm:pt-20 lg:pt-24">
+        <div className="mb-8 flex justify-center md:hidden">
+          <Logo />
+        </div>
         <p className="animate-fade-up text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Indoor sports in Lahore
         </p>

@@ -1,92 +1,61 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { Heart } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
-import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
-import { GroundListingCard, GroundListingCardSkeleton } from "@/components/ground/ground-listing-card"
-import { DashboardSectionHeader } from "@/components/dashboard/dashboard-section-header"
+import { Skeleton } from "@/components/ui/skeleton"
+import { formatPrice } from "@/lib/price-format"
 
+/** Favourites as a horizontal row of mini photo cards. */
 export function FavoritesSection({ favoriteGrounds, isLoading = false, onBookGround, onRemoveFavorite }) {
-  const [selectedGround, setSelectedGround] = useState(null)
-  const [isGalleryOpen, setIsGalleryOpen] = useState(false)
-
   return (
-    <div>
-      <DashboardSectionHeader
-        title="Favourite grounds"
-        description="Quick access to the places you love to play."
-      />
+    <section id="favourites" aria-labelledby="favourites-heading" className="scroll-mt-24">
+      <h2 id="favourites-heading" className="mb-2.5 mt-6 text-[21px] font-bold tracking-[-0.015em] text-foreground">
+        Favourites
+      </h2>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+        <div className="flex gap-3 overflow-hidden" aria-busy="true">
           {Array.from({ length: 3 }, (_, i) => (
-            <GroundListingCardSkeleton key={i} />
+            <Skeleton key={i} className="h-[214px] w-[220px] shrink-0 rounded-[20px]" />
           ))}
-          <span className="sr-only">Loading favourites…</span>
         </div>
       ) : favoriteGrounds.length === 0 ? (
-        <EmptyState
-          icon={Heart}
-          title="No favourites yet"
-          description="Tap the heart on any ground to save it here for quick booking."
-          action={
-            <Button asChild>
-              <Link href="/grounds">Discover grounds</Link>
-            </Button>
-          }
-        />
+        <p className="text-[15px] text-muted-foreground">
+          Tap the heart on a ground to save it.{" "}
+          <Link href="/grounds" className="font-medium text-foreground underline decoration-orange decoration-2 underline-offset-4">
+            Browse grounds
+          </Link>
+        </p>
       ) : (
-        <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {favoriteGrounds.map((ground) => (
-              <GroundListingCard
-                key={ground.id}
-                ground={ground}
-                topRight={
-                  <button
-                    type="button"
-                    onClick={() => onRemoveFavorite(ground.id)}
-                    aria-pressed="true"
-                    aria-label={`Remove ${ground.name} from favourites`}
-                    className="absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-glass backdrop-blur-md transition-transform hover:scale-105"
-                  >
-                    <Heart className="size-5 fill-red-500 text-red-500" aria-hidden />
-                  </button>
-                }
-              >
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    onClick={() => {
-                      setSelectedGround(ground)
-                      setIsGalleryOpen(true)
-                    }}
-                  >
-                    View
-                  </Button>
-                  <Button className="flex-1" onClick={() => onBookGround(ground.id)}>
-                    Book now
-                  </Button>
-                </div>
-              </GroundListingCard>
-            ))}
-          </div>
-
-          <GroundGalleryModal
-            ground={selectedGround}
-            isOpen={isGalleryOpen}
-            onClose={() => {
-              setIsGalleryOpen(false)
-              setSelectedGround(null)
-            }}
-            onBookNow={onBookGround}
-          />
-        </>
+        <div className="no-scrollbar relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1.5 md:mx-0 md:px-0">
+          {favoriteGrounds.map((ground) => (
+            <article key={ground.id} className="relative w-[220px] shrink-0 snap-start overflow-hidden rounded-[20px] bg-card shadow-soft">
+              <button
+                type="button"
+                onClick={() => onBookGround(ground.id)}
+                className="absolute inset-0 z-[1] rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-label={`View ${ground.name}`}
+              />
+              <div className="relative aspect-[4/3] bg-secondary">
+                <img src={ground.images?.[0] || "/placeholder.svg"} alt="" loading="lazy" className="size-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => onRemoveFavorite(ground.id)}
+                  aria-label={`Remove ${ground.name} from favourites`}
+                  aria-pressed="true"
+                  className="absolute right-2.5 top-2.5 z-[2] inline-flex size-9 items-center justify-center rounded-full bg-glass shadow-[0_1px_4px_rgba(0,0,0,0.08)] backdrop-blur-xl"
+                >
+                  <Heart className="size-[18px] fill-[#ff375f] text-[#ff375f]" aria-hidden />
+                </button>
+              </div>
+              <div className="px-3 pb-3 pt-2.5">
+                <p className="truncate text-[15px] font-bold text-foreground">{ground.name}</p>
+                <p className="text-sm text-muted-foreground">{formatPrice(ground.price)} /hr</p>
+              </div>
+            </article>
+          ))}
+        </div>
       )}
-    </div>
+    </section>
   )
 }

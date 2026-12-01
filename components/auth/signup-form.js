@@ -196,14 +196,14 @@ export function SignupForm({ onSignup }) {
   }
 
   return (
-    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-3xl border-0 py-0 shadow-lift">
-      <CardHeader className="space-y-2 px-6 pb-2 pt-8 sm:px-8">
-        <CardTitle className="text-center text-3xl font-bold tracking-tight">Sign Up</CardTitle>
-        <CardDescription className="text-center text-sm">
+    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-[20px] border-0 py-0 shadow-soft max-sm:overflow-visible max-sm:bg-transparent max-sm:shadow-none">
+      <CardHeader className="space-y-2 px-6 pb-2 pt-8 max-sm:px-0 max-sm:pt-0 sm:px-8">
+        <CardTitle className="text-center text-3xl font-bold tracking-tight max-sm:text-left max-sm:text-[34px] max-sm:font-extrabold">Sign Up</CardTitle>
+        <CardDescription className="text-center text-sm max-sm:text-left max-sm:text-[15px]">
           Create your account to get started
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-6 pb-8 pt-4 sm:px-8">
+      <CardContent className="px-6 pb-8 pt-4 max-sm:px-0 sm:px-8">
         {verificationNotice && (
           <div
             className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-navy"

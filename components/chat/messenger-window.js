@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { formatBookingDate } from "@/lib/booking-ui-utils"
 import { formatMessageTime } from "@/lib/chat-utils"
 import { showError } from "@/lib/toast"
 import { cn } from "@/lib/utils"
-import { ArrowLeft, ArrowUp, MessageSquare, X } from "lucide-react"
+import { ArrowLeft, MessageCircle, MessageSquare, Search, X } from "lucide-react"
 import { authFetch } from "@/lib/api-client"
 
 function getUnreadCount(conversation, userRole) {
@@ -59,6 +58,7 @@ export function MessengerWindow({
   const [chatLoading, setChatLoading] = useState(false)
   const [sending, setSending] = useState(false)
   const [mobileShowChat, setMobileShowChat] = useState(false)
+  const [query, setQuery] = useState("")
   const messagesEndRef = useRef(null)
 
   const listQuery =
@@ -209,23 +209,35 @@ export function MessengerWindow({
 
   if (!isOpen) return null
 
-  const totalUnread = conversations.reduce(
-    (sum, c) => sum + getUnreadCount(c, userRole),
-    0
-  )
+  const totalUnread = conversations.reduce((sum, c) => sum + getUnreadCount(c, userRole), 0)
 
   const showChatPanel = mobileShowChat || selectedBookingId
   const showListOnMobile = !mobileShowChat
   // Page variant: list and chat side by side from md; floating: from sm.
   const bp = isPage ? "md" : "sm"
+  const q = query.trim().toLowerCase()
+  const visibleConversations = q
+    ? conversations.filter((c) =>
+        [getOtherName(c, userRole), c.groundName, c.lastMessageText].some((v) => String(v || "").toLowerCase().includes(q))
+      )
+    : conversations
+
+  const initials = (name) =>
+    String(name || "?")
+      .split(/\s+/)
+      .map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")[0])
+      .filter(Boolean)
+      .join("")
+      .slice(0, 2)
+      .toUpperCase()
 
   const panel = (
     <div
       className={cn(
         "flex min-h-0 flex-col overflow-hidden bg-card",
         isPage
-          ? "h-full rounded-none md:rounded-3xl md:shadow-lift md:ring-1 md:ring-border/60"
-          : "absolute inset-0 shadow-lift sm:relative sm:inset-auto sm:h-[min(80vh,640px)] sm:w-[min(92vw,880px)] sm:rounded-3xl sm:ring-1 sm:ring-border/60"
+          ? "h-full md:rounded-[20px] md:shadow-soft"
+          : "absolute inset-0 shadow-lift sm:relative sm:inset-auto sm:h-[min(80vh,640px)] sm:w-[min(92vw,880px)] sm:rounded-[20px]"
       )}
       onClick={(e) => e.stopPropagation()}
       role={isPage ? undefined : "dialog"}
@@ -254,22 +266,35 @@ export function MessengerWindow({
         <aside
           aria-label={userRole === "player" ? "Your chats" : "Player chats"}
           className={cn(
-            "flex w-full shrink-0 flex-col border-border",
-            bp === "md" ? "md:w-80 md:border-r lg:w-96" : "sm:w-72 sm:border-r md:w-80",
+            "flex w-full shrink-0 flex-col border-border bg-background md:bg-card",
+            bp === "md" ? "md:w-[360px] md:border-r" : "sm:w-72 sm:border-r md:w-80",
             !showListOnMobile && (bp === "md" ? "hidden md:flex" : "hidden sm:flex")
           )}
         >
-          <div className="px-4 pb-2 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {userRole === "player" ? "Your chats" : "Player chats"}
-            </p>
+          <div className={cn("px-4", isPage ? "pb-2 pt-10 md:pt-5" : "pb-2 pt-3")}>
+            {isPage && (
+              <h1 className="mb-2 text-[34px] font-extrabold leading-[1.1] tracking-[-0.025em] text-foreground md:text-[26px]">
+                Messages
+              </h1>
+            )}
+            <label className="flex h-10 items-center gap-2 rounded-xl bg-control px-3 text-muted-foreground">
+              <Search className="size-[18px] shrink-0" aria-hidden />
+              <span className="sr-only">Search messages</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search"
+                className="min-w-0 flex-1 border-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </label>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-card">
             {listLoading && conversations.length === 0 ? (
-              <ul className="space-y-1" aria-busy="true">
+              <ul aria-busy="true">
                 {Array.from({ length: 5 }, (_, i) => (
-                  <li key={i} className="flex items-center gap-3 rounded-2xl px-3 py-3">
-                    <div className="size-11 shrink-0 animate-pulse rounded-full bg-secondary" />
+                  <li key={i} className="flex items-center gap-3 border-b border-border px-4 py-3">
+                    <div className="size-12 shrink-0 animate-pulse rounded-full bg-secondary" />
                     <div className="flex-1 space-y-2">
                       <div className="h-3.5 w-1/2 animate-pulse rounded bg-secondary" />
                       <div className="h-3 w-3/4 animate-pulse rounded bg-secondary" />
@@ -278,21 +303,23 @@ export function MessengerWindow({
                 ))}
                 <li className="sr-only">Loading chats…</li>
               </ul>
-            ) : conversations.length === 0 ? (
+            ) : visibleConversations.length === 0 ? (
               <div className="px-6 py-14 text-center">
-                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-accent">
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-orange/15">
                   <MessageSquare className="size-6 text-orange" aria-hidden />
                 </div>
-                <p className="mt-4 font-semibold text-foreground">No chats yet</p>
+                <p className="mt-4 font-semibold text-foreground">{q ? "No matching chats" : "No chats yet"}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {userRole === "player"
+                  {q
+                    ? "Try a different name or ground."
+                    : userRole === "player"
                     ? "Message an owner from a confirmed booking."
                     : "Player messages will appear here."}
                 </p>
               </div>
             ) : (
-              <ul className="space-y-0.5">
-                {conversations.map((conv) => {
+              <ul>
+                {visibleConversations.map((conv) => {
                   const unread = getUnreadCount(conv, userRole)
                   const isActive = selectedBookingId === conv.bookingId
                   const otherName = getOtherName(conv, userRole)
@@ -303,37 +330,32 @@ export function MessengerWindow({
                         onClick={() => handleSelectConversation(conv)}
                         aria-current={isActive ? "true" : undefined}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors",
-                          isActive ? "bg-secondary" : "hover:bg-secondary/60"
+                          "grid w-full grid-cols-[48px_minmax(0,1fr)] items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors",
+                          isActive ? "bg-orange/12" : "hover:bg-secondary/60"
                         )}
                       >
-                        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-white dark:text-navy">
-                          {otherName.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className={cn("truncate text-sm text-foreground", unread > 0 ? "font-bold" : "font-semibold")}>
+                        <span className="flex size-12 items-center justify-center rounded-full bg-navy text-base font-bold text-white">
+                          {initials(otherName)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className={cn("truncate text-base text-foreground", unread > 0 ? "font-bold" : "font-semibold")}>
                               {otherName}
-                            </p>
-                            {conv.lastMessageAt && (
-                              <span className="shrink-0 text-[11px] text-muted-foreground">
-                                {formatMessageTime(conv.lastMessageAt)}
-                              </span>
-                            )}
-                          </div>
-                          <p className="truncate text-xs text-muted-foreground">{conv.groundName}</p>
-                          <div className="mt-0.5 flex items-center justify-between gap-2">
-                            <p className={cn("truncate text-xs", unread > 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
-                              {conv.lastMessageText || "Start a conversation"}
-                            </p>
-                            {unread > 0 && (
-                              <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-orange px-1.5 text-[10px] font-bold leading-5 text-navy">
-                                {unread > 9 ? "9+" : unread}
-                                <span className="sr-only"> unread</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+                              {conv.lastMessageAt ? formatMessageTime(conv.lastMessageAt) : ""}
+                              {unread > 0 && (
+                                <span className="inline-block size-2.5 rounded-full bg-orange">
+                                  <span className="sr-only">{unread} unread</span>
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                          <span className="block truncate text-[13px] text-muted-foreground">{conv.groundName}</span>
+                          <span className={cn("mt-0.5 block truncate text-sm", unread > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>
+                            {conv.lastMessageText || "Start a conversation"}
+                          </span>
+                        </span>
                       </button>
                     </li>
                   )
@@ -346,78 +368,72 @@ export function MessengerWindow({
         {/* Chat panel */}
         <section
           aria-label="Conversation"
-          className={cn(
-            "flex min-w-0 flex-1 flex-col bg-surface",
-            showListOnMobile && (bp === "md" ? "hidden md:flex" : "hidden sm:flex")
-          )}
+          className={cn("flex min-w-0 flex-1 flex-col bg-card", showListOnMobile && (bp === "md" ? "hidden md:flex" : "hidden sm:flex"))}
         >
           {!showChatPanel ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-              <div className="flex size-16 items-center justify-center rounded-full bg-card shadow-soft">
+              <div className="flex size-16 items-center justify-center rounded-full bg-orange/15">
                 <MessageSquare className="size-7 text-orange" aria-hidden />
               </div>
               <p className="mt-4 font-semibold text-foreground">Select a conversation</p>
               <p className="mt-1 text-sm text-muted-foreground">Choose a chat from the list to view messages.</p>
             </div>
           ) : chatLoading ? (
-            <div className="flex flex-1 flex-col gap-3 p-5" aria-busy="true">
-              <div className="h-10 w-1/2 animate-pulse rounded-2xl bg-card" />
-              <div className="ml-auto h-10 w-2/5 animate-pulse rounded-2xl bg-card" />
-              <div className="h-14 w-3/5 animate-pulse rounded-2xl bg-card" />
+            <div className="flex flex-1 flex-col gap-3 p-6" aria-busy="true">
+              <div className="h-10 w-1/2 animate-pulse rounded-[18px] bg-secondary" />
+              <div className="ml-auto h-10 w-2/5 animate-pulse rounded-[18px] bg-secondary" />
+              <div className="h-14 w-3/5 animate-pulse rounded-[18px] bg-secondary" />
               <span className="sr-only">Opening chat…</span>
             </div>
           ) : (
             <>
-              <div className="flex shrink-0 items-center gap-2 border-b border-border bg-glass px-3 py-2.5 backdrop-blur-xl">
+              <div className="pt-safe flex shrink-0 items-center gap-3 border-b border-border bg-glass px-4 py-3 backdrop-blur-xl md:px-6 md:py-4">
                 <button
                   type="button"
                   onClick={handleBackToList}
                   className={cn(
-                    "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary",
+                    "-ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary",
                     bp === "md" ? "md:hidden" : "sm:hidden"
                   )}
                   aria-label="Back to chats"
                 >
                   <ArrowLeft className="size-5" />
                 </button>
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-white dark:text-navy">
-                  {(conversation ? getOtherName(conversation, userRole) : "C").charAt(0).toUpperCase()}
-                </div>
+                <span className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">
+                  {initials(conversation ? getOtherName(conversation, userRole) : "C")}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="truncate font-bold text-foreground">
                     {conversation ? getOtherName(conversation, userRole) : "Chat"}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-[13px] text-muted-foreground">
                     {conversation?.groundName}
                     {conversation?.bookingDate ? ` · ${formatBookingDate(conversation.bookingDate)}` : ""}
                   </p>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6" aria-live="polite">
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[120px] items-center justify-center text-center">
-                    <p className="text-sm text-muted-foreground">No messages yet. Say hello! 👋</p>
+                    <p className="text-sm text-muted-foreground">No messages yet. Say hello!</p>
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="flex flex-col gap-2.5">
                     {messages.map((message) => {
                       const isMine = message.senderId === userId
                       return (
-                        <div key={message.id} className={cn("flex", isMine ? "justify-end" : "justify-start")}>
-                          <div
-                            className={cn(
-                              "max-w-[78%] rounded-3xl px-4 py-2.5",
-                              isMine
-                                ? "rounded-br-lg bg-orange text-navy"
-                                : "rounded-bl-lg bg-card text-foreground shadow-soft"
-                            )}
-                          >
-                            <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{message.text}</p>
-                            <p className={cn("mt-1 text-right text-[10px]", isMine ? "text-navy/70" : "text-muted-foreground")}>
-                              {formatMessageTime(message.createdAt)}
-                            </p>
-                          </div>
+                        <div
+                          key={message.id}
+                          className={cn(
+                            "max-w-[78%] rounded-[18px] px-3.5 py-2.5 text-[15px] md:max-w-[60%]",
+                            isMine ? "self-end bg-orange text-navy" : "self-start bg-secondary text-foreground"
+                          )}
+                        >
+                          <p className="whitespace-pre-wrap break-words leading-snug">{message.text}</p>
+                          <p className={cn("mt-0.5 text-[11px]", isMine ? "text-navy/70" : "text-muted-foreground")}>
+                            {formatMessageTime(message.createdAt)}
+                          </p>
                         </div>
                       )
                     })}
@@ -426,9 +442,9 @@ export function MessengerWindow({
                 )}
               </div>
 
-              <div className="pb-safe shrink-0 border-t border-border bg-card p-3">
+              <div className="pb-safe shrink-0 border-t border-border bg-card px-4 py-3 md:px-6 md:py-3.5">
                 <form
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2.5"
                   onSubmit={(e) => {
                     e.preventDefault()
                     handleSend()
@@ -437,23 +453,20 @@ export function MessengerWindow({
                   <label htmlFor="message-draft" className="sr-only">
                     Message
                   </label>
-                  <Input
-                    id="message-draft"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Message"
-                    autoComplete="off"
-                    disabled={sending || !conversation?.id}
-                    className="h-11 flex-1 rounded-full border-transparent bg-secondary px-4"
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={sending || !draft.trim() || !conversation?.id}
-                    className="shrink-0"
-                    aria-label={sending ? "Sending" : "Send"}
-                  >
-                    <ArrowUp className={cn("size-5", sending && "animate-pulse")} />
+                  <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl bg-control px-3 text-muted-foreground">
+                    <MessageCircle className="size-[18px] shrink-0" aria-hidden />
+                    <input
+                      id="message-draft"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder={conversation ? `Message ${getOtherName(conversation, userRole).split(" ")[0]}` : "Message"}
+                      autoComplete="off"
+                      disabled={sending || !conversation?.id}
+                      className="min-w-0 flex-1 border-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+                    />
+                  </div>
+                  <Button type="submit" className="h-10 px-5" disabled={sending || !draft.trim() || !conversation?.id}>
+                    {sending ? "Sending…" : "Send"}
                   </Button>
                 </form>
               </div>

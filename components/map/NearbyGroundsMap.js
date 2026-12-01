@@ -5,7 +5,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { getGroundMarker, getUserMarker, preloadMapIcons } from "@/components/map/map-icons"
-import { formatPKR } from "@/lib/currency"
+import { formatPrice as formatPKR } from "@/lib/price-format"
 
 function haversineDistance(lat1, lon1, lat2, lon2) {
   const toRad = (v) => (v * Math.PI) / 180

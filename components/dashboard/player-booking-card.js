@@ -1,14 +1,11 @@
 "use client"
 
-import { CalendarDays, Clock, MessageSquare, Star } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { AddToCalendarButton } from "@/components/booking/add-to-calendar"
-import { formatSlotRange } from "@/components/booking/time-slot-selector"
-import { formatPKR } from "@/lib/currency"
-import { formatBookingDate, formatBookingId, formatStatusLabel } from "@/lib/booking-ui-utils"
-import { canChatForBookingStatus } from "@/lib/chat-utils"
-import { zonedDateTimeToDate } from "@/lib/booking-datetime"
+import Link from "next/link"
 import { cn } from "@/lib/utils"
+import { formatPrice, formatHourShort } from "@/lib/price-format"
+import { formatStatusLabel } from "@/lib/booking-ui-utils"
+import { canChatForBookingStatus } from "@/lib/chat-utils"
+import { addDaysToYMD, formatYMDForDisplay, getLocalDateString, zonedDateTimeToDate } from "@/lib/booking-datetime"
 
 const MIN_CANCELLATION_NOTICE_HOURS = 2
 
@@ -25,17 +22,14 @@ function toMinutes(timeStr) {
 
 function getEarliestStartTime(booking) {
   const slots =
-    Array.isArray(booking?.slots) && booking.slots.length > 0
-      ? booking.slots
-      : [{ startTime: booking?.startTime }]
-
+    Array.isArray(booking?.slots) && booking.slots.length > 0 ? booking.slots : [{ startTime: booking?.startTime }]
   return slots.reduce((earliest, slot) => {
     const current = String(slot?.startTime || "00:00")
     return toMinutes(current) < toMinutes(earliest) ? current : earliest
   }, "23:59")
 }
 
-function canCancelBooking(booking) {
+export function canCancelBooking(booking) {
   const earliestStartTime = getEarliestStartTime(booking)
   const slotStart = toLocalDateTime(booking.date, earliestStartTime)
   if (!slotStart) return false
@@ -43,145 +37,127 @@ function canCancelBooking(booking) {
   return slotStart.getTime() - Date.now() >= minimumNoticeMs
 }
 
-function getBookingSlots(booking) {
-  if (Array.isArray(booking?.slots) && booking.slots.length > 0) {
-    return booking.slots
-  }
+export function getBookingSlots(booking) {
+  if (Array.isArray(booking?.slots) && booking.slots.length > 0) return booking.slots
   if (booking?.startTime || booking?.endTime || booking?.court) {
-    return [
-      {
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        court: booking.court,
-      },
-    ]
+    return [{ startTime: booking.startTime, endTime: booking.endTime, court: booking.court }]
   }
   return []
 }
 
-const STATUS_STYLES = {
-  confirmed: "bg-accent-green/15 text-foreground",
+/** "Today", "Tomorrow" or "Sat 5 Dec" (Lahore dates). */
+export function friendlyDate(ymd) {
+  if (!ymd) return "—"
+  const today = getLocalDateString()
+  if (ymd === today) return "Today"
+  if (ymd === addDaysToYMD(today, 1)) return "Tomorrow"
+  return `${formatYMDForDisplay(ymd, { weekday: "short" })} ${formatYMDForDisplay(ymd, { day: "numeric" })} ${formatYMDForDisplay(ymd, { month: "short" })}`
+}
+
+/** "7pm – 9pm" for contiguous hours, otherwise "7pm, 9pm". */
+export function timeSpan(slots) {
+  const hours = [...new Set(slots.filter((s) => s?.startTime).map((s) => Number.parseInt(s.startTime, 10)))].sort((a, b) => a - b)
+  if (!hours.length) return "—"
+  const contiguous = hours.every((h, i) => i === 0 || h === hours[i - 1] + 1)
+  return contiguous ? `${formatHourShort(hours[0])} – ${formatHourShort(hours[hours.length - 1] + 1)}` : hours.map(formatHourShort).join(", ")
+}
+
+const PILL = {
+  confirmed: "bg-slot-open-bg text-slot-open-fg",
+  pending: "bg-orange/15 text-foreground",
   completed: "bg-secondary text-muted-foreground",
-  pending: "bg-orange/20 text-foreground",
-  cancelled: "bg-red-500/10 text-red-700 dark:text-red-400",
+  cancelled: "bg-secondary text-muted-foreground",
 }
 
-function StatusPill({ status }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-        STATUS_STYLES[status] || "bg-secondary text-muted-foreground"
-      )}
-    >
-      <span
-        className={cn(
-          "size-1.5 rounded-full",
-          status === "confirmed" ? "bg-accent-green" : status === "pending" ? "bg-orange" : status === "cancelled" ? "bg-red-500" : "bg-gray-400"
-        )}
-        aria-hidden
-      />
-      {formatStatusLabel(status)}
-    </span>
-  )
-}
+const actionCls =
+  "inline-flex h-[38px] flex-1 items-center justify-center rounded-xl bg-secondary px-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/70 disabled:opacity-50"
 
-export function PlayerBookingCard({
-  booking,
-  variant = "upcoming",
-  onCancelBooking,
-  onLeaveReview,
-  onMessageOwner,
-}) {
+export function PlayerBookingCard({ booking, variant = "upcoming", onCancelBooking, onLeaveReview, onMessageOwner }) {
   const isUpcoming = variant === "upcoming"
   const slots = getBookingSlots(booking)
+  const courts = [...new Set(slots.map((s) => s.court).filter((c) => c != null))]
   const canMessage = canChatForBookingStatus(booking.status) && typeof onMessageOwner === "function"
-  const cancellable = isUpcoming && booking.status === "confirmed" && canCancelBooking(booking)
-  const tooLateToCancel = isUpcoming && booking.status === "confirmed" && !cancellable
+  const isConfirmedUpcoming = isUpcoming && booking.status === "confirmed"
+  const cancellable = isConfirmedUpcoming && canCancelBooking(booking)
+  const hasLocation = typeof booking.groundLatitude === "number" && typeof booking.groundLongitude === "number"
+  const directionsUrl = hasLocation
+    ? `https://www.google.com/maps/dir/?api=1&destination=${booking.groundLatitude},${booking.groundLongitude}`
+    : null
 
   return (
-    <article
-      className={cn(
-        "rounded-3xl bg-card p-4 shadow-soft transition-shadow hover:shadow-lift sm:p-5",
-        !isUpcoming && "shadow-none ring-1 ring-border/70 hover:shadow-soft"
-      )}
-    >
-      <div className="flex gap-4">
-        <img
-          src={booking.groundImage || "/placeholder.svg"}
-          alt=""
-          className={cn("size-20 shrink-0 rounded-2xl object-cover sm:size-24", !isUpcoming && "opacity-80")}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h3 className="min-w-0 truncate text-lg font-semibold text-foreground">{booking.groundName}</h3>
-            <StatusPill status={booking.status} />
-          </div>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <CalendarDays className="size-4 shrink-0" aria-hidden />
-            {formatBookingDate(booking.date)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">{formatBookingId(booking.id)}</p>
-        </div>
-      </div>
-
-      {slots.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Booked slots">
-          {slots.map((slot, idx) => (
-            <li
-              key={idx}
-              className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground"
-            >
-              <Clock className="size-3.5 text-muted-foreground" aria-hidden />
-              {slot.startTime && slot.endTime ? formatSlotRange(slot.startTime, slot.endTime) : "—"}
-              <span className="font-normal text-muted-foreground">· Court {slot.court}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {isUpcoming ? "Amount paid" : "Paid"}{" "}
-          <span className="text-base font-bold text-foreground">{formatPKR(booking.totalPrice)}</span>
+    <article className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 rounded-[20px] bg-card p-2.5 shadow-soft lg:grid-cols-[110px_minmax(0,1fr)_300px]">
+      <img
+        src={booking.groundImage || "/placeholder.svg"}
+        alt=""
+        className={cn("aspect-square w-full rounded-[14px] object-cover", !isUpcoming && "opacity-85")}
+      />
+      <div className="min-w-0 pr-1">
+        <h3 className="truncate text-base font-semibold text-foreground">{booking.groundName}</h3>
+        <p className="truncate text-[13px] text-muted-foreground">
+          {friendlyDate(booking.date)} · {timeSpan(slots)}
         </p>
-        <div className="flex flex-wrap gap-2">
-          {isUpcoming && booking.status === "confirmed" && (
-            <AddToCalendarButton
-              size="sm"
-              booking={{ id: booking.id, groundName: booking.groundName, date: booking.date, slots }}
-            />
+        <p className="truncate text-[13px] text-muted-foreground">
+          {courts.length ? `Court ${courts.join(", ")}` : ""}
+          {courts.length ? " · " : ""}
+          {formatPrice(booking.totalPrice)}
+        </p>
+        <span
+          className={cn(
+            "mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold",
+            PILL[booking.status] || "bg-secondary text-muted-foreground"
           )}
-          {canMessage && (
-            <Button onClick={() => onMessageOwner(booking)} variant="secondary" size="sm">
-              <MessageSquare className="size-4" aria-hidden />
-              Message owner
-            </Button>
-          )}
-          {cancellable && (
-            <Button
-              onClick={() => onCancelBooking(booking.id)}
-              variant="ghost"
-              size="sm"
-              className="text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
-            >
-              Cancel booking
-            </Button>
-          )}
-          {!isUpcoming && booking.status === "completed" && booking.canReview && (
-            <Button
-              onClick={() => onLeaveReview(booking.id, booking.groundId, booking.groundName)}
-              size="sm"
-            >
-              <Star className="size-4" aria-hidden />
-              Leave review
-            </Button>
-          )}
-        </div>
+        >
+          {booking.status === "pending" ? "Pending payment" : formatStatusLabel(booking.status)}
+        </span>
       </div>
-      {tooLateToCancel && (
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Cancellation is only allowed at least 2 hours before the selected slot time.
+
+      <div className="col-span-2 flex gap-2 lg:col-span-1">
+        {isUpcoming ? (
+          <>
+            {directionsUrl && (
+              <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className={actionCls}>
+                Directions
+              </a>
+            )}
+            {canMessage && (
+              <button type="button" className={actionCls} onClick={() => onMessageOwner(booking)}>
+                Message
+              </button>
+            )}
+            {isConfirmedUpcoming && (
+              <button
+                type="button"
+                className={cn(actionCls, "text-[#d70015] dark:text-[#ff6961]")}
+                onClick={() => onCancelBooking(booking.id)}
+                disabled={!cancellable}
+                title={cancellable ? undefined : "Cancellation is only allowed at least 2 hours before the slot time."}
+              >
+                Cancel
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {booking.status === "completed" && booking.canReview && (
+              <button
+                type="button"
+                className={actionCls}
+                onClick={() => onLeaveReview(booking.id, booking.groundId, booking.groundName)}
+              >
+                Leave a review
+              </button>
+            )}
+            {booking.groundId && (
+              <Link href={`/booking/${booking.groundId}`} className={actionCls}>
+                Book again
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+      {isConfirmedUpcoming && !cancellable && (
+        <p className="col-span-2 px-1 text-xs text-muted-foreground lg:col-span-3">
+          Cancellation is only allowed at least 2 hours before the slot time.
         </p>
       )}
     </article>
@@ -190,18 +166,16 @@ export function PlayerBookingCard({
 
 export function PlayerBookingCardSkeleton() {
   return (
-    <div className="rounded-3xl bg-card p-5 shadow-soft" aria-hidden>
-      <div className="flex gap-4">
-        <div className="size-20 shrink-0 animate-pulse rounded-2xl bg-secondary sm:size-24" />
-        <div className="flex-1 space-y-2.5 pt-1">
-          <div className="h-5 w-2/3 animate-pulse rounded-lg bg-secondary" />
-          <div className="h-4 w-1/2 animate-pulse rounded-lg bg-secondary" />
-          <div className="h-3 w-1/4 animate-pulse rounded-lg bg-secondary" />
-        </div>
+    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 rounded-[20px] bg-card p-2.5 shadow-soft" aria-hidden>
+      <div className="aspect-square w-full animate-pulse rounded-[14px] bg-secondary" />
+      <div className="space-y-2">
+        <div className="h-4 w-2/3 animate-pulse rounded bg-secondary" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-secondary" />
+        <div className="h-3 w-1/3 animate-pulse rounded bg-secondary" />
       </div>
-      <div className="mt-4 flex gap-2">
-        <div className="h-8 w-32 animate-pulse rounded-full bg-secondary" />
-        <div className="h-8 w-28 animate-pulse rounded-full bg-secondary" />
+      <div className="col-span-2 flex gap-2">
+        <div className="h-[38px] flex-1 animate-pulse rounded-xl bg-secondary" />
+        <div className="h-[38px] flex-1 animate-pulse rounded-xl bg-secondary" />
       </div>
     </div>
   )

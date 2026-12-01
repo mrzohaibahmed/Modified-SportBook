@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Info, Lock, RefreshCw, Sparkles, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Info, Lock, RefreshCw, Sun, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPKR } from "@/lib/currency";
+import { formatHourShort } from "@/lib/price-format";
 import { cn } from "@/lib/utils";
 
 /** "6 AM", "12 PM" */
@@ -33,8 +33,9 @@ const GROUPS = [
 ];
 
 const asPercent = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
+const hourOf = (slot) => Number.parseInt(String(slot.startTime).split(":")[0], 10);
 
-// Per-slot-per-court availability (unchanged rules from the previous grid).
+// Per-slot-per-court availability (same rules as before).
 function cellState(slot, court, selectedSlots) {
   const slotKey = `${slot.id}-${court.id}`;
   const isSelected = selectedSlots.includes(slotKey);
@@ -64,85 +65,78 @@ function cellState(slot, court, selectedSlots) {
   return { slotKey, state, available, blockReason };
 }
 
-const STATE_COPY = {
-  open: "Available",
-  selected: "Selected",
-  yours: "Held by you",
-  held: "Held",
-  blocked: "Blocked",
-  booked: "Booked",
-  past: "Past",
-  unavailable: "Unavailable",
+const DESCRIPTIONS = {
+  open: "available, tap to select",
+  selected: "selected, tap to remove",
+  yours: "reserved by you",
+  held: "being booked by another player right now",
+  booked: "already booked",
+  past: "this time has passed",
+  unavailable: "not available",
 };
 
 function SlotPill({ slot, court, state, blockReason, onToggle, basePrice }) {
-  const range = formatSlotRange(slot.startTime, slot.endTime);
+  const hour = hourOf(slot);
   const interactive = state === "open" || state === "selected" || state === "yours";
-  const price = slot.pricePerHour;
-  const showPrice = interactive && typeof price === "number" && price !== basePrice;
+  const price = Number(slot.pricePerHour);
+  const surge =
+    interactive && Number(basePrice) > 0 && price > Number(basePrice)
+      ? Math.round(((price - Number(basePrice)) / Number(basePrice)) * 100)
+      : 0;
+  const description = state === "blocked" ? `blocked: ${blockReason}` : DESCRIPTIONS[state];
+  const strike = state === "booked" || state === "past" || state === "unavailable";
 
-  const description =
-    state === "blocked"
-      ? `Blocked: ${blockReason}`
-      : state === "booked"
-      ? "Already booked by another player"
-      : state === "held"
-      ? "Being booked by another player right now"
-      : state === "past"
-      ? "This time has already passed"
-      : state === "selected"
-      ? "Selected — tap to remove"
-      : state === "yours"
-      ? "Reserved by you"
-      : "Available — tap to select";
+  const sub =
+    state === "held" ? "Held" : state === "blocked" ? "Blocked" : state === "yours" ? "Yours" : surge > 0 ? `+${surge}%` : null;
 
   return (
     <button
       type="button"
       disabled={!interactive}
       aria-pressed={state === "selected"}
-      aria-label={`${range}, ${court.name}. ${description}${slot.isRecommendedSlot ? ". Recommended" : ""}`}
-      title={description}
+      aria-label={`${formatSlotRange(slot.startTime, slot.endTime)}, ${court.name}: ${description}${slot.isRecommendedSlot ? ", recommended" : ""}`}
+      title={state === "blocked" ? `Blocked: ${blockReason}` : undefined}
       onClick={() => interactive && onToggle(slot.id, court.id)}
       className={cn(
-        "relative flex h-14 min-w-0 flex-col items-center justify-center rounded-2xl px-1 text-sm font-semibold transition-all duration-150",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-        state === "open" &&
-          "bg-slot-open/10 text-foreground ring-1 ring-inset ring-slot-open/50 hover:bg-slot-open/20 active:scale-[0.97]",
-        state === "selected" && "bg-slot-selected text-navy shadow-sm active:scale-[0.97]",
-        state === "yours" && "bg-slot-selected/15 text-foreground ring-1 ring-inset ring-slot-selected hover:bg-slot-selected/25",
-        (state === "held" || state === "blocked") && "cursor-not-allowed bg-slot-held/10 text-slot-held",
-        (state === "booked" || state === "past" || state === "unavailable") &&
-          "cursor-not-allowed bg-secondary text-muted-foreground"
+        "relative grid h-12 min-w-0 place-items-center rounded-[14px] text-[15px] font-semibold leading-[1.1] transition-[transform,background-color,box-shadow] duration-150",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        state === "open" && "bg-slot-open-bg text-slot-open-fg active:scale-[0.97]",
+        state === "selected" && "bg-orange text-navy shadow-[0_4px_14px_rgba(255,138,0,0.35)] active:scale-[0.97]",
+        state === "yours" && "bg-orange/15 text-foreground ring-1 ring-inset ring-orange",
+        (state === "held" || state === "blocked") && "cursor-not-allowed bg-slot-held-bg text-slot-held-fg",
+        strike && "cursor-not-allowed bg-slot-fill text-slot-muted"
       )}
     >
-      <span className={cn("truncate", (state === "booked" || state === "past") && "line-through decoration-1")}>
-        {range}
-      </span>
-      <span className="flex items-center gap-1 text-[11px] font-medium opacity-90">
-        {state === "selected" && <Check className="size-3" aria-hidden />}
-        {(state === "held" || state === "blocked") && <Lock className="size-3" aria-hidden />}
-        {state === "open" ? (showPrice ? formatPKR(price) : <span className="size-1.5 rounded-full bg-slot-open" aria-hidden />) : STATE_COPY[state]}
-      </span>
       {slot.isRecommendedSlot && interactive && (
-        <Sparkles className="absolute right-1.5 top-1.5 size-3 text-orange" aria-hidden />
+        <span className="absolute -right-1 -top-1.5 rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white dark:bg-white dark:text-navy">
+          Best
+        </span>
       )}
+      <span>
+        <span className={cn(strike && "line-through")}>{formatHourShort(hour)}</span>
+        {sub && (
+          <span className="flex items-center justify-center gap-0.5 text-[11px] font-semibold opacity-90">
+            {(state === "held" || state === "blocked") && <Lock className="size-2.5" aria-hidden />}
+            {sub}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
 
 function Legend() {
   const items = [
-    { label: "Open", swatch: "bg-slot-open" },
-    { label: "Selected", swatch: "bg-slot-selected" },
-    { label: "Held / blocked", swatch: "bg-slot-held" },
-    { label: "Booked / past", swatch: "bg-slot-booked" },
+    { label: "Available", swatch: "bg-slot-open-bg ring-1 ring-inset ring-slot-open-fg" },
+    { label: "Selected", swatch: "bg-orange" },
+    { label: "Held or blocked", swatch: "bg-slot-held-bg" },
+    { label: "Booked or past", swatch: "bg-slot-fill" },
   ];
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground" aria-label="Legend">
+    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
       {items.map((i) => (
-        <li key={i.label} className="flex items-center gap-1.5">
-          <span className={cn("size-2.5 rounded-full", i.swatch)} aria-hidden />
+        <li key={i.label} className="flex items-center gap-2">
+          <span className={cn("h-3.5 w-5 rounded-full", i.swatch)} aria-hidden />
           {i.label}
         </li>
       ))}
@@ -161,7 +155,9 @@ export function TimeSlotSelector({
   onRefresh,
   onCancel,
   isRefreshing = false,
+  courtNoun = "Court",
 }) {
+  const labelId = useId();
   const [activeCourtId, setActiveCourtId] = useState(courts[0]?.id ?? 1);
 
   useEffect(() => {
@@ -170,41 +166,38 @@ export function TimeSlotSelector({
 
   const activeCourt = courts.find((c) => c.id === activeCourtId) || courts[0];
 
-  const courtStats = useMemo(
+  const pickedPerCourt = useMemo(() => {
+    const map = {};
+    selectedSlots.forEach((k) => {
+      const c = Number(k.split("-")[1]);
+      map[c] = (map[c] || 0) + 1;
+    });
+    return map;
+  }, [selectedSlots]);
+
+  const groups = useMemo(
     () =>
-      courts.map((court) => {
-        let free = 0;
-        let picked = 0;
-        timeSlots.forEach((slot) => {
-          const { state } = cellState(slot, court, selectedSlots);
-          if (state === "open" || state === "yours") free++;
-          if (state === "selected") picked++;
+      GROUPS.map((g) => {
+        const slots = timeSlots.filter((s) => {
+          const h = hourOf(s);
+          return h >= g.from && h <= g.to;
         });
-        return { id: court.id, free, picked };
-      }),
-    [courts, timeSlots, selectedSlots]
+        return { ...g, slots, allPast: slots.length > 0 && slots.every((s) => s.isPastSlot) };
+      }).filter((g) => g.slots.length > 0),
+    [timeSlots]
   );
 
-  const groups = useMemo(() => {
-    return GROUPS.map((g) => {
-      const slots = timeSlots.filter((s) => {
-        const h = Number.parseInt(String(s.startTime).split(":")[0], 10);
-        return h >= g.from && h <= g.to;
-      });
-      return { ...g, slots, allPast: slots.length > 0 && slots.every((s) => s.isPastSlot) };
-    }).filter((g) => g.slots.length > 0);
-  }, [timeSlots]);
-
+  const hasSurge = timeSlots.some((s) => !s.isPastSlot && Number(s.pricePerHour) > Number(pricePerHour));
   const hiddenPastGroups = groups.filter((g) => g.allPast).length;
   const recommended = timeSlots.filter((s) => s.isRecommendedSlot && s.slotRecommendation && !s.isPastSlot);
 
   if (!timeSlots.length) {
     return (
       <div className="space-y-3" aria-busy="true">
-        <Skeleton className="h-10 w-full rounded-full" />
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {Array.from({ length: 12 }, (_, i) => (
-            <Skeleton key={i} className="h-14 rounded-2xl" />
+        <Skeleton className="h-9 w-full rounded-[10px]" />
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: 9 }, (_, i) => (
+            <Skeleton key={i} className="h-12 rounded-[14px]" />
           ))}
         </div>
         <span className="sr-only">Loading times…</span>
@@ -213,21 +206,21 @@ export function TimeSlotSelector({
   }
 
   return (
-    <div className="min-w-0 space-y-5">
-      {/* Court switcher */}
+    <div className="min-w-0 space-y-3.5">
+      {/* Court switcher: iOS segmented control */}
       {courts.length > 1 && (
         <div>
-          <p className="mb-2 text-sm font-semibold text-foreground" id="court-switcher-label">
-            Court
-          </p>
+          <span id={labelId} className="sr-only">
+            {courtNoun}
+          </span>
           <div
             role="tablist"
-            aria-labelledby="court-switcher-label"
-            className="no-scrollbar relative -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5"
+            aria-labelledby={labelId}
+            className="no-scrollbar relative flex overflow-x-auto rounded-[10px] bg-control p-0.5"
           >
             {courts.map((court) => {
-              const stats = courtStats.find((s) => s.id === court.id);
               const active = court.id === activeCourt?.id;
+              const picked = pickedPerCourt[court.id] || 0;
               return (
                 <button
                   key={court.id}
@@ -236,17 +229,14 @@ export function TimeSlotSelector({
                   aria-selected={active}
                   onClick={() => setActiveCourtId(court.id)}
                   className={cn(
-                    "relative flex h-12 shrink-0 flex-col items-center justify-center rounded-2xl px-4 text-sm font-semibold transition-colors",
-                    active ? "bg-navy text-white dark:bg-white dark:text-navy" : "bg-secondary text-foreground hover:bg-secondary/70"
+                    "relative min-h-[34px] min-w-[76px] flex-1 rounded-lg px-2 text-sm font-semibold transition-all",
+                    active ? "bg-card text-foreground shadow-[0_2px_6px_rgba(0,0,0,0.1)]" : "text-foreground/80"
                   )}
                 >
-                  <span>{court.name}</span>
-                  <span className={cn("text-[11px] font-medium", active ? "opacity-80" : "text-muted-foreground")}>
-                    {stats?.free ?? 0} free
-                  </span>
-                  {stats?.picked > 0 && (
-                    <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-orange text-[11px] font-bold text-navy">
-                      {stats.picked}
+                  {courtNoun} {court.id}
+                  {picked > 0 && (
+                    <span className="ml-1.5 inline-flex size-[18px] items-center justify-center rounded-full bg-orange align-[1px] text-[10px] font-bold text-navy">
+                      {picked}
                       <span className="sr-only"> selected</span>
                     </span>
                   )}
@@ -257,20 +247,29 @@ export function TimeSlotSelector({
         </div>
       )}
 
-      {/* Live status */}
+      {hasSurge && (
+        <div className="flex gap-2.5 rounded-2xl bg-card p-3.5 text-sm text-muted-foreground shadow-soft">
+          <Sun className="mt-0.5 size-[18px] shrink-0 text-orange" aria-hidden />
+          <p>
+            <span className="font-semibold text-foreground">Same-day pricing.</span> Some peak slots are priced higher
+            today.
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
           <span className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-slot-open opacity-60 motion-reduce:hidden" />
             <span className="relative inline-flex size-2 rounded-full bg-slot-open" />
           </span>
-          {isRefreshing ? "Updating availability…" : "Live · updates every 5 seconds"}
+          {isRefreshing ? "Updating availability…" : "Live availability"}
         </p>
         {onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground hover:bg-secondary"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-foreground hover:bg-secondary"
           >
             <RefreshCw className={cn("size-3.5", isRefreshing && "animate-spin motion-reduce:animate-none")} aria-hidden />
             Refresh
@@ -278,20 +277,15 @@ export function TimeSlotSelector({
         )}
       </div>
 
-      {/* Slots */}
       {activeCourt && (
-        <div className="space-y-5" role="tabpanel" aria-label={`${activeCourt.name} times`}>
-          {hiddenPastGroups > 0 && (
-            <p className="text-xs text-muted-foreground">Earlier times today have passed.</p>
-          )}
+        <div role="tabpanel" aria-label={`${activeCourt.name} times`} className="space-y-1">
+          {hiddenPastGroups > 0 && <p className="text-xs text-muted-foreground">Earlier times today have passed.</p>}
           {groups
             .filter((g) => !g.allPast)
             .map((group) => (
               <section key={group.key} aria-label={group.label}>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {group.label}
-                </h4>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <h4 className="mb-2 mt-1.5 text-[13px] font-semibold text-muted-foreground">{group.label}</h4>
+                <div className="grid grid-cols-3 gap-2 pt-1.5">
                   {group.slots.map((slot) => {
                     const { state, blockReason } = cellState(slot, activeCourt, selectedSlots);
                     return (
@@ -314,87 +308,69 @@ export function TimeSlotSelector({
 
       <Legend />
 
-      {/* Recommendations (same scores as before, now in a popover) */}
       {recommendedCount > 0 && recommended.length > 0 && (
-        <div className="rounded-2xl bg-accent p-3.5">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Sparkles className="size-4 text-orange" aria-hidden />
-            Recommended for you ({recommendedCount})
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {recommended.map((slot) => (
-              <li key={slot.id}>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-8 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold text-foreground shadow-soft"
-                    >
-                      {formatSlotRange(slot.startTime, slot.endTime)}
-                      <Info className="size-3 text-muted-foreground" aria-hidden />
-                      <span className="sr-only">: show recommendation scores</span>
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent side="top" className="w-64 rounded-2xl p-4">
-                    <p className="text-sm font-semibold">Recommendation scores</p>
-                    <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
-                      <dt className="text-muted-foreground">History</dt>
-                      <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.history)}</dd>
-                      <dt className="text-muted-foreground">Weather</dt>
-                      <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.weather)}</dd>
-                      <dt className="text-muted-foreground">Peak hours</dt>
-                      <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.peak)}</dd>
-                      <dt className="text-muted-foreground">Availability</dt>
-                      <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.availability)}</dd>
-                      <dt className="font-semibold">Total combined</dt>
-                      <dd className="text-right font-semibold">{Number(slot.slotRecommendation.score) || 0}%</dd>
-                    </dl>
-                  </PopoverContent>
-                </Popover>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground underline decoration-orange decoration-2 underline-offset-4"
+            >
+              <Info className="size-3.5" aria-hidden />
+              Why some slots are marked Best
+            </button>
+          </PopoverTrigger>
+          <PopoverContent side="top" className="w-72 rounded-2xl p-4">
+            <p className="text-sm font-semibold">Recommendation scores</p>
+            <div className="mt-2 max-h-64 space-y-3 overflow-y-auto">
+              {recommended.map((slot) => (
+                <dl key={slot.id} className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs">
+                  <dt className="col-span-2 font-semibold">{formatSlotRange(slot.startTime, slot.endTime)}</dt>
+                  <dt className="text-muted-foreground">History</dt>
+                  <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.history)}</dd>
+                  <dt className="text-muted-foreground">Weather</dt>
+                  <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.weather)}</dd>
+                  <dt className="text-muted-foreground">Peak hours</dt>
+                  <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.peak)}</dd>
+                  <dt className="text-muted-foreground">Availability</dt>
+                  <dd className="text-right">{asPercent(slot.slotRecommendation.factors?.availability)}</dd>
+                  <dt className="font-semibold">Total combined</dt>
+                  <dd className="text-right font-semibold">{Number(slot.slotRecommendation.score) || 0}%</dd>
+                </dl>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
       )}
 
-      {/* Selection summary */}
       {selectedSlots.length > 0 && (
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-semibold text-foreground">
-              {selectedSlots.length} {selectedSlots.length === 1 ? "slot" : "slots"} selected
-            </p>
-            {onCancel && (
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {selectedSlots.map((slotKey) => {
+            const [slotId, courtIdStr] = slotKey.split("-");
+            const slot = timeSlots.find((s) => s.id === slotId);
+            const courtId = Number(courtIdStr);
+            const label = `${courtNoun} ${courtId} · ${slot ? formatSlotRange(slot.startTime, slot.endTime) : ""}`;
+            return (
               <button
+                key={slotKey}
                 type="button"
-                onClick={onCancel}
-                className="h-8 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
+                onClick={() => onSlotSelect(slotId, courtId)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-card pl-3 pr-2 text-xs font-semibold text-foreground shadow-soft"
+                aria-label={`Remove ${label}`}
               >
-                Clear all
+                {label}
+                <X className="size-3.5 text-muted-foreground" aria-hidden />
               </button>
-            )}
-          </div>
-          <ul className="flex flex-wrap gap-2">
-            {selectedSlots.map((slotKey) => {
-              const [slotId, courtIdStr] = slotKey.split("-");
-              const slot = timeSlots.find((s) => s.id === slotId);
-              const courtId = Number(courtIdStr);
-              const label = `Court ${courtId} · ${slot ? formatSlotRange(slot.startTime, slot.endTime) : ""}`;
-              return (
-                <li key={slotKey}>
-                  <button
-                    type="button"
-                    onClick={() => onSlotSelect(slotId, courtId)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary pl-3 pr-2 text-xs font-semibold text-foreground hover:bg-secondary/70"
-                    aria-label={`Remove ${label}`}
-                  >
-                    {label}
-                    <X className="size-3.5 text-muted-foreground" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+            );
+          })}
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="h-8 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          )}
         </div>
       )}
     </div>

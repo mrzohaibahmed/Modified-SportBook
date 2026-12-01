@@ -46,9 +46,9 @@ export function FeaturesSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }}
               transition={{ delay: index * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-3xl bg-surface p-7"
+              className="rounded-[20px] bg-card p-7 shadow-soft"
             >
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-card shadow-soft">
+              <div className="flex size-12 items-center justify-center rounded-[14px] bg-orange/12">
                 <Icon className="size-6 text-orange" aria-hidden />
               </div>
               <h3 className="mt-6 text-lg font-semibold text-foreground">{title}</h3>

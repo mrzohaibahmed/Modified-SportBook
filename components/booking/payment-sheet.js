@@ -4,8 +4,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { useIsMobile } from "@/hooks/use-mobile"
 
-const TITLE = "Confirm & pay"
-const DESCRIPTION = "Your slots are held for a few minutes while you check out."
+const TITLE = "Confirm and pay"
+const DESCRIPTION = "Check your booking, then pay securely with Stripe."
 
 /**
  * Payment step container: bottom sheet on phones, centred modal on larger
@@ -17,9 +17,9 @@ export function PaymentSheet({ open, onOpenChange, children }) {
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[92dvh]">
-          <DrawerHeader className="px-5 pb-2 text-left">
-            <DrawerTitle className="text-2xl font-bold tracking-tight">{TITLE}</DrawerTitle>
+        <DrawerContent className="max-h-[92dvh] rounded-t-[22px] bg-background">
+          <DrawerHeader className="px-5 pb-2 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
+            <DrawerTitle className="text-[22px] font-bold tracking-tight">{TITLE}</DrawerTitle>
             <DrawerDescription>{DESCRIPTION}</DrawerDescription>
           </DrawerHeader>
           <div className="pb-safe overflow-y-auto px-5 pb-6">{children}</div>
@@ -30,7 +30,7 @@ export function PaymentSheet({ open, onOpenChange, children }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-7 sm:max-w-xl">
+      <DialogContent className="rounded-[22px] bg-background p-6 sm:max-w-[480px]">
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl font-bold tracking-tight">{TITLE}</DialogTitle>
           <DialogDescription>{DESCRIPTION}</DialogDescription>

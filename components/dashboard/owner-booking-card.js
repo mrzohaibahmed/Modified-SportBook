@@ -4,7 +4,7 @@ import { Calendar, Clock, Hash, Mail, MessageSquare, User } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { formatPKR } from "@/lib/currency"
+import { formatPrice as formatPKR } from "@/lib/price-format"
 import {
   bookingStatusBadgeClass,
   formatBookingDate,

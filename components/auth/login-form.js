@@ -101,14 +101,14 @@ export function LoginForm({ onLogin }) {
   }
 
   return (
-    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-3xl border-0 py-0 shadow-lift">
-      <CardHeader className="space-y-2 px-6 pb-2 pt-8 sm:px-8">
-        <CardTitle className="text-center text-3xl font-bold tracking-tight">Login</CardTitle>
-        <CardDescription className="text-center text-sm">
+    <Card className="mx-auto w-full max-w-md gap-0 overflow-hidden rounded-[20px] border-0 py-0 shadow-soft max-sm:overflow-visible max-sm:bg-transparent max-sm:shadow-none">
+      <CardHeader className="space-y-2 px-6 pb-2 pt-8 max-sm:px-0 max-sm:pt-0 sm:px-8">
+        <CardTitle className="text-center text-3xl font-bold tracking-tight max-sm:text-left max-sm:text-[34px] max-sm:font-extrabold">Login</CardTitle>
+        <CardDescription className="text-center text-sm max-sm:text-left max-sm:text-[15px]">
           Welcome back! Please sign in to your account
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-6 pb-8 pt-4 sm:px-8">
+      <CardContent className="px-6 pb-8 pt-4 max-sm:px-0 sm:px-8">
         <form onSubmit={handleSubmit} noValidate autoComplete="on" className="space-y-3.5">
           <div>
             <Label htmlFor="email">Email</Label>

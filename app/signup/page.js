@@ -36,7 +36,7 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main id="main" className="flex flex-1 items-center justify-center bg-surface px-4 py-10 sm:py-16">
+      <main id="main" className="flex flex-1 items-start justify-center bg-background px-4 pb-10 pt-10 sm:items-center sm:py-16">
         <SignupForm onSignup={handleSignup} />
       </main>
       <Footer />

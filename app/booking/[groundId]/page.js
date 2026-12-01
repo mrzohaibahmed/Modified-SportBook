@@ -15,18 +15,8 @@ import { DateStrip } from "@/components/booking/date-strip";
 import { PaymentSheet } from "@/components/booking/payment-sheet";
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal";
 import { GroundReviews } from "@/components/ground/ground-reviews";
-import {
-  CalendarDays,
-  ChevronLeft,
-  Images,
-  LayoutGrid,
-  MapPin,
-  Navigation,
-  SearchX,
-  Star,
-  Tag,
-  Trophy,
-} from "lucide-react";
+import { MobileNavBar, CircleButton } from "@/components/layout/mobile-nav-bar";
+import { CalendarDays, ChevronLeft, Images, MapPin, Navigation, SearchX, Share } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   getLocalDateString,
@@ -35,9 +25,10 @@ import {
   isValidCalendarYMD,
   isValidBookableYMD,
   getMaxBookableDateString,
+  formatYMDForDisplay,
 } from "@/lib/booking-datetime";
-import { formatPKR } from "@/lib/currency";
-import { showError, showWarning } from "@/lib/toast";
+import { formatPrice, formatPriceShort } from "@/lib/price-format";
+import { showError, showSuccess, showWarning } from "@/lib/toast";
 import { apiFetch, authFetch } from "@/lib/api-client";
 
 const GroundLocationMap = dynamic(() => import("@/components/ground/ground-location-map"), {
@@ -96,6 +87,7 @@ export default function BookingPage() {
   // UI-only state for the redesigned page
   const [isProceeding, setIsProceeding] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [heroIndex, setHeroIndex] = useState(0);
   const todayStr = getLocalDateString();
   const shownRecommendationSignatureRef = useRef("");
   const maxBookableDateStr = getMaxBookableDateString();
@@ -1214,122 +1206,167 @@ export default function BookingPage() {
   const directionsUrl = hasLocation
     ? `https://www.google.com/maps/dir/?api=1&destination=${ground.latitude},${ground.longitude}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ground.address || ground.name)}`;
-  const stepIndex = currentStep === "date" ? 0 : currentStep === "slot" ? 1 : 2;
   const showTimes = currentStep !== "date" && !!selectedDate;
+  // Phones: the time picker is its own "Choose a time" screen.
+  const showTimeScreen = currentStep !== "date";
   const canBook = currentStep === "slot" && selectedSlots.length > 0 && !isProceeding;
   const rating = Number(ground.rating || 0);
+  const courtCount = Number(ground.courts || 0);
+  const area = ground.address?.split(",").slice(0, 2).join(",").trim() || ground.address || "";
+  const hours = selectedSlots.length;
+
+  const shortDate = (() => {
+    if (!selectedDate) return "";
+    const wd = formatYMDForDisplay(selectedDate, { weekday: "short" });
+    const d = formatYMDForDisplay(selectedDate, { day: "numeric" });
+    const m = formatYMDForDisplay(selectedDate, { month: "short" });
+    return `${wd} ${d} ${m}`;
+  })();
+  const barTitle = hours ? formatPrice(totalPrice) : "Select hours";
+  const barSub = hours ? `${hours} ${hours === 1 ? "hr" : "hrs"} · ${shortDate}` : "Tap one or more slots";
+
+  const startBooking = () => {
+    const d = String(selectedDate || "").trim();
+    handleDateSelect(d && isValidBookableYMD(d, todayStr) ? d : todayStr);
+  };
+
+  const handleShare = async () => {
+    const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: ground.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showSuccess("Link copied");
+      }
+    } catch {
+      // Share sheet dismissed.
+    }
+  };
 
   const facts = [
-    { icon: Tag, label: "Price", value: `${formatPKR(headerPricePerHour)}`, sub: "per hour" },
-    { icon: LayoutGrid, label: "Courts", value: String(ground.courts || 0), sub: Number(ground.courts) === 1 ? "court" : "courts" },
-    { icon: Star, label: "Rating", value: rating > 0 ? rating.toFixed(1) : "New", sub: rating > 0 ? "out of 5" : "no ratings yet" },
-    { icon: Trophy, label: "Sport", value: ground.sportType || "—", sub: "indoor" },
+    { value: rating > 0 ? `${rating.toFixed(1)}★` : "New", label: rating > 0 ? "Rating" : "No ratings yet" },
+    { value: String(courtCount), label: courtCount === 1 ? "Court" : "Courts" },
+    { value: formatPriceShort(headerPricePerHour), label: "PKR / hr" },
+    { value: ground.sportType || "—", label: "Sport" },
   ];
 
-  const bookingPanel = (
-    <div className="rounded-3xl bg-card p-5 shadow-lift ring-1 ring-border/60 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p>
-          <span className="text-2xl font-bold tracking-tight text-foreground">{formatPKR(headerPricePerHour)}</span>
-          <span className="text-sm text-muted-foreground"> / hour</span>
-        </p>
-        {ground.dynamic && selectedDate === todayStr && (
-          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-foreground">
-            Today&apos;s price
-          </span>
-        )}
-      </div>
+  const factsEl = (
+    <ul className="grid grid-cols-4 rounded-[18px] bg-card shadow-soft" aria-label="Quick facts">
+      {facts.map((f, i) => (
+        <li key={f.label} className={cn("min-w-0 px-1 py-3 text-center", i < 3 && "border-r border-border")}>
+          <span className={cn("block truncate font-bold text-foreground", f.value.length > 6 ? "text-[13px] leading-[25px] sm:text-[15px]" : "text-[17px]")}>{f.value}</span>
+          <span className="block truncate text-xs text-muted-foreground">{f.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
-      <ol className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold" aria-label="Booking progress">
-        {["Date", "Time", "Pay"].map((label, i) => (
-          <li key={label} className="flex items-center gap-2" aria-current={i === stepIndex ? "step" : undefined}>
-            <span
-              className={cn(
-                "flex size-6 items-center justify-center rounded-full transition-colors",
-                i <= stepIndex ? "bg-orange text-navy" : "bg-secondary text-muted-foreground"
-              )}
-            >
-              {i + 1}
-            </span>
-            <span className={i <= stepIndex ? "text-foreground" : "text-muted-foreground"}>{label}</span>
-            {i < 2 && <span className="h-px w-5 bg-border" aria-hidden />}
-          </li>
-        ))}
-      </ol>
+  const sectionHead = (title, link) => (
+    <div className="mb-2.5 mt-5 flex items-baseline justify-between gap-3">
+      <h2 className="text-[21px] font-bold tracking-[-0.015em] text-foreground">{title}</h2>
+      {link}
+    </div>
+  );
 
-      <div className="mt-6">
-        <h2 className="mb-3 text-base font-semibold text-foreground">{showTimes ? "Date" : "Pick a date"}</h2>
-        <DateStrip
-          todayStr={todayStr}
-          maxDateStr={maxBookableDateStr}
+  const picker = (
+    <div className="space-y-3.5">
+      <DateStrip
+        todayStr={todayStr}
+        maxDateStr={maxBookableDateStr}
+        selectedDate={selectedDate}
+        onSelect={handlePickDate}
+        disabled={isProceeding}
+      />
+      {showTimes ? (
+        <TimeSlotSelector
           selectedDate={selectedDate}
-          onSelect={handlePickDate}
-          disabled={isProceeding}
+          timeSlots={timeSlots}
+          courts={courts}
+          pricePerHour={headerPricePerHour}
+          onSlotSelect={handleSlotSelect}
+          selectedSlots={selectedSlots}
+          recommendedCount={recommendedSlots.length}
+          onRefresh={handleManualRefresh}
+          onCancel={handleClearSelection}
+          isRefreshing={isRefreshing}
         />
-      </div>
-
-      <div className="mt-6">
-        {showTimes ? (
-          <>
-            <h2 className="mb-3 text-base font-semibold text-foreground">Pick your times</h2>
-            <TimeSlotSelector
-              selectedDate={selectedDate}
-              timeSlots={timeSlots}
-              courts={courts}
-              pricePerHour={headerPricePerHour}
-              onSlotSelect={handleSlotSelect}
-              selectedSlots={selectedSlots}
-              recommendedCount={recommendedSlots.length}
-              onRefresh={handleManualRefresh}
-              onCancel={handleClearSelection}
-              isRefreshing={isRefreshing}
-            />
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-secondary px-5 py-8 text-center">
-            <CalendarDays className="size-6 text-orange" aria-hidden />
-            <p className="text-sm font-medium text-foreground">Choose a date to see live availability</p>
-            <p className="text-xs text-muted-foreground">You can book up to 30 days ahead, one hour at a time.</p>
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6 hidden items-center justify-between gap-4 border-t border-border pt-5 md:flex">
-        <div aria-live="polite">
-          <p className="text-xs text-muted-foreground">
-            {selectedSlots.length
-              ? `${selectedSlots.length} ${selectedSlots.length === 1 ? "slot" : "slots"} selected`
-              : "No slots selected"}
-          </p>
-          <p className="text-xl font-bold tracking-tight text-foreground">{formatPKR(totalPrice)}</p>
+      ) : (
+        <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-secondary px-5 py-7 text-center">
+          <CalendarDays className="size-6 text-orange" aria-hidden />
+          <p className="text-sm font-semibold text-foreground">Pick a date to see live availability</p>
+          <p className="text-xs text-muted-foreground">Book up to 30 days ahead, one hour at a time.</p>
         </div>
-        <Button size="lg" className="min-w-36" onClick={handleBook} disabled={!canBook}>
-          {isProceeding ? "Holding slots…" : "Book"}
-        </Button>
-      </div>
+      )}
     </div>
   );
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
+    <div className="flex min-h-screen w-full flex-col bg-background">
       <Header user={user} onLogout={logout} hideTabBar />
-      <main id="main" className="flex-1 bg-background pb-16 pt-4 sm:pt-6">
-        <div className="container">
-          <button
-            type="button"
-            onClick={handleLeaveToGrounds}
-            className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ChevronLeft className="size-5" aria-hidden />
-            Discover
-          </button>
 
-          {/* Hero */}
-          <div className="relative mt-3">
+      {/* ---------- Ground details (always on desktop; first screen on phones) ---------- */}
+      <div className={cn(showTimeScreen && "hidden lg:block")}>
+        <MobileNavBar
+          title={ground.name}
+          onBack={handleLeaveToGrounds}
+          backLabel="Back to grounds"
+          actions={
+            <CircleButton onClick={handleShare} aria-label="Share this ground">
+              <Share className="size-[18px]" aria-hidden />
+            </CircleButton>
+          }
+        />
+
+        <main id="main" className="pb-32 lg:pb-16">
+          {/* Phone/tablet hero: full-bleed, swipeable */}
+          <div className="relative h-[330px] w-full overflow-hidden bg-secondary sm:h-[420px] lg:hidden">
+            <div
+              className="no-scrollbar relative flex h-full snap-x snap-mandatory overflow-x-auto"
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                setHeroIndex(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+              }}
+            >
+              {heroImages.map((src, i) => (
+                <button
+                  key={`${src}-${i}`}
+                  type="button"
+                  onClick={() => setGalleryOpen(true)}
+                  className="relative h-full w-full shrink-0 snap-start"
+                  aria-label={`Photo ${i + 1} of ${heroImages.length}. Open gallery`}
+                >
+                  <img src={src} alt="" className="size-full object-cover" />
+                </button>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/30 to-transparent" />
+            {heroImages.length > 1 && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3.5 flex justify-center gap-1.5" aria-hidden>
+                {heroImages.map((_, i) => (
+                  <span key={i} className={cn("size-[7px] rounded-full", i === heroIndex ? "bg-white" : "bg-white/50")} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mx-auto w-full max-w-[1180px] lg:px-10 lg:pt-9">
+            {/* Breadcrumb (tablet + desktop) */}
+            <nav aria-label="Breadcrumb" className="hidden px-4 pt-4 text-sm text-muted-foreground md:block lg:px-0 lg:pt-0">
+              <button type="button" onClick={handleLeaveToGrounds} className="font-medium text-foreground underline decoration-orange decoration-2 underline-offset-4">
+                Browse grounds
+              </button>
+              <span aria-hidden> › </span>
+              {ground.sportType}
+              <span aria-hidden> › </span>
+              <span className="text-foreground">{ground.name}</span>
+            </nav>
+
+            {/* Desktop gallery mosaic */}
             <div
               className={cn(
-                "grid gap-2 overflow-hidden rounded-3xl",
-                heroImages.length >= 3 ? "md:h-[440px] md:grid-cols-3 md:grid-rows-2" : ""
+                "relative mt-4 hidden overflow-hidden rounded-[22px] lg:grid",
+                heroImages.length >= 3 ? "h-[390px] grid-cols-[2fr_1fr] grid-rows-2 gap-2.5" : "h-[400px]"
               )}
             >
               {heroImages.slice(0, heroImages.length >= 3 ? 3 : 1).map((src, i) => (
@@ -1337,119 +1374,164 @@ export default function BookingPage() {
                   key={`${src}-${i}`}
                   type="button"
                   onClick={() => setGalleryOpen(true)}
-                  className={cn(
-                    "group relative block overflow-hidden bg-secondary",
-                    i === 0
-                      ? "aspect-[4/3] sm:aspect-[16/9] md:col-span-2 md:row-span-2 md:aspect-auto"
-                      : "hidden md:block",
-                    heroImages.length < 3 && "md:aspect-[21/9]"
-                  )}
-                  aria-label={i === 0 ? `View photos of ${ground.name}` : `View photo ${i + 1}`}
+                  className={cn("group relative overflow-hidden bg-secondary", i === 0 && heroImages.length >= 3 && "row-span-2")}
+                  aria-label={`Open photo ${i + 1}`}
                 >
-                  <img
-                    src={src}
-                    alt=""
-                    className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-                  />
+                  <img src={src} alt="" className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
                 </button>
               ))}
-            </div>
-            {galleryImages.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setGalleryOpen(true)}
-                className="absolute bottom-3 right-3 bg-glass backdrop-blur-md"
-              >
-                <Images className="size-4" aria-hidden />
-                {galleryImages.length > 1 ? `All ${galleryImages.length} photos` : "View photo"}
-              </Button>
-            )}
-          </div>
-
-          {/* Title */}
-          <div className="mt-6 sm:mt-8">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">{ground.name}</h1>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground sm:text-base">
-              {rating > 0 && (
-                <span className="flex items-center gap-1 font-semibold text-foreground">
-                  <Star className="size-4 fill-orange text-orange" aria-hidden />
-                  {rating.toFixed(1)}
-                </span>
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setGalleryOpen(true)}
+                  className="absolute bottom-3 right-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-glass px-3.5 text-sm font-semibold text-foreground shadow-soft backdrop-blur-md"
+                >
+                  <Images className="size-4" aria-hidden />
+                  All {galleryImages.length} photos
+                </button>
               )}
-              <span>{ground.sportType}</span>
-              <span className="flex min-w-0 items-center gap-1">
-                <MapPin className="size-4 shrink-0" aria-hidden />
-                <span className="truncate">{ground.address}</span>
-              </span>
-            </p>
-          </div>
+            </div>
 
-          {/* Body: facts → booking panel → details on phones; panel sticks on the right on desktop */}
-          <div className="mt-8 flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-10">
-            <section aria-label="Quick facts" className="lg:col-start-1 lg:row-start-1">
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {facts.map(({ icon: Icon, label, value, sub }) => (
-                  <li key={label} className="min-w-0 rounded-2xl bg-secondary p-4">
-                    <Icon className="size-5 text-orange" aria-hidden />
-                    <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
-                    <p className="truncate text-base font-semibold text-foreground">{value}</p>
-                    <p className="text-xs text-muted-foreground">{sub}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <div className="lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_410px] lg:items-start lg:gap-10">
+              {/* Left column */}
+              <div className="min-w-0 px-4 lg:px-0">
+                <div className="pt-[18px] lg:pt-0">
+                  <h1 className="text-[28px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground lg:text-[38px] lg:font-extrabold">
+                    {ground.name}
+                  </h1>
+                  <p className="mt-1 text-sm text-muted-foreground lg:text-base">
+                    {ground.sportType}
+                    {area ? ` · ${area}` : ""}
+                  </p>
+                </div>
 
-            <aside aria-label="Book this ground" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-              <div className="lg:sticky lg:top-24">{bookingPanel}</div>
-            </aside>
+                <div className="mt-3.5 lg:mt-5">{factsEl}</div>
 
-            <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-2">
-              {ground.description && (
-                <section aria-labelledby="about-heading">
-                  <h2 id="about-heading" className="text-2xl font-bold tracking-tight text-foreground">
-                    About this ground
-                  </h2>
-                  <p className="mt-3 max-w-prose whitespace-pre-line text-base leading-relaxed text-muted-foreground">
+                {ground.description && (
+                  <p className="mt-4 max-w-[62ch] whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground lg:text-base">
                     {ground.description}
                   </p>
-                </section>
-              )}
-
-              <section aria-labelledby="location-heading">
-                <h2 id="location-heading" className="text-2xl font-bold tracking-tight text-foreground">
-                  Location
-                </h2>
-                <p className="mt-2 text-sm text-muted-foreground">{ground.address}</p>
-                {hasLocation && (
-                  <div className="mt-4 h-64 overflow-hidden rounded-2xl bg-secondary sm:h-80">
-                    <GroundLocationMap latitude={ground.latitude} longitude={ground.longitude} name={ground.name} />
-                  </div>
                 )}
-                <Button asChild variant="secondary" className="mt-4">
-                  <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
-                    <Navigation className="size-4" aria-hidden />
-                    Get directions
-                  </a>
-                </Button>
-              </section>
 
-              <GroundReviews groundId={ground.id} />
+                <div className="lg:mt-2 lg:grid lg:grid-cols-2 lg:gap-5">
+                  <section aria-label="Location">
+                    {sectionHead(
+                      "Location",
+                      <a
+                        href={directionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[15px] font-medium text-foreground underline decoration-orange decoration-2 underline-offset-4"
+                      >
+                        <Navigation className="size-3.5" aria-hidden />
+                        Directions
+                      </a>
+                    )}
+                    {hasLocation ? (
+                      <div className="h-[150px] overflow-hidden rounded-[18px] bg-secondary shadow-soft lg:h-[200px]">
+                        <GroundLocationMap latitude={ground.latitude} longitude={ground.longitude} name={ground.name} />
+                      </div>
+                    ) : (
+                      <div className="flex h-[120px] items-center justify-center gap-2 rounded-[18px] bg-card text-sm text-muted-foreground shadow-soft">
+                        <MapPin className="size-4 text-orange" aria-hidden />
+                        Map not available
+                      </div>
+                    )}
+                    <p className="mt-2.5 flex items-start gap-1.5 text-sm text-muted-foreground">
+                      <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      {ground.address}
+                    </p>
+                  </section>
+
+                  <GroundReviews groundId={ground.id} />
+                </div>
+
+                <ul className="mt-5 divide-y divide-border rounded-[18px] bg-card shadow-soft">
+                  <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-[15px]">
+                    <span className="text-foreground">Cancellations</span>
+                    <span className="text-right text-muted-foreground">Free up to 2 hours before</span>
+                  </li>
+                  <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-[15px]">
+                    <span className="text-foreground">Payment</span>
+                    <span className="text-right text-muted-foreground">Secure checkout by Stripe</span>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Desktop sticky booking panel */}
+              <aside aria-label="Book this ground" className="hidden lg:sticky lg:top-[88px] lg:block">
+                <div className="rounded-[20px] bg-card pt-5 shadow-soft">
+                  <div className="flex items-baseline justify-between gap-3 px-4 pb-3">
+                    <p className="text-[22px] font-bold text-foreground">
+                      {formatPrice(headerPricePerHour)} <span className="text-sm font-normal text-muted-foreground">/ hour</span>
+                    </p>
+                    {rating > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        <span className="text-orange" aria-hidden>
+                          ★
+                        </span>{" "}
+                        {rating.toFixed(1)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="px-4">{picker}</div>
+                  <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border p-4">
+                    <div aria-live="polite" className="min-w-0">
+                      <p className="text-xl font-bold text-foreground">{barTitle}</p>
+                      <p className="truncate text-[13px] text-muted-foreground">
+                        {showTimes ? barSub : "Pick a date first"}
+                      </p>
+                    </div>
+                    <Button size="lg" className="shrink-0 px-6" onClick={handleBook} disabled={!canBook}>
+                      {isProceeding ? "Holding…" : "Book"}
+                    </Button>
+                  </div>
+                </div>
+              </aside>
             </div>
           </div>
-        </div>
-      </main>
-      <Footer />
+        </main>
 
-      <MobileBookingBar
-        count={selectedSlots.length}
-        total={totalPrice}
-        onBook={handleBook}
-        disabled={!canBook}
-        busy={isProceeding}
-        hint={showTimes ? null : "Pick a date to start"}
-      />
+        <div className="hidden lg:block">
+          <Footer />
+        </div>
+
+        {!showTimeScreen && (
+          <MobileBookingBar
+            title={formatPrice(headerPricePerHour)}
+            subtitle={`per hour · ${courtCount} ${courtCount === 1 ? "court" : "courts"}`}
+            onAction={startBooking}
+            actionLabel="Book"
+          />
+        )}
+      </div>
+
+      {/* ---------- Phones: "Choose a time" screen ---------- */}
+      {showTimeScreen && (
+        <div className="lg:hidden">
+          <MobileNavBar title="Choose a time" onBack={handleCancelToDateStep} backLabel={`Back to ${ground.name}`} />
+          <main id="main-times" className="mx-auto w-full max-w-2xl px-4 pb-36 pt-[62px] md:pt-6">
+            <button
+              type="button"
+              onClick={handleCancelToDateStep}
+              className="mb-3 hidden items-center gap-1 text-sm font-medium text-foreground md:inline-flex"
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+              {ground.name}
+            </button>
+            <h1 className="text-[30px] font-extrabold leading-[1.1] tracking-[-0.025em] text-foreground">Choose a time</h1>
+            <p className="mb-3.5 mt-1 text-[15px] text-muted-foreground">{ground.name}</p>
+            {picker}
+          </main>
+          <MobileBookingBar
+            title={barTitle}
+            subtitle={barSub}
+            onAction={handleBook}
+            actionLabel={isProceeding ? "Holding…" : "Book"}
+            disabled={!canBook}
+          />
+        </div>
+      )}
 
       <PaymentSheet
         open={currentStep === "form" && selectedSlots.length > 0}
@@ -1474,8 +1556,8 @@ export default function BookingPage() {
   );
 }
 
-/** Sticky bottom bar on phones: live total + Book. */
-function MobileBookingBar({ count, total, onBook, disabled, busy, hint }) {
+/** Frosted sticky bottom bar on phones/tablets: "PKR 5,000 · 2 hrs · Tue 1 Dec  [Book]". */
+function MobileBookingBar({ title, subtitle, onAction, actionLabel, disabled = false }) {
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-bottombar", "");
@@ -1483,16 +1565,14 @@ function MobileBookingBar({ count, total, onBook, disabled, busy, hint }) {
   }, []);
 
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-glass backdrop-blur-xl backdrop-saturate-150 md:hidden">
-      <div className="container flex h-20 items-center justify-between gap-4">
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-glass backdrop-blur-xl backdrop-saturate-[1.8] lg:hidden">
+      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-4 pt-3">
         <div className="min-w-0" aria-live="polite">
-          <p className="truncate text-xs text-muted-foreground">
-            {hint || (count ? `${count} ${count === 1 ? "slot" : "slots"} selected` : "No slots selected")}
-          </p>
-          <p className="text-xl font-bold tracking-tight text-foreground">{formatPKR(total)}</p>
+          <p className="truncate text-xl font-bold text-foreground">{title}</p>
+          <p className="truncate text-[13px] text-muted-foreground">{subtitle}</p>
         </div>
-        <Button size="lg" className="min-w-32" onClick={onBook} disabled={disabled}>
-          {busy ? "Holding…" : "Book"}
+        <Button size="lg" className="shrink-0 px-7" onClick={onAction} disabled={disabled}>
+          {actionLabel}
         </Button>
       </div>
     </div>
@@ -1501,21 +1581,19 @@ function MobileBookingBar({ count, total, onBook, disabled, busy, hint }) {
 
 function BookingPageSkeleton({ user, logout }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <Header user={user} onLogout={logout} hideTabBar />
-      <main id="main" className="flex-1 pb-16 pt-6" aria-busy="true">
-        <div className="container">
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="mt-4 aspect-[4/3] w-full rounded-3xl sm:aspect-[21/9]" />
-          <Skeleton className="mt-8 h-10 w-2/3 max-w-md" />
-          <Skeleton className="mt-3 h-5 w-1/2 max-w-sm" />
-          <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="grid h-fit grid-cols-2 gap-3 sm:grid-cols-4">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-28 rounded-2xl" />
-              ))}
+      <main id="main" className="flex-1 pb-16" aria-busy="true">
+        <Skeleton className="h-[330px] w-full rounded-none lg:hidden" />
+        <div className="mx-auto w-full max-w-[1180px] px-4 lg:px-10 lg:pt-9">
+          <Skeleton className="mt-4 hidden h-[390px] w-full rounded-[22px] lg:block" />
+          <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_410px] lg:gap-10">
+            <div>
+              <Skeleton className="h-8 w-2/3 max-w-md" />
+              <Skeleton className="mt-2 h-4 w-1/2 max-w-sm" />
+              <Skeleton className="mt-5 h-[68px] w-full rounded-[18px]" />
             </div>
-            <Skeleton className="h-[28rem] rounded-3xl" />
+            <Skeleton className="hidden h-[28rem] rounded-[20px] lg:block" />
           </div>
         </div>
         <span className="sr-only">Loading ground…</span>

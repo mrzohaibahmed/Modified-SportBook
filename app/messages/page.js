@@ -35,14 +35,11 @@ export default function MessagesPage() {
   const ready = !isLoading && user && (user.role === "player" || user.role === "owner")
 
   return (
-    <div className="flex flex-col bg-surface md:min-h-screen">
+    <div className="flex flex-col bg-background md:min-h-screen">
       <Header user={user} onLogout={logout} />
-      <main id="main" className="flex-1 md:pb-8 md:pt-8">
-        <div className="mx-auto w-full max-w-[1200px] md:px-8">
-          <h1 className="hidden text-4xl font-bold tracking-tight text-foreground md:mb-6 md:block md:text-5xl">
-            Messages
-          </h1>
-          <div className="h-[calc(100dvh-3.5rem-4.25rem-env(safe-area-inset-bottom))] md:h-[min(720px,calc(100dvh-14rem))]">
+      <main id="main" className="flex-1 md:pb-10 md:pt-7">
+        <div className="mx-auto w-full max-w-[1180px] md:px-10">
+          <div className="h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] md:h-[min(640px,calc(100dvh-8rem))]">
             {ready ? (
               <MessengerWindow
                 isOpen
@@ -53,7 +50,7 @@ export default function MessagesPage() {
                 activeBookingId={bookingId}
               />
             ) : (
-              <div className="flex h-full gap-4 md:rounded-3xl md:bg-card md:p-4 md:shadow-lift" aria-busy="true">
+              <div className="flex h-full gap-4 pt-10 md:rounded-[20px] md:bg-card md:p-4 md:shadow-soft" aria-busy="true">
                 <div className="w-full space-y-3 p-4 md:w-80 md:p-0">
                   {Array.from({ length: 5 }, (_, i) => (
                     <div key={i} className="flex items-center gap-3">

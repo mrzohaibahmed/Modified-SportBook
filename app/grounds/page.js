@@ -245,18 +245,14 @@ export default function GroundsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
-      <main id="main" className="flex-1 bg-background pb-16 pt-8 sm:pt-12">
-        <div className="container">
-          <div className="mb-8">
-            <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">Discover</h1>
-            <p className="mt-2 text-lg text-muted-foreground">Find the perfect sports facility for your next game.</p>
-          </div>
-
+      <main id="main" className="flex-1 bg-background pb-10 pt-10 md:pb-16 md:pt-9">
+        <div className="mx-auto w-full max-w-[1180px] px-4 md:px-10">
           <GroundBrowser
             grounds={grounds}
             isLoading={isLoadingGrounds}
             onBookGround={handleBookGround}
             onToggleFavorite={handleToggleFavorite}
+            userId={user?.uid}
           />
         </div>
       </main>

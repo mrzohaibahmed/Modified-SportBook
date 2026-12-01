@@ -1,86 +1,77 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { ChevronRight } from "lucide-react"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { GroundListingCard } from "@/components/ground/ground-listing-card"
-import { formatPKR } from "@/lib/currency"
+import { formatPrice } from "@/lib/price-format"
+import { cn } from "@/lib/utils"
 
+function ActionRow({ label, detail, onClick, destructive = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex min-h-12 w-full items-center justify-between gap-3 border-t border-border px-4 py-3 text-left text-[15px] transition-colors hover:bg-secondary/60",
+        destructive ? "text-[#d70015] dark:text-[#ff6961]" : "text-foreground"
+      )}
+    >
+      <span>{label}</span>
+      {!destructive && (
+        <span className="flex items-center gap-1 text-muted-foreground">
+          {detail}
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      )}
+    </button>
+  )
+}
+
+/** Owner's ground: photo card with attached iOS-style action rows. */
 export function GroundCard({ ground, onEdit, onDelete, onViewBookings, onBlockTime, onViewReviews }) {
   const [isGalleryOpen, setIsGalleryOpen] = useState(false)
 
-  const priceContent = (
-    <>
-      <div className="flex flex-col">
-        {ground.isDynamic ? (
-          <>
-            <span className="text-base font-semibold text-foreground">
-              Dynamic: {formatPKR(ground.dynamicPrice)}
-              <span className="text-sm font-normal text-muted-foreground"> / hour</span>
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Base: {formatPKR(ground.basePrice)}/hr
-            </span>
-          </>
-        ) : (
-          <span className="text-base font-semibold text-foreground">
-            {formatPKR(ground.price)}
-            <span className="text-sm font-normal text-muted-foreground"> / hour</span>
-          </span>
-        )}
-      </div>
-      <span className="text-sm text-muted-foreground">{ground.courts} courts</span>
-    </>
-  )
+  const priceContent = ground.isDynamic ? (
+    <p className="shrink-0 whitespace-nowrap text-right font-semibold text-foreground">
+      {formatPrice(ground.dynamicPrice)}
+      <span className="text-[13px] font-medium text-muted-foreground"> /hr</span>
+      <span className="block text-xs font-normal text-muted-foreground">Base {formatPrice(ground.basePrice)}</span>
+    </p>
+  ) : null
 
   return (
     <>
       <GroundListingCard
         ground={ground}
         priceContent={priceContent}
-        titleAddon={
-          !ground.isActive ? (
-            <Badge className="shrink-0 border-0 bg-orange/20 text-foreground">
-              Waiting for approval
-            </Badge>
-          ) : null
+        photoClassName="aspect-[16/8]"
+        topRight={
+          <span
+            className={cn(
+              "rounded-full bg-glass px-2.5 py-[5px] text-xs font-semibold backdrop-blur-md",
+              ground.isActive ? "text-foreground" : "text-foreground"
+            )}
+          >
+            {ground.isActive ? "Verified" : "Pending verification"}
+          </span>
         }
       >
-        <div className="grid grid-cols-2 gap-2">
-          <Button onClick={() => onViewBookings(ground.id)} size="sm">
-            Bookings
-          </Button>
-          <Button onClick={() => onBlockTime(ground.id)} variant="secondary" size="sm">
-            Block time
-          </Button>
-          <Button onClick={() => setIsGalleryOpen(true)} variant="secondary" size="sm">
-            View
-          </Button>
-          <Button onClick={() => onEdit(ground)} variant="secondary" size="sm">
-            Edit
-          </Button>
-          {onViewReviews && (
-            <Button onClick={() => onViewReviews(ground.id)} variant="secondary" size="sm" className="col-span-2">
-              View reviews
-            </Button>
-          )}
-          <Button
-            onClick={() => onDelete(ground.id)}
-            variant="ghost"
-            size="sm"
-            className="col-span-2 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
-          >
-            Delete ground
-          </Button>
+        <div>
+          <ActionRow label="Bookings" onClick={() => onViewBookings(ground.id)} />
+          <ActionRow label="Block time" onClick={() => onBlockTime(ground.id)} />
+          {onViewReviews && <ActionRow label="Reviews" onClick={() => onViewReviews(ground.id)} />}
+          <ActionRow label="Edit details" onClick={() => onEdit(ground)} />
+          <ActionRow
+            label="Photos"
+            detail={Array.isArray(ground.images) ? ground.images.length : 0}
+            onClick={() => setIsGalleryOpen(true)}
+          />
+          <ActionRow label="Delete ground" destructive onClick={() => onDelete(ground.id)} />
         </div>
       </GroundListingCard>
 
-      <GroundGalleryModal
-        ground={ground}
-        isOpen={isGalleryOpen}
-        onClose={() => setIsGalleryOpen(false)}
-      />
+      <GroundGalleryModal ground={ground} isOpen={isGalleryOpen} onClose={() => setIsGalleryOpen(false)} />
     </>
   )
 }

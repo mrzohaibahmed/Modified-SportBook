@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { Logo } from "@/components/layout/Header"
 
 const exploreLinks = [
   { href: "/", label: "Home" },
@@ -14,14 +15,11 @@ const legalLinks = [
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-border/70 bg-surface">
+    <footer className="mt-auto hidden border-t border-border bg-background md:block">
       <div className="container py-12">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-2">
-            <p className="text-lg font-bold tracking-tight">
-              <span className="text-navy dark:text-white">Sport</span>
-              <span className="text-orange">Book</span>
-            </p>
+            <Logo className="text-lg" />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               Your premier destination for booking indoor sports facilities. Play your favourite sports anytime,
               anywhere.

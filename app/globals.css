@@ -24,9 +24,16 @@
   --slot-selected: var(--vibrant-orange);
   --slot-held: #dc2626;
   --slot-booked: #9ca3af;
+  /* Pill fills/inks used by the slot grid (same hues, tuned for AA text) */
+  --slot-open-bg: rgb(39 174 96 / 0.13);
+  --slot-open-fg: #187a43;
+  --slot-held-bg: #fee2e2;
+  --slot-held-fg: #b91c1c;
+  --slot-fill: rgb(11 52 80 / 0.07);
+  --slot-muted: #8a96a3;
 
-  /* Surfaces & text */
-  --background: var(--white);
+  /* Surfaces & text: grey app background, white cards (iOS grouped style) */
+  --background: var(--muted-gray);
   --foreground: var(--navy-blue);
   --surface: var(--muted-gray);
   --card: var(--white);
@@ -37,22 +44,24 @@
   /* Orange buttons carry navy text: white on #ff8a00 is only 2.4:1, navy is 5.5:1 */
   --primary: var(--vibrant-orange);
   --primary-foreground: var(--navy-blue);
-  --secondary: #eef1f5;
+  --secondary: rgb(11 52 80 / 0.06);
   --secondary-foreground: var(--navy-blue);
   --muted: var(--muted-gray);
-  --muted-foreground: #4f5f6d;
+  --muted-foreground: #5b6b7a;
+  /* iOS control track (search field, segmented control) */
+  --control: rgb(118 118 128 / 0.12);
   --accent: color-mix(in srgb, var(--vibrant-orange) 12%, white);
   --accent-foreground: var(--navy-blue);
   --destructive: #dc2626;
   --destructive-foreground: var(--white);
-  --border: rgb(11 52 80 / 0.1);
+  --border: rgb(11 52 80 / 0.12);
   --input: rgb(11 52 80 / 0.16);
   /* Focus ring: navy in light mode (13:1), orange in dark mode */
   --ring: var(--navy-blue);
   --radius: 1rem;
 
-  --glass: rgb(255 255 255 / 0.72);
-  --shadow-color: 11 52 80;
+  --glass: rgb(255 255 255 / 0.8);
+  --shadow-color: 0 0 0;
 
   --sidebar: var(--white);
   --sidebar-foreground: var(--navy-blue);
@@ -76,32 +85,39 @@
 }
 
 .dark {
-  --background: #0e1013;
-  --foreground: #f3f5f7;
-  --surface: #0e1013;
-  --card: #181b1f;
-  --card-foreground: #f3f5f7;
-  --popover: #1d2025;
+  --background: #1a1a1a;
+  --foreground: #f5f7fa;
+  --surface: #1a1a1a;
+  --card: #262626;
+  --card-foreground: #f5f7fa;
+  --popover: #262626;
   --popover-foreground: #f3f5f7;
   --primary: var(--vibrant-orange);
   --primary-foreground: var(--navy-blue);
-  --secondary: #23272d;
-  --secondary-foreground: #f3f5f7;
-  --muted: #1d2025;
-  --muted-foreground: #a7b0ba;
+  --secondary: rgb(255 255 255 / 0.08);
+  --secondary-foreground: #f5f7fa;
+  --muted: #303030;
+  --muted-foreground: #a3a3a3;
+  --control: rgb(118 118 128 / 0.24);
   --accent: rgb(255 138 0 / 0.16);
   --accent-foreground: #f3f5f7;
   --destructive: #ef4444;
   --destructive-foreground: var(--white);
-  --border: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.12);
   --input: rgb(255 255 255 / 0.16);
   --ring: var(--vibrant-orange);
 
-  --glass: rgb(20 22 26 / 0.72);
+  --glass: rgb(30 30 30 / 0.75);
   --shadow-color: 0 0 0;
 
-  --slot-booked: #4b5563;
+  --slot-booked: #5c5c5c;
   --slot-held: #f87171;
+  --slot-open-bg: rgb(39 174 96 / 0.22);
+  --slot-open-fg: #4cd17f;
+  --slot-held-bg: rgb(220 38 38 / 0.22);
+  --slot-held-fg: #f87171;
+  --slot-fill: rgb(255 255 255 / 0.08);
+  --slot-muted: #7c7c7c;
 
   --sidebar: #14171a;
   --sidebar-foreground: #f3f5f7;
@@ -157,6 +173,13 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-glass: var(--glass);
+  --color-control: var(--control);
+  --color-slot-open-bg: var(--slot-open-bg);
+  --color-slot-open-fg: var(--slot-open-fg);
+  --color-slot-held-bg: var(--slot-held-bg);
+  --color-slot-held-fg: var(--slot-held-fg);
+  --color-slot-fill: var(--slot-fill);
+  --color-slot-muted: var(--slot-muted);
 
   /* Brand colours as real Tailwind colours, so bg-orange/90, border-orange,
      ring-navy/20 etc. all work (they were silent no-ops before). */
@@ -185,7 +208,7 @@
   --radius-2xl: calc(var(--radius) + 4px);
   --radius-3xl: calc(var(--radius) + 12px);
 
-  --shadow-soft: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 6px 20px rgb(var(--shadow-color) / 0.06);
+  --shadow-soft: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 8px 24px rgb(var(--shadow-color) / 0.08);
   --shadow-lift: 0 2px 6px rgb(var(--shadow-color) / 0.06), 0 18px 40px rgb(var(--shadow-color) / 0.12);
   --shadow-bar: 0 -1px 0 rgb(var(--shadow-color) / 0.06), 0 -8px 24px rgb(var(--shadow-color) / 0.06);
 
@@ -307,6 +330,9 @@
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
 }
 
 /* Mobile bottom UI: tab bar and the booking bar. Floating buttons and page
