@@ -78,7 +78,69 @@ describe("Stripe Connect routes act only on the caller's own account", () => {
       makeRequest("http://test/x?uid=owner-2", { headers: authHeader("token-owner-1") })
     );
     expect(res.status).toBe(200);
-    expect((await res.json()).stripeAccountId).toBe("acct_owner_1");
+    const body = await res.json();
+    expect(body.stripeAccountId).toBe("acct_owner_1");
+    expect(body.paymentsReady).toBe(true);
+  });
+});
+
+describe("Owners can always set up payouts", () => {
+  const missingAccount = () =>
+    Object.assign(new Error("No such account"), { code: "account_invalid", statusCode: 403 });
+  const onboard = (token) =>
+    ONBOARDING_LINK(makeRequest("http://test/x", { method: "POST", headers: authHeader(token), body: {} }));
+
+  it("creates and saves a Stripe account for an owner who has none", async () => {
+    const stripe = makeFakeStripe();
+    __setStripeClientForTests(stripe);
+    await User.updateOne({ uid: "owner-1" }, { $unset: { stripeAccountId: 1 } });
+
+    const res = await onboard("token-owner-1");
+    expect(res.status).toBe(200);
+    expect(stripe.accounts.create).toHaveBeenCalledTimes(1);
+    expect(stripe.accounts.create.mock.calls[0][0]).toMatchObject({ type: "express", email: "owner1@test.com" });
+    expect(stripe.accountLinks.create.mock.calls[0][0].account).toBe("acct_new_1");
+    expect((await User.findOne({ uid: "owner-1" }).lean()).stripeAccountId).toBe("acct_new_1");
+  });
+
+  it("replaces a saved account that doesn't exist in this Stripe mode (e.g. test -> live)", async () => {
+    const stripe = makeFakeStripe();
+    stripe.accounts.retrieve.mockRejectedValue(missingAccount());
+    __setStripeClientForTests(stripe);
+
+    const res = await onboard("token-owner-1");
+    expect(res.status).toBe(200);
+    expect((await User.findOne({ uid: "owner-1" }).lean()).stripeAccountId).toBe("acct_new_1");
+  });
+
+  it("keeps the existing account when it is valid", async () => {
+    const stripe = makeFakeStripe();
+    __setStripeClientForTests(stripe);
+    expect((await onboard("token-owner-1")).status).toBe(200);
+    expect(stripe.accounts.create).not.toHaveBeenCalled();
+    expect((await User.findOne({ uid: "owner-1" }).lean()).stripeAccountId).toBe("acct_owner_1");
+  });
+
+  it("never replaces the account on a temporary Stripe error", async () => {
+    const stripe = makeFakeStripe();
+    stripe.accounts.retrieve.mockRejectedValue(
+      Object.assign(new Error("connection reset"), { type: "StripeConnectionError" })
+    );
+    __setStripeClientForTests(stripe);
+
+    const res = await onboard("token-owner-1");
+    expect(res.status).toBe(500);
+    expect(stripe.accounts.create).not.toHaveBeenCalled();
+    expect((await User.findOne({ uid: "owner-1" }).lean()).stripeAccountId).toBe("acct_owner_1");
+  });
+
+  it("status reports no account (so the dashboard offers setup) when the saved one doesn't exist", async () => {
+    const stripe = makeFakeStripe();
+    stripe.accounts.retrieve.mockRejectedValue(missingAccount());
+    __setStripeClientForTests(stripe);
+    const res = await CONNECT_STATUS(makeRequest("http://test/x", { headers: authHeader("token-owner-1") }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ hasAccount: false, paymentsReady: false });
   });
 });
 

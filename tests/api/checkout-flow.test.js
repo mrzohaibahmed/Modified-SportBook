@@ -192,6 +192,43 @@ describe("POST /api/stripe/create-checkout-session", () => {
     expect(res.status).toBe(409);
   });
 
+  it.each([
+    [
+      "the owner's saved account doesn't exist in this Stripe mode",
+      (stripe) =>
+        stripe.accounts.retrieve.mockRejectedValue(
+          Object.assign(new Error("No such account"), { code: "account_invalid", statusCode: 403 })
+        ),
+    ],
+    [
+      "the owner hasn't finished Stripe onboarding",
+      (stripe) =>
+        stripe.accounts.retrieve.mockResolvedValue({ id: "acct_owner_1", charges_enabled: false, capabilities: { transfers: "inactive" } }),
+    ],
+  ])("refuses checkout with a clear message when %s", async (_case, setup) => {
+    const stripe = makeFakeStripe();
+    setup(stripe);
+    __setStripeClientForTests(stripe);
+    const reservationGroupId = await holdTwoSlots();
+
+    const res = await checkout("token-player-1", { groundId: String(ground._id), date: tomorrow(), reservationGroupId });
+    expect(res.status).toBe(409);
+    expect((await res.json()).message).toMatch(/can't accept online payments yet/);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(await CheckoutOrder.countDocuments({ reservationGroupId })).toBe(0);
+  });
+
+  it("refuses checkout when the owner has no Stripe account at all", async () => {
+    const stripe = makeFakeStripe();
+    __setStripeClientForTests(stripe);
+    await User.updateOne({ uid: "owner-1" }, { $unset: { stripeAccountId: 1 } });
+    const reservationGroupId = await holdTwoSlots();
+
+    const res = await checkout("token-player-1", { groundId: String(ground._id), date: tomorrow(), reservationGroupId });
+    expect(res.status).toBe(409);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
   it("expires the previous session when the player checks out the same selection again", async () => {
     const stripe = makeFakeStripe();
     __setStripeClientForTests(stripe);

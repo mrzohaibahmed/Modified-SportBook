@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
 import { requireOwner, AuthError } from "@/lib/auth/server-auth";
+import { retrieveOwnerAccount, isAccountPaymentReady } from "@/lib/stripe-connect";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,11 @@ export async function GET(request) {
       return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });
     }
 
-    if (!mongoUser.stripeAccountId) {
+    // A saved account that doesn't exist in this Stripe mode (e.g. a test
+    // account after switching to live keys) counts as "no account", so the
+    // dashboard offers setup -- which creates a fresh one.
+    const account = await retrieveOwnerAccount(stripe, mongoUser.stripeAccountId);
+    if (!account) {
       return NextResponse.json(
         {
           hasAccount: false,
@@ -24,12 +29,12 @@ export async function GET(request) {
           charges_enabled: false,
           payouts_enabled: false,
           details_submitted: false,
+          paymentsReady: false,
         },
         { status: 200 }
       );
     }
 
-    const account = await stripe.accounts.retrieve(mongoUser.stripeAccountId);
     return NextResponse.json(
       {
         hasAccount: true,
@@ -37,6 +42,8 @@ export async function GET(request) {
         charges_enabled: !!account.charges_enabled,
         payouts_enabled: !!account.payouts_enabled,
         details_submitted: !!account.details_submitted,
+        // Whether players can pay for this owner's grounds right now.
+        paymentsReady: isAccountPaymentReady(account),
         requirements: account.requirements,
       },
       { status: 200 }

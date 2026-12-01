@@ -637,8 +637,15 @@ export default function OwnerDashboard() {
     ;(acc[b.date] ||= []).push(b)
     return acc
   }, {})
+  // No account at all (or one that doesn't exist in this Stripe mode) also
+  // needs setup: until then players can't pay for this owner's grounds.
+  const noStripeAccount = !!stripeStatus && !stripeStatus.hasAccount
   const needsStripeSetup =
-    stripeStatus?.hasAccount && (!stripeStatus?.charges_enabled || !stripeStatus?.payouts_enabled)
+    !!stripeStatus &&
+    (!stripeStatus.hasAccount ||
+      stripeStatus.paymentsReady === false ||
+      !stripeStatus.charges_enabled ||
+      !stripeStatus.payouts_enabled)
 
   const statCards = [
     { label: "Total grounds", value: String(grounds.length), loading: groundsLoading },
@@ -652,8 +659,12 @@ export default function OwnerDashboard() {
   const stripeBanner = needsStripeSetup && (
     <div className="flex items-center gap-3 rounded-[18px] bg-orange/12 px-4 py-3.5 text-sm">
       <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-foreground">Stripe setup required</p>
-        <p className="text-muted-foreground">Connect payouts to receive 90% of each booking.</p>
+        <p className="text-[15px] font-semibold text-foreground">
+          {noStripeAccount ? "Set up payouts to accept bookings" : "Stripe setup required"}
+        </p>
+        <p className="text-muted-foreground">
+          Players can&apos;t book your grounds online until payouts are connected. You receive 90% of each booking.
+        </p>
       </div>
       <Button size="sm" className="ml-auto shrink-0 rounded-full" onClick={handleStripeOnboarding} disabled={stripeLoading}>
         {stripeLoading ? "Opening…" : "Set up"}
@@ -953,25 +964,35 @@ export default function OwnerDashboard() {
                       <div className={rowCls}>
                         <span className="text-foreground">Stripe Express</span>
                         <span className="text-right text-muted-foreground">
-                          {!stripeStatus?.hasAccount ? "Not created yet" : needsStripeSetup ? "Setup incomplete" : "Connected · 90% per booking"}
+                          {!stripeStatus
+                            ? "—"
+                            : noStripeAccount
+                              ? "Not set up"
+                              : needsStripeSetup
+                                ? "Setup incomplete"
+                                : "Connected · 90% per booking"}
                         </span>
                       </div>
                       {needsStripeSetup && (
                         <button type="button" onClick={handleStripeOnboarding} disabled={stripeLoading} className={cn(rowCls, "hover:bg-secondary/60")}>
-                          <span className="text-foreground">Complete Stripe setup</span>
+                          <span className="text-foreground">
+                            {stripeLoading ? "Opening Stripe…" : noStripeAccount ? "Set up Stripe payouts" : "Complete Stripe setup"}
+                          </span>
                           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={handleOpenStripeDashboard}
-                        disabled={stripeLoading}
-                        title={!stripeStatus?.hasAccount ? "Stripe account not created yet" : "Open your Stripe Express dashboard"}
-                        className={cn(rowCls, "hover:bg-secondary/60 disabled:opacity-60")}
-                      >
-                        <span className="text-foreground">{stripeLoading ? "Opening Stripe…" : "Stripe dashboard"}</span>
-                        <ExternalLink className="size-4 text-muted-foreground" aria-hidden />
-                      </button>
+                      {stripeStatus?.hasAccount && (
+                        <button
+                          type="button"
+                          onClick={handleOpenStripeDashboard}
+                          disabled={stripeLoading}
+                          title="Open your Stripe Express dashboard"
+                          className={cn(rowCls, "hover:bg-secondary/60 disabled:opacity-60")}
+                        >
+                          <span className="text-foreground">{stripeLoading ? "Opening Stripe…" : "Stripe dashboard"}</span>
+                          <ExternalLink className="size-4 text-muted-foreground" aria-hidden />
+                        </button>
+                      )}
                     </div>
                   </section>
                   <section>

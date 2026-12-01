@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
 import { getAppUrl } from "@/lib/app-url";
 import { requireOwner, AuthError } from "@/lib/auth/server-auth";
+import { ensureOwnerAccount } from "@/lib/stripe-connect";
 
 // POST /api/stripe/connect/onboarding-link
-// Creates an onboarding link for the CALLER's own connected account only.
-// Any uid in the body is ignored -- an onboarding link lets whoever opens it
-// fill in identity and bank details, so it must never be issued for another
-// owner's account.
+// Returns a Stripe onboarding link for the CALLER's own connected account.
+// The account is always taken from the verified owner's own record -- any
+// uid in the body is ignored. If the owner has no usable account (creating
+// it at signup failed, or the saved one doesn't exist in this Stripe mode,
+// e.g. after switching from test to live keys), a new one is created here,
+// so an owner can always set up payouts from the dashboard.
 export async function POST(request) {
   try {
     const { mongoUser } = await requireOwner(request);
@@ -17,16 +20,11 @@ export async function POST(request) {
       return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });
     }
 
-    if (!mongoUser.stripeAccountId) {
-      return NextResponse.json(
-        { message: "No Stripe account found for this owner yet" },
-        { status: 400 }
-      );
-    }
+    const { account } = await ensureOwnerAccount(stripe, mongoUser);
 
     const baseUrl = getAppUrl(request);
     const accountLink = await stripe.accountLinks.create({
-      account: mongoUser.stripeAccountId,
+      account: account.id,
       refresh_url: `${baseUrl}/owner-dashboard?stripe=refresh`,
       return_url: `${baseUrl}/owner-dashboard?stripe=return`,
       type: "account_onboarding",
@@ -39,7 +37,7 @@ export async function POST(request) {
     }
     console.error("❌ Error creating Stripe onboarding link:", error);
     return NextResponse.json(
-      { message: "Failed to create onboarding link" },
+      { message: "Couldn't start Stripe setup. Please try again in a few minutes." },
       { status: 500 }
     );
   }

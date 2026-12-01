@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
 import { requireOwner, AuthError } from "@/lib/auth/server-auth";
+import { retrieveOwnerAccount } from "@/lib/stripe-connect";
 
 // POST /api/stripe/connect/login-link
 // Returns a Stripe Express dashboard login link for the CALLER's own
@@ -16,14 +17,15 @@ export async function POST(request) {
       return NextResponse.json(stripeNotConfiguredResponseBody(), { status: 500 });
     }
 
-    if (!mongoUser.stripeAccountId) {
+    const account = await retrieveOwnerAccount(stripe, mongoUser.stripeAccountId);
+    if (!account) {
       return NextResponse.json(
-        { message: "No Stripe account found for this owner yet" },
+        { message: "Set up Stripe payouts first, then you can open your Stripe dashboard." },
         { status: 400 }
       );
     }
 
-    const loginLink = await stripe.accounts.createLoginLink(mongoUser.stripeAccountId);
+    const loginLink = await stripe.accounts.createLoginLink(account.id);
     return NextResponse.json({ url: loginLink.url }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthError) {

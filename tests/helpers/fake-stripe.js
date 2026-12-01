@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 export function makeFakeStripe({ transferDestination = "acct_owner_1" } = {}) {
   let sessionCounter = 0;
+  let accountCounter = 0;
   return {
     paymentIntents: {
       retrieve: vi.fn(async (id) => ({
@@ -38,8 +39,13 @@ export function makeFakeStripe({ transferDestination = "acct_owner_1" } = {}) {
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true,
+        capabilities: { card_payments: "active", transfers: "active" },
         requirements: {},
       })),
+      create: vi.fn(async () => {
+        accountCounter += 1;
+        return { id: `acct_new_${accountCounter}`, charges_enabled: false, payouts_enabled: false, capabilities: {} };
+      }),
     },
     accountLinks: {
       create: vi.fn(async (params) => ({ url: `https://connect.stripe.test/onboard/${params.account}` })),

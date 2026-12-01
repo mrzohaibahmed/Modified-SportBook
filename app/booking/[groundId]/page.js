@@ -16,7 +16,7 @@ import { PaymentSheet } from "@/components/booking/payment-sheet";
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal";
 import { GroundReviews } from "@/components/ground/ground-reviews";
 import { MobileNavBar, CircleButton } from "@/components/layout/mobile-nav-bar";
-import { CalendarDays, ChevronLeft, Images, MapPin, Navigation, SearchX, Share } from "lucide-react";
+import { CalendarDays, ChevronLeft, CreditCard, Images, MapPin, Navigation, SearchX, Share } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   getLocalDateString,
@@ -86,6 +86,8 @@ export default function BookingPage() {
   const [displayPricePerHour, setDisplayPricePerHour] = useState(null);
   // UI-only state for the redesigned page
   const [isProceeding, setIsProceeding] = useState(false);
+  // Can this ground be paid for online? null = unknown/still checking (don't block).
+  const [acceptsOnlinePayments, setAcceptsOnlinePayments] = useState(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
   const todayStr = getLocalDateString();
@@ -260,6 +262,25 @@ export default function BookingPage() {
       }
     };
     if (groundId) loadGround();
+  }, [groundId]);
+
+  // Whether the owner can receive payments yet. Loaded alongside the ground
+  // so players see "not bookable online yet" before picking slots, instead
+  // of an error at checkout.
+  useEffect(() => {
+    if (!groundId) return;
+    let cancelled = false;
+    fetch(`/api/grounds/payment-status?groundId=${encodeURIComponent(groundId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && typeof data?.acceptsOnlinePayments === "boolean") {
+          setAcceptsOnlinePayments(data.acceptsOnlinePayments);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [groundId]);
 
   // Update header price when the player picks a date: dynamic for today, base for future dates.
@@ -1216,7 +1237,8 @@ export default function BookingPage() {
   const showTimes = currentStep !== "date" && !!selectedDate;
   // Phones: the time picker is its own "Choose a time" screen.
   const showTimeScreen = currentStep !== "date";
-  const canBook = currentStep === "slot" && selectedSlots.length > 0 && !isProceeding;
+  const bookingUnavailable = acceptsOnlinePayments === false;
+  const canBook = currentStep === "slot" && selectedSlots.length > 0 && !isProceeding && !bookingUnavailable;
   const rating = Number(ground.rating || 0);
   const courtCount = Number(ground.courts || 0);
   const area = ground.address?.split(",").slice(0, 2).join(",").trim() || ground.address || "";
@@ -1233,6 +1255,7 @@ export default function BookingPage() {
   const barSub = hours ? `${hours} ${hours === 1 ? "hr" : "hrs"} · ${shortDate}` : "Tap one or more slots";
 
   const startBooking = () => {
+    if (bookingUnavailable) return;
     const d = String(selectedDate || "").trim();
     handleDateSelect(d && isValidBookableYMD(d, todayStr) ? d : todayStr);
   };
@@ -1273,6 +1296,18 @@ export default function BookingPage() {
     <div className="mb-2.5 mt-5 flex items-baseline justify-between gap-3">
       <h2 className="text-[21px] font-bold tracking-[-0.015em] text-foreground">{title}</h2>
       {link}
+    </div>
+  );
+
+  const unavailableNotice = (
+    <div role="status" className="flex items-start gap-3 rounded-2xl bg-secondary px-4 py-4">
+      <CreditCard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-foreground">Online booking isn&apos;t available yet</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          The owner is still setting up payments for this ground. Please check back soon.
+        </p>
+      </div>
     </div>
   );
 
@@ -1414,6 +1449,9 @@ export default function BookingPage() {
 
                 <div className="mt-3.5 lg:mt-5">{factsEl}</div>
 
+                {/* Phones/tablets: the desktop panel shows this instead */}
+                {bookingUnavailable && <div className="mt-3.5 lg:hidden">{unavailableNotice}</div>}
+
                 {ground.description && (
                   <p className="mt-4 max-w-[62ch] whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground lg:text-base">
                     {ground.description}
@@ -1460,7 +1498,9 @@ export default function BookingPage() {
                   </li>
                   <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-[15px]">
                     <span className="text-foreground">Payment</span>
-                    <span className="text-right text-muted-foreground">Secure checkout by Stripe</span>
+                    <span className="text-right text-muted-foreground">
+                      {bookingUnavailable ? "Online payment not set up yet" : "Secure checkout by Stripe"}
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -1481,18 +1521,24 @@ export default function BookingPage() {
                       </p>
                     )}
                   </div>
-                  <div className="px-4">{picker}</div>
-                  <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border p-4">
-                    <div aria-live="polite" className="min-w-0">
-                      <p className="text-xl font-bold text-foreground">{barTitle}</p>
-                      <p className="truncate text-[13px] text-muted-foreground">
-                        {showTimes ? barSub : "Pick a date first"}
-                      </p>
-                    </div>
-                    <Button size="lg" className="shrink-0 px-6" onClick={handleBook} disabled={!canBook}>
-                      {isProceeding ? "Holding…" : "Book"}
-                    </Button>
-                  </div>
+                  {bookingUnavailable ? (
+                    <div className="px-4 pb-4">{unavailableNotice}</div>
+                  ) : (
+                    <>
+                      <div className="px-4">{picker}</div>
+                      <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border p-4">
+                        <div aria-live="polite" className="min-w-0">
+                          <p className="text-xl font-bold text-foreground">{barTitle}</p>
+                          <p className="truncate text-[13px] text-muted-foreground">
+                            {showTimes ? barSub : "Pick a date first"}
+                          </p>
+                        </div>
+                        <Button size="lg" className="shrink-0 px-6" onClick={handleBook} disabled={!canBook}>
+                          {isProceeding ? "Holding…" : "Book"}
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </aside>
             </div>
@@ -1506,9 +1552,14 @@ export default function BookingPage() {
         {!showTimeScreen && (
           <MobileBookingBar
             title={formatPrice(headerPricePerHour)}
-            subtitle={`per hour · ${courtCount} ${courtCount === 1 ? "court" : "courts"}`}
+            subtitle={
+              bookingUnavailable
+                ? "Online booking not available yet"
+                : `per hour · ${courtCount} ${courtCount === 1 ? "court" : "courts"}`
+            }
             onAction={startBooking}
             actionLabel="Book"
+            disabled={bookingUnavailable}
           />
         )}
       </div>
@@ -1528,7 +1579,7 @@ export default function BookingPage() {
             </button>
             <h1 className="text-[30px] font-extrabold leading-[1.1] tracking-[-0.025em] text-foreground">Choose a time</h1>
             <p className="mb-3.5 mt-1 text-[15px] text-muted-foreground">{ground.name}</p>
-            {picker}
+            {bookingUnavailable ? unavailableNotice : picker}
           </main>
           <MobileBookingBar
             title={barTitle}

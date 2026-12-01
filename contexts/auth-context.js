@@ -198,12 +198,14 @@ export function AuthProvider({ children }) {
   // 🟡 LOGIN
   const login = async ({ email, password }) => {
     setIsLoading(true);
+    let signedIn = false;
     try {
       const userCredential = await signInWithEmailAndPassword(
         auth,
         email,
         password
       );
+      signedIn = true;
 
       const firebaseUser = userCredential.user;
 
@@ -223,8 +225,19 @@ export function AuthProvider({ children }) {
       // "unverified", so force a fresh one.
       await firebaseUser.getIdToken(true);
 
-      // Fetch from MongoDB
-      let userFromDb = await fetchUserFromMongo(firebaseUser.uid);
+      // Fetch from MongoDB. 404 means no profile yet (accounts from before
+      // profiles were created at signup) and is handled below; any other
+      // failure is a real error -- surface it instead of guessing a role.
+      let userFromDb = null;
+      const profileRes = await authFetch(`/api/users/${firebaseUser.uid}`);
+      if (profileRes.ok) {
+        userFromDb = await profileRes.json();
+      } else if (profileRes.status !== 404) {
+        const body = await profileRes.json().catch(() => ({}));
+        throw new Error(
+          body?.message || `Could not load your account (error ${profileRes.status}). Please try again.`
+        );
+      }
 
       // Profiles are created at signup. This fallback only covers accounts
       // that signed up before that change (their role may still be waiting
@@ -267,7 +280,19 @@ export function AuthProvider({ children }) {
       return loggedInUser;
     } catch (error) {
       console.error("Login Error:", error);
-      throw new Error(error.message || "Login failed. Please try again.");
+      // Firebase accepted the password but finishing the login failed: sign
+      // back out so the app isn't left logged in with a guessed role.
+      if (signedIn && auth.currentUser) {
+        try {
+          await signOut(auth);
+        } catch {
+          // ignore
+        }
+      }
+      // Keep Firebase's error code so the form can show the right message.
+      const wrapped = new Error(error.message || "Login failed. Please try again.");
+      if (error?.code) wrapped.code = error.code;
+      throw wrapped;
     } finally {
       setIsLoading(false);
     }
@@ -349,6 +374,10 @@ export function AuthProvider({ children }) {
         }
 
         const mongoUser = await fetchUserFromMongo(firebaseUser.uid);
+
+        // The session may have changed while the profile was loading (e.g. a
+        // failed login signed back out); don't resurrect a stale user.
+        if (auth.currentUser?.uid !== firebaseUser.uid) return;
 
         const userData = {
           uid: firebaseUser.uid,

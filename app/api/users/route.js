@@ -6,6 +6,7 @@ import { getAdminAuth } from "@/lib/firebase-admin";
 import { authenticateRequest, requireAdmin, AuthError } from "@/lib/auth/server-auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { isDataUrl, isOwnCnicPath } from "@/lib/file-utils";
+import { ownerAccountParams } from "@/lib/stripe-connect";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
@@ -142,17 +143,11 @@ export async function POST(req) {
         console.warn("Stripe not configured. Skipping Connect account creation.");
       } else {
         try {
-          const account = await stripe.accounts.create({
-            type: "express",
-            email,
-            business_type: "individual",
-            capabilities: {
-              card_payments: { requested: true },
-              transfers: { requested: true },
-            },
-          });
+          const account = await stripe.accounts.create(ownerAccountParams(email));
           stripeAccountId = account.id;
         } catch (stripeError) {
+          // Not fatal: the owner can create it later with "Set up payouts" on
+          // the dashboard (POST /api/stripe/connect/onboarding-link).
           console.error("Error creating Stripe Connect account:", stripeError);
         }
       }

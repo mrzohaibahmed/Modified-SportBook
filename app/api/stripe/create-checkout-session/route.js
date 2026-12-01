@@ -18,6 +18,7 @@ import { normalizeRequestedSlots, sameSlotSet } from "@/lib/booking/slots";
 import { findSlotConflict } from "@/lib/booking/conflicts";
 import { supersedeOpenCheckouts } from "@/lib/booking/checkout-orders";
 import { getStripe, stripeNotConfiguredResponseBody } from "@/lib/stripe";
+import { retrieveOwnerAccount, isAccountPaymentReady } from "@/lib/stripe-connect";
 import { requireUser, AuthError } from "@/lib/auth/server-auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -140,8 +141,16 @@ export async function POST(request) {
     // never a client-supplied value.
     const ownerId = ground.ownerId;
     const owner = await User.findOne({ uid: ownerId }).lean();
-    if (!owner?.stripeAccountId) {
-      console.error(`Checkout blocked: owner ${ownerId} of ground ${groundId} has no Stripe account.`);
+    // The owner must be able to receive the transfer: a missing account, one
+    // that doesn't exist in this Stripe mode, or unfinished onboarding would
+    // otherwise only fail inside Stripe with a generic error.
+    const ownerAccount = await retrieveOwnerAccount(stripe, owner?.stripeAccountId);
+    if (!isAccountPaymentReady(ownerAccount)) {
+      console.error(
+        `Checkout blocked: owner ${ownerId} of ground ${groundId} can't receive payments (${
+          ownerAccount ? "Stripe setup incomplete" : "no usable Stripe account"
+        }).`
+      );
       return conflictResponse(
         "This ground can't accept online payments yet. Please contact the ground owner."
       );
@@ -184,7 +193,7 @@ export async function POST(request) {
       amount,
       totalPricePkr,
       platformFee,
-      ownerStripeAccountId: owner.stripeAccountId,
+      ownerStripeAccountId: ownerAccount.id,
       status: "open",
       expiresAt: new Date(expiresAtSeconds * 1000),
     });
@@ -227,7 +236,7 @@ export async function POST(request) {
           expires_at: expiresAtSeconds,
           payment_intent_data: {
             application_fee_amount: platformFee,
-            transfer_data: { destination: owner.stripeAccountId },
+            transfer_data: { destination: ownerAccount.id },
             metadata,
           },
           metadata,
