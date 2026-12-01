@@ -73,29 +73,22 @@ export default function PlayerDashboard() {
           isFavorite: favoriteIds.includes(g._id),
         }))
 
+        // Show favourites straight away at base price; dynamic prices are
+        // merged in when they arrive (they can depend on a slow weather lookup).
+        setGrounds(baseTransformed)
+        setGroundsLoading(false)
+
         // One request prices every ground (was one request per ground).
         const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id))
-        const withDynamic = await Promise.all(
-          baseTransformed.map(async (g) => {
-            try {
-              const pricing = prices[g.id]
-              if (!pricing) return g
-              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
-                return {
-                  ...g,
-                  price: pricing.pricePerHour,
-                  dynamic: true,
-                  basePrice: g.price,
-                }
-              }
-              return g
-            } catch {
-              return g
+        setGrounds((prev) =>
+          prev.map((g) => {
+            const pricing = prices[g.id]
+            if (!g.dynamic && pricing?.isDynamic && typeof pricing.pricePerHour === "number") {
+              return { ...g, price: pricing.pricePerHour, dynamic: true, basePrice: g.price }
             }
+            return g
           })
         )
-        
-        setGrounds(withDynamic)
       } catch (e) {
         console.error('Failed to load grounds and favorites', e)
       } finally {

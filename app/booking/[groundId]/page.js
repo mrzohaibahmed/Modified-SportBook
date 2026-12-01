@@ -90,6 +90,12 @@ export default function BookingPage() {
   const [heroIndex, setHeroIndex] = useState(0);
   const todayStr = getLocalDateString();
   const shownRecommendationSignatureRef = useRef("");
+  // Availability loader bookkeeping: ignore results from superseded loads,
+  // skip auto-refresh while a load is still running, and keep the last
+  // recommendations so "Best" badges don't flicker between refreshes.
+  const loadSeqRef = useRef(0);
+  const loadInFlightRef = useRef(false);
+  const recCacheRef = useRef({ date: "", map: new Map() });
   const maxBookableDateStr = getMaxBookableDateString();
 
   const bookingSearchFromState = ({ step, date, reservationId }) => {
@@ -407,12 +413,49 @@ export default function BookingPage() {
     restore();
   }, [draftStorageKey, sessionStorageKey, authLoading, isLoadingGround, ground?.id, user?.uid, resumeReservationGroupId, resumeDate, resumeStep, groundId, router]);
 
-  // Generate time slots and fetch blocked slots when date is selected
+  // Generate time slots and fetch blocked slots when date is selected.
+  // Availability (blocks, bookings, holds) and pricing are fetched in parallel
+  // and shown as soon as they arrive; slot recommendations (which can depend
+  // on a slow weather lookup) are merged in afterwards, so they never hold
+  // the slot grid up.
   const generateTimeSlotsAndFetchBlocks = async (force = false, dateOverride) => {
     const bookingDate = dateOverride ?? selectedDate;
     if (!bookingDate || !groundId) return;
 
+    const seq = ++loadSeqRef.current;
+    const isLatest = () => seq === loadSeqRef.current;
+    loadInFlightRef.current = true;
     setIsRefreshing(true);
+    const cacheMode = force ? "no-cache" : "default";
+
+    // Start everything at once.
+    const blockedReq = fetch(`/api/timeblocks?groundId=${groundId}&date=${bookingDate}`, { cache: cacheMode });
+    const bookingsReq = fetch(
+      `/api/bookings/occupied?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
+      { cache: cacheMode }
+    );
+    // Active temporary reservation holds (real-time slot locking). Sent with
+    // the caller's token so the server can tell us which holds are ours
+    // without revealing other players' ids.
+    const reservationsReq = apiFetch(`/api/reservations/active?groundId=${groundId}&date=${bookingDate}`, {
+      cache: cacheMode,
+    });
+    const pricingReq = fetch(
+      `/api/pricing/ground?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
+      { cache: cacheMode }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+    const recommendationsReq = apiFetch(
+      `/api/recommendations/slots?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(
+        bookingDate
+      )}&playerId=${encodeURIComponent(user?.uid || "")}`,
+      { cache: cacheMode }
+    )
+      .then((res) => (res.ok ? res.json().catch(() => ({})) : {}))
+      .then((payload) => (Array.isArray(payload?.slots) ? payload.slots.filter((slot) => slot?.isRecommended) : []))
+      .catch(() => []);
+
     try {
       // Generate all possible time slots (24-hour range 00:00 - 23:00)
       const allTimeSlots = [];
@@ -429,39 +472,16 @@ export default function BookingPage() {
         });
       }
 
-      // Fetch blocked slots for this ground and date
-      const blockedRes = await fetch(`/api/timeblocks?groundId=${groundId}&date=${bookingDate}`, {
-        cache: force ? 'no-cache' : 'default',
-      });
+      const [blockedRes, bookingsRes, reservationsRes] = await Promise.all([blockedReq, bookingsReq, reservationsReq]);
       const blockedSlotsPayload = blockedRes.ok ? await blockedRes.json() : [];
-      setBlockedSlots(blockedSlotsPayload);
-
-      // Fetch already-booked slots for this ground and date (slot times only)
-      const bookingsRes = await fetch(
-        `/api/bookings/occupied?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
-        { cache: force ? 'no-cache' : 'default' }
-      );
       const bookings = bookingsRes.ok ? await bookingsRes.json() : [];
-      const todayBookings = bookings.filter(
-        (b) => b.date === bookingDate && b.status !== "cancelled"
-      );
-      setDateBookings(todayBookings);
+      const todayBookings = bookings.filter((b) => b.date === bookingDate && b.status !== "cancelled");
+      const reservationsPayload = reservationsRes.ok ? await reservationsRes.json().catch(() => ({})) : {};
+      const reservations = Array.isArray(reservationsPayload?.reservations) ? reservationsPayload.reservations : [];
 
-      // Fetch active temporary reservation holds (real-time slot locking).
-      // Sent with the caller's token so the server can tell us which holds
-      // are ours without revealing other players' ids.
-      const reservationsRes = await apiFetch(
-        `/api/reservations/active?groundId=${groundId}&date=${bookingDate}`,
-        {
-          cache: force ? "no-cache" : "default",
-        }
-      );
-      const reservationsPayload = reservationsRes.ok
-        ? await reservationsRes.json().catch(() => ({}))
-        : {};
-      const reservations = Array.isArray(reservationsPayload?.reservations)
-        ? reservationsPayload.reservations
-        : [];
+      if (!isLatest()) return;
+      setBlockedSlots(blockedSlotsPayload);
+      setDateBookings(todayBookings);
       setActiveReservations(reservations);
 
       // Group reservations by their time window for fast lookup while rendering the grid.
@@ -543,26 +563,39 @@ export default function BookingPage() {
         };
       });
 
-      let recommendedRows = [];
-      try {
-        const recommendationsRes = await apiFetch(
-          `/api/recommendations/slots?groundId=${encodeURIComponent(groundId          )}&date=${encodeURIComponent(
-            bookingDate
-          )}&playerId=${encodeURIComponent(user?.uid || "")}`,
-          {
-            cache: force ? "no-cache" : "default",
-          }
-        );
-        const recommendationsPayload = recommendationsRes.ok
-          ? await recommendationsRes.json().catch(() => ({}))
-          : {};
-        recommendedRows = Array.isArray(recommendationsPayload?.slots)
-          ? recommendationsPayload.slots.filter((slot) => slot?.isRecommended)
-          : [];
-      } catch {
-        recommendedRows = [];
+      // Pricing: per-slot prices for the selected date.
+      const pricing = await pricingReq;
+      if (!isLatest()) return;
+      let slotPrices = {};
+      if (pricing) {
+        if (pricing.slotPrices && typeof pricing.slotPrices === "object") {
+          slotPrices = pricing.slotPrices;
+        }
+        setDisplayPricePerHour(resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr));
       }
 
+      // Until fresh recommendations arrive, keep the last ones for this date
+      // so the "Best" badges don't flicker on every auto-refresh.
+      const previousRecs = recCacheRef.current.date === bookingDate ? recCacheRef.current.map : new Map();
+      const withRecommendation = (slot, map) => {
+        const recommendation = map.get(`${slot.startTime}|${slot.endTime}`) || null;
+        return { ...slot, slotRecommendation: recommendation, isRecommendedSlot: !!recommendation };
+      };
+
+      const pricedTimeSlots = updatedTimeSlots.map((slot) =>
+        withRecommendation(
+          { ...slot, pricePerHour: slotPrices[slot.startTime] ?? ground?.basePrice ?? ground?.price },
+          previousRecs
+        )
+      );
+
+      setTimeSlots(pricedTimeSlots);
+      setLastUpdateTime(new Date());
+      setIsRefreshing(false);
+
+      // Recommendations: merged in when they arrive.
+      const recommendedRows = await recommendationsReq;
+      if (!isLatest()) return;
       const recommendationMap = new Map(
         recommendedRows.map((slot) => [
           `${slot.startTime}|${slot.endTime}`,
@@ -573,45 +606,14 @@ export default function BookingPage() {
           },
         ])
       );
-
-      const enrichedTimeSlots = updatedTimeSlots.map((slot) => {
-        const recommendation = recommendationMap.get(`${slot.startTime}|${slot.endTime}`) || null;
-        return {
-          ...slot,
-          slotRecommendation: recommendation,
-          isRecommendedSlot: !!recommendation,
-        };
-      });
-
-      let slotPrices = {};
-      try {
-        const pricingRes = await fetch(
-          `/api/pricing/ground?groundId=${encodeURIComponent(groundId)}&date=${encodeURIComponent(bookingDate)}`,
-          { cache: force ? "no-cache" : "default" }
-        );
-        if (pricingRes.ok) {
-          const pricing = await pricingRes.json();
-          if (pricing.slotPrices && typeof pricing.slotPrices === "object") {
-            slotPrices = pricing.slotPrices;
-          }
-          setDisplayPricePerHour(resolveDisplayPricePerHour(pricing, bookingDate, ground, todayStr));
-        }
-      } catch {
-        // Fall back to base price per slot below.
-      }
-
-      const pricedTimeSlots = enrichedTimeSlots.map((slot) => ({
-        ...slot,
-        pricePerHour: slotPrices[slot.startTime] ?? ground?.basePrice ?? ground?.price,
-      }));
+      recCacheRef.current = { date: bookingDate, map: recommendationMap };
+      setTimeSlots((prev) => prev.map((slot) => withRecommendation(slot, recommendationMap)));
 
       const compactRecommended = recommendedRows.map((slot) => ({
         startTime: slot.startTime,
         score: slot.score,
       }));
       setRecommendedSlots(compactRecommended);
-      setTimeSlots(pricedTimeSlots);
-      setLastUpdateTime(new Date());
 
       const shownSignature = `${bookingDate}:${compactRecommended
         .map((slot) => slot.startTime)
@@ -629,6 +631,7 @@ export default function BookingPage() {
         });
       }
     } catch (error) {
+      if (!isLatest()) return;
       console.error('Error loading time slots and blocks:', error);
       // Fallback to basic time slots (24-hour fallback)
       const fallbackSlots = [];
@@ -648,7 +651,10 @@ export default function BookingPage() {
       setActiveReservations([]);
       setRecommendedSlots([]);
     } finally {
-      setIsRefreshing(false);
+      if (isLatest()) {
+        setIsRefreshing(false);
+        loadInFlightRef.current = false;
+      }
     }
   };
 
@@ -669,7 +675,8 @@ export default function BookingPage() {
   useEffect(() => {
     if (currentStep === "slot" && selectedDate && groundId) {
       const interval = setInterval(() => {
-        console.log("🔄 Auto-refreshing availability...");
+        // Don't stack requests if the previous refresh is still running.
+        if (loadInFlightRef.current) return;
         generateTimeSlotsAndFetchBlocks(true);
       }, 5000); // Refresh every 5 seconds
 

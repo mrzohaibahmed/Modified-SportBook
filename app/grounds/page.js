@@ -111,30 +111,23 @@ export default function GroundsPage() {
           isFavorite: user?.uid ? favoriteIds.includes(ground._id) : false,
         }));
 
-        // Try to enhance with dynamic pricing (for owners that enabled it)
+        // Show the grounds straight away at base price. Dynamic prices (for
+        // owners that enabled them) can depend on a slow weather lookup, so
+        // they are merged in when they arrive instead of holding the page.
+        setGrounds(baseTransformed);
+        setIsLoadingGrounds(false);
+
         // One request prices every ground (was one request per ground).
         const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id));
-        const withDynamic = await Promise.all(
-          baseTransformed.map(async (g) => {
-            try {
-              const pricing = prices[g.id];
-              if (!pricing) return g;
-              if (pricing.isDynamic && typeof pricing.pricePerHour === "number") {
-                return { 
-                  ...g, 
-                  price: pricing.pricePerHour, 
-                  dynamic: true,
-                  basePrice: g.price,
-                };
-              }
-              return g;
-            } catch {
-              return g;
+        setGrounds((prev) =>
+          prev.map((g) => {
+            const pricing = prices[g.id];
+            if (!g.dynamic && pricing?.isDynamic && typeof pricing.pricePerHour === "number") {
+              return { ...g, price: pricing.pricePerHour, dynamic: true, basePrice: g.price };
             }
+            return g;
           })
         );
-
-        setGrounds(withDynamic);
       } catch (error) {
         console.error('Error fetching grounds:', error);
         // Fallback to mock data on error

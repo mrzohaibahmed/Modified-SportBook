@@ -243,33 +243,23 @@ export default function OwnerDashboard() {
           isActive: ground.isActive,
         }))
 
-        if (!dynamicPricingOn) {
-          setGrounds(baseTransformed)
-          return
-        }
+        // Show the grounds straight away; dynamic prices are merged in when
+        // they arrive (they can depend on a slow weather lookup).
+        setGrounds(baseTransformed)
+        setGroundsLoading(false)
+        if (!dynamicPricingOn) return
 
         // One request prices every ground (was one request per ground).
         const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id))
-        const withPricing = await Promise.all(
-          baseTransformed.map(async (g) => {
-            try {
-              const pricing = prices[g.id]
-              if (!pricing) return g
-              if (pricing.isDynamic) {
-                return {
-                  ...g,
-                  dynamicPrice: pricing.pricePerHour,
-                  basePrice: pricing.basePrice,
-                  isDynamic: true,
-                }
-              }
-              return g
-            } catch {
-              return g
+        setGrounds((prev) =>
+          prev.map((g) => {
+            const pricing = prices[g.id]
+            if (!g.isDynamic && pricing?.isDynamic) {
+              return { ...g, dynamicPrice: pricing.pricePerHour, basePrice: pricing.basePrice, isDynamic: true }
             }
+            return g
           })
         )
-        setGrounds(withPricing)
       } catch (error) {
         console.error("Error fetching grounds:", error)
       } finally {
