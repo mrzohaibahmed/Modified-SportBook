@@ -15,7 +15,7 @@ import { ReviewModal } from "@/components/player/review-modal"
 import { MessengerLauncher, MessengerWindow } from "@/components/chat/messenger-window"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { showError, showSuccess } from "@/lib/toast"
-import { fetchBrowsePrices } from "@/lib/pricing-client"
+import { fetchBrowsePrices, fetchPaymentStatuses, withPaymentStatuses } from "@/lib/pricing-client"
 import { Button } from "@/components/ui/button"
 import { authFetch } from "@/lib/api-client"
 
@@ -77,6 +77,12 @@ export default function PlayerDashboard() {
         // merged in when they arrive (they can depend on a slow weather lookup).
         setGrounds(baseTransformed)
         setGroundsLoading(false)
+
+        // Badge grounds that can't be booked online yet (owner payouts not
+        // set up). Runs alongside pricing; failure just means no badges.
+        fetchPaymentStatuses(baseTransformed.map((g) => g.id)).then((statuses) =>
+          setGrounds((prev) => withPaymentStatuses(prev, statuses))
+        )
 
         // One request prices every ground (was one request per ground).
         const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id))

@@ -63,6 +63,11 @@ export function GroundListingCard({
           </span>
         )}
         {topRight && <div className="absolute right-3 top-3 z-[2]">{topRight}</div>}
+        {ground.acceptsOnlinePayments === false && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-glass px-2.5 py-[5px] text-xs font-semibold text-foreground backdrop-blur-md">
+            Online booking soon
+          </span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5">

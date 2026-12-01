@@ -115,8 +115,13 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
     [grounds, searchTerm, sportFilter, priceFilter]
   )
 
+  // The featured pick suggests a slot to book today, so skip grounds that
+  // can't be booked online yet.
   const topRated = useMemo(
-    () => [...grounds].sort((a, b) => (b.rating || 0) - (a.rating || 0))[0],
+    () =>
+      grounds
+        .filter((g) => g.acceptsOnlinePayments !== false)
+        .sort((a, b) => (b.rating || 0) - (a.rating || 0))[0],
     [grounds]
   )
 

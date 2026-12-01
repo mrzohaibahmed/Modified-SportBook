@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { formatPrice as formatPKR } from "@/lib/price-format"
 import { GroundGalleryModal } from "@/components/ground/ground-gallery-modal"
 import { GroundListingCard, GroundListingCardSkeleton } from "@/components/ground/ground-listing-card"
+import { fetchPaymentStatuses, withPaymentStatuses } from "@/lib/pricing-client"
 
 // Fallback mock data
 const mockGrounds = [
@@ -100,6 +101,12 @@ export function PopularGrounds() {
 
           if (merged.length > 0) {
             setPopularGrounds(merged)
+            // Badge grounds that can't be booked online yet (owner payouts
+            // not set up). Fallback cards have no real id and are skipped.
+            const realIds = transformedGrounds.slice(0, minCount).map((g) => g.id)
+            fetchPaymentStatuses(realIds).then((statuses) =>
+              setPopularGrounds((prev) => withPaymentStatuses(prev, statuses))
+            )
           }
         } else {
           console.error('Failed to fetch popular grounds')

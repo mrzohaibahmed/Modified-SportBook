@@ -7,7 +7,7 @@ import { Footer } from "@/components/layout/Footer"
 import { GroundBrowser } from "@/components/player/ground-browser"
 import { useRouter } from "next/navigation"
 import { authFetch } from "@/lib/api-client"
-import { fetchBrowsePrices } from "@/lib/pricing-client"
+import { fetchBrowsePrices, fetchPaymentStatuses, withPaymentStatuses } from "@/lib/pricing-client"
 
 export default function GroundsPage() {
   const { user, logout } = useAuth()
@@ -116,6 +116,12 @@ export default function GroundsPage() {
         // they are merged in when they arrive instead of holding the page.
         setGrounds(baseTransformed);
         setIsLoadingGrounds(false);
+
+        // Badge grounds that can't be booked online yet (owner payouts not
+        // set up). Runs alongside pricing; failure just means no badges.
+        fetchPaymentStatuses(baseTransformed.map((g) => g.id)).then((statuses) =>
+          setGrounds((prev) => withPaymentStatuses(prev, statuses))
+        );
 
         // One request prices every ground (was one request per ground).
         const prices = await fetchBrowsePrices(baseTransformed.map((g) => g.id));

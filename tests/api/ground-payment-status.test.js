@@ -71,6 +71,26 @@ describe("GET /api/grounds/payment-status", () => {
     expect(stripe.accounts.retrieve).toHaveBeenCalledTimes(1);
   });
 
+  it("answers for many grounds at once, with one Stripe check per owner", async () => {
+    const stripe = makeFakeStripe();
+    __setStripeClientForTests(stripe);
+    await User.create({ uid: "owner-2", email: "owner2@test.com", role: "owner" }); // no Stripe account
+    const base = { address: "2 Test St, Lahore", pricePerHour: 3000, numberOfCourts: 1, sportType: "Padel", isActive: true };
+    const second = await Ground.create({ ...base, ownerId: "owner-1", name: "Second Arena" });
+    const other = await Ground.create({ ...base, ownerId: "owner-2", name: "Other Arena" });
+    const pending = await Ground.create({ ...base, ownerId: "owner-1", name: "Pending", isActive: false });
+
+    const ids = [ground._id, second._id, other._id, pending._id, "junk"].join(",");
+    const res = await GET(makeRequest(`http://test/api/grounds/payment-status?ids=${ids}`));
+    expect(res.status).toBe(200);
+    expect((await res.json()).statuses).toEqual({
+      [String(ground._id)]: true,
+      [String(second._id)]: true,
+      [String(other._id)]: false,
+    });
+    expect(stripe.accounts.retrieve).toHaveBeenCalledTimes(1);
+  });
+
   it("404s for unknown or unapproved grounds", async () => {
     __setStripeClientForTests(makeFakeStripe());
     expect((await status("not-an-id")).status).toBe(404);
