@@ -24,6 +24,14 @@ export default function MessagesPage() {
     else if (user.role === "admin") router.replace("/admin-dashboard")
   }, [user, isLoading, router])
 
+  // On phones the composer sits right above the tab bar; hide the floating
+  // assistant button here so it can't cover the Send button.
+  useEffect(() => {
+    const root = document.documentElement
+    root.setAttribute("data-fullchat", "")
+    return () => root.removeAttribute("data-fullchat")
+  }, [])
+
   const ready = !isLoading && user && (user.role === "player" || user.role === "owner")
 
   return (

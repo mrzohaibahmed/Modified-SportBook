@@ -81,7 +81,7 @@ export function WeeklyBookingsChart({ bookings, isLoading = false }) {
           </h2>
           <p className="text-sm text-muted-foreground">Monday to Sunday, all grounds</p>
         </div>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <p className="text-3xl font-bold tracking-tight text-foreground">{isLoading ? "—" : totalHours}</p>
           <p className="text-xs text-muted-foreground">{isLoading ? " " : `${formatPKR(totalRevenue)} this week`}</p>
         </div>

@@ -326,7 +326,9 @@
     height: min(560px, calc(100dvh - 11rem)) !important;
   }
   html[data-bottombar] .chatbot-toggle,
-  html[data-bottombar] .chatbot-panel {
+  html[data-bottombar] .chatbot-panel,
+  html[data-fullchat] .chatbot-toggle,
+  html[data-fullchat] .chatbot-panel {
     display: none !important;
   }
 }

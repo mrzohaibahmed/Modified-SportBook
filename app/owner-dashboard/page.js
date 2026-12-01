@@ -8,6 +8,7 @@ import { Footer } from "@/components/layout/Footer"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StatValue } from "@/components/ui/stat-value"
 import { EmptyState } from "@/components/ui/empty-state"
 import { WeeklyBookingsChart } from "@/components/owner/weekly-bookings-chart"
 import { OwnerBookingCard } from "@/components/dashboard/owner-booking-card"
@@ -778,9 +779,7 @@ export default function OwnerDashboard() {
                         {loading ? (
                           <Skeleton className="mt-4 h-8 w-20" />
                         ) : (
-                          <p className="mt-4 truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                            {value}
-                          </p>
+                          <StatValue value={value} />
                         )}
                         <p className="mt-0.5 text-sm text-muted-foreground">Total {label.toLowerCase()}</p>
                       </li>

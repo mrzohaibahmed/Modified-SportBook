@@ -7,6 +7,7 @@ import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StatValue } from "@/components/ui/stat-value"
 import { CalendarCheck, CalendarDays, Heart, Wallet } from "lucide-react"
 import { FavoritesSection } from "@/components/player/favorites-section"
 import { MyBookings } from "@/components/player/my-bookings"
@@ -379,7 +380,7 @@ export default function PlayerDashboard() {
                 {loading ? (
                   <Skeleton className="mt-4 h-8 w-16" />
                 ) : (
-                  <p className="mt-4 truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{value}</p>
+                  <StatValue value={value} />
                 )}
                 <p className="mt-0.5 text-sm text-muted-foreground">{label}</p>
               </li>
