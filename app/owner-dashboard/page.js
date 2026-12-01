@@ -745,7 +745,7 @@ export default function OwnerDashboard() {
       />
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 pb-10 pt-10 md:pb-16 md:pt-9">
-        <div className="mx-auto w-full max-w-[1180px] px-4 md:px-10 lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-9">
+        <div className="app-container lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-9">
           {/* Sidebar (desktop) */}
           <aside className="hidden lg:block" aria-label="Dashboard sections">
             <nav className="sticky top-[100px] grid gap-0.5">

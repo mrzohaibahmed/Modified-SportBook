@@ -89,7 +89,7 @@ export default function ProfilePage() {
     <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 bg-background pb-10 pt-10 md:pb-16 md:pt-9">
-        <div className="mx-auto w-full max-w-2xl space-y-7 px-4 md:px-10">
+        <div className="app-container space-y-7 [&>*]:max-w-2xl">
           <PageTitle title="Profile" subtitle="Account, appearance and help" />
 
           {isLoading ? (

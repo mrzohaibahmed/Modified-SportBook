@@ -308,15 +308,24 @@
 /* ------------------------------------------------------------------------ */
 /*  Layout helpers                                                           */
 /* ------------------------------------------------------------------------ */
-.container {
-  width: 100%;
-  max-width: 1200px;
-  margin-inline: auto;
-  padding-inline: 1rem;
-}
-@media (min-width: 768px) {
-  .container {
-    padding-inline: 2rem;
+/* One shared page container for the header, footer and every page:
+   1440px max, 16px side padding on phones, 32px on tablets, 48px on desktop. */
+@layer components {
+  .app-container {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 768px) {
+    .app-container {
+      padding-inline: 32px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .app-container {
+      padding-inline: 48px;
+    }
   }
 }
 

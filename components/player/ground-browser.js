@@ -246,8 +246,8 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-            {Array.from({ length: 6 }, (_, i) => (
+          <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 min-[90rem]:grid-cols-4">
+            {Array.from({ length: 8 }, (_, i) => (
               <GroundListingCardSkeleton key={i} />
             ))}
             <span className="sr-only">Loading grounds…</span>
@@ -268,7 +268,7 @@ export function GroundBrowser({ grounds, isLoading = false, onBookGround, onTogg
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 min-[90rem]:grid-cols-4">
               {pagination.paginatedItems.map((ground) => (
                 <GroundListingCard
                   key={ground.id}

@@ -30,7 +30,7 @@ const features = [
 export function FeaturesSection() {
   return (
     <section className="bg-background py-20 sm:py-28">
-      <div className="container">
+      <div className="app-container">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">Why Choose SportBook?</h2>
           <p className="mt-4 text-lg text-muted-foreground sm:text-xl">

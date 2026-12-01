@@ -37,7 +37,7 @@ export function HeroSection() {
 
   return (
     <section className="overflow-hidden bg-background">
-      <div className="container pt-8 text-center sm:pt-20 lg:pt-24">
+      <div className="app-container pt-8 text-center sm:pt-20 lg:pt-24">
         <div className="mb-8 flex justify-center md:hidden">
           <Logo />
         </div>
@@ -74,7 +74,7 @@ export function HeroSection() {
         </div>
       </div>
 
-      <div className="container mt-12 sm:mt-16">
+      <div className="app-container mt-12 sm:mt-16">
         <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-secondary shadow-lift sm:aspect-[16/9] lg:aspect-[21/9]">
           {backgroundImages.map((image, index) => (
             <img

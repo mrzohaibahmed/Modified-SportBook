@@ -124,7 +124,7 @@ export function PopularGrounds() {
 
   return (
     <section className="bg-card py-20 sm:py-28" aria-labelledby="popular-heading">
-      <div className="container">
+      <div className="app-container">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="popular-heading" className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
@@ -145,7 +145,7 @@ export function PopularGrounds() {
 
       <div
         ref={sliderRef}
-        className="no-scrollbar relative mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 pb-6 md:scroll-px-8 md:px-8 xl:px-[max(2rem,calc((100vw-1200px)/2+2rem))] xl:scroll-px-[max(2rem,calc((100vw-1200px)/2+2rem))]"
+        className="no-scrollbar relative mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 pb-6 md:scroll-px-8 md:px-8 lg:scroll-px-12 lg:px-[max(48px,calc((100%-1440px)/2+48px))]"
         aria-busy={isLoading}
       >
         {isLoading
@@ -172,7 +172,7 @@ export function PopularGrounds() {
             ))}
       </div>
 
-      <div className="container mt-6 text-center">
+      <div className="app-container mt-6 text-center">
         <Button asChild variant="navy" size="lg">
           <Link href="/grounds">
             See all grounds

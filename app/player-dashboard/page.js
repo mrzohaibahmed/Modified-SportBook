@@ -357,7 +357,7 @@ export default function PlayerDashboard() {
       />
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 pb-10 pt-10 md:pb-16 md:pt-9">
-        <div className="mx-auto w-full max-w-[1180px] px-4 md:px-10">
+        <div className="app-container">
           <PageTitle
             title="Bookings"
             subtitle="Your games and favourites"

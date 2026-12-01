@@ -21,13 +21,13 @@ export default function PrivacyPage() {
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
-        <div className="container mx-auto px-4 max-w-4xl">
+        <div className="app-container">
           <Card>
             <CardHeader className="px-6 pt-8 sm:px-8">
               <CardTitle className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy Policy</CardTitle>
               <p className="text-muted-foreground">Last updated: November 30, 2026</p>
             </CardHeader>
-            <CardContent className="space-y-8 px-6 pb-8 pt-2 sm:px-8">
+            <CardContent className="space-y-8 px-6 pb-8 pt-2 sm:px-8 [&>*]:max-w-3xl">
               <Section title="1. Information We Collect">
                 <p>
                   <strong>Account information:</strong> your name, email address and account type (player or

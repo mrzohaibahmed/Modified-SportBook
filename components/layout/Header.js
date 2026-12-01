@@ -99,7 +99,7 @@ export function Header({ user, onLogout, hideTabBar = false }) {
         Skip to content
       </a>
       <header className="sticky top-0 z-50 hidden w-full border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150 md:block">
-        <div className="mx-auto flex h-16 w-full max-w-[1260px] items-center gap-8 px-8 lg:px-10">
+        <div className="app-container flex h-16 items-center gap-8">
           <Link href="/" aria-label="SportBook home" className="shrink-0 rounded-lg">
             <Logo />
           </Link>

@@ -808,7 +808,7 @@ export default function BookingPage() {
     return (
       <div className="flex min-h-screen flex-col">
         <Header user={user} onLogout={logout} />
-        <main id="main" className="container flex flex-1 items-center justify-center py-16">
+        <main id="main" className="app-container flex flex-1 items-center justify-center py-16">
           <EmptyState
             icon={SearchX}
             title="Ground not found"
@@ -1350,9 +1350,9 @@ export default function BookingPage() {
             )}
           </div>
 
-          <div className="mx-auto w-full max-w-[1180px] lg:px-10 lg:pt-9">
+          <div className="app-container lg:pt-9">
             {/* Breadcrumb (tablet + desktop) */}
-            <nav aria-label="Breadcrumb" className="hidden px-4 pt-4 text-sm text-muted-foreground md:block lg:px-0 lg:pt-0">
+            <nav aria-label="Breadcrumb" className="hidden pt-4 text-sm text-muted-foreground md:block lg:pt-0">
               <button type="button" onClick={handleLeaveToGrounds} className="font-medium text-foreground underline decoration-orange decoration-2 underline-offset-4">
                 Browse grounds
               </button>
@@ -1394,7 +1394,7 @@ export default function BookingPage() {
 
             <div className="lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_410px] lg:items-start lg:gap-10">
               {/* Left column */}
-              <div className="min-w-0 px-4 lg:px-0">
+              <div className="min-w-0">
                 <div className="pt-[18px] lg:pt-0">
                   <h1 className="text-[28px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground lg:text-[38px] lg:font-extrabold">
                     {ground.name}
@@ -1510,7 +1510,7 @@ export default function BookingPage() {
       {showTimeScreen && (
         <div className="lg:hidden">
           <MobileNavBar title="Choose a time" onBack={handleCancelToDateStep} backLabel={`Back to ${ground.name}`} />
-          <main id="main-times" className="mx-auto w-full max-w-2xl px-4 pb-36 pt-[62px] md:pt-6">
+          <main id="main-times" className="app-container pb-36 pt-[62px] md:pt-6">
             <button
               type="button"
               onClick={handleCancelToDateStep}
@@ -1566,7 +1566,7 @@ function MobileBookingBar({ title, subtitle, onAction, actionLabel, disabled = f
 
   return (
     <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-glass backdrop-blur-xl backdrop-saturate-[1.8] lg:hidden">
-      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-4 pt-3">
+      <div className="app-container flex items-center justify-between gap-3 pb-4 pt-3">
         <div className="min-w-0" aria-live="polite">
           <p className="truncate text-xl font-bold text-foreground">{title}</p>
           <p className="truncate text-[13px] text-muted-foreground">{subtitle}</p>
@@ -1585,7 +1585,7 @@ function BookingPageSkeleton({ user, logout }) {
       <Header user={user} onLogout={logout} hideTabBar />
       <main id="main" className="flex-1 pb-16" aria-busy="true">
         <Skeleton className="h-[330px] w-full rounded-none lg:hidden" />
-        <div className="mx-auto w-full max-w-[1180px] px-4 lg:px-10 lg:pt-9">
+        <div className="app-container lg:pt-9">
           <Skeleton className="mt-4 hidden h-[390px] w-full rounded-[22px] lg:block" />
           <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_410px] lg:gap-10">
             <div>

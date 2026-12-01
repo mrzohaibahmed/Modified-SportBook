@@ -95,7 +95,7 @@ export default function PaymentSuccessPage() {
 
   if (gate === "waiting-auth" || (gate === "ready" && (status === "pending" || status === "confirming"))) {
     return (
-      <PageShell user={user} logout={logout} mainClassName="container flex-1 py-12 sm:py-16">
+      <PageShell user={user} logout={logout} mainClassName="app-container flex-1 py-12 sm:py-16">
         <div className="mx-auto max-w-xl" aria-busy="true">
           <Skeleton className="mx-auto size-20 rounded-full" />
           <p className="mt-6 text-center text-lg font-semibold text-foreground" role="status">
@@ -110,7 +110,7 @@ export default function PaymentSuccessPage() {
 
   if (gate === "signed-out") {
     return (
-      <PageShell user={user} logout={logout} mainClassName="container flex flex-1 items-center justify-center py-16">
+      <PageShell user={user} logout={logout} mainClassName="app-container flex flex-1 items-center justify-center py-16">
         <StatusCard
           icon={LogIn}
           title="Sign in to see your booking"
@@ -130,7 +130,7 @@ export default function PaymentSuccessPage() {
 
   if (gate === "missing-session") {
     return (
-      <PageShell user={user} logout={logout} mainClassName="container flex flex-1 items-center justify-center py-16">
+      <PageShell user={user} logout={logout} mainClassName="app-container flex flex-1 items-center justify-center py-16">
         <StatusCard icon={CircleAlert} title="Payment session not found" message={MISSING_SESSION_MESSAGE}>
           <Button asChild className="sm:flex-1">
             <Link href="/grounds">Browse grounds</Link>
@@ -145,7 +145,7 @@ export default function PaymentSuccessPage() {
 
   if (status === "error" || !booking) {
     return (
-      <PageShell user={user} logout={logout} mainClassName="container flex flex-1 items-center justify-center py-16">
+      <PageShell user={user} logout={logout} mainClassName="app-container flex flex-1 items-center justify-center py-16">
         <StatusCard
           icon={CircleAlert}
           title="Payment received"
@@ -169,7 +169,7 @@ export default function PaymentSuccessPage() {
     <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 bg-background pb-10 pt-2 md:pb-16 md:pt-12">
-        <div className="container">
+        <div className="app-container">
           <BookingConfirmation
             bookingId={booking._id}
             groundName={booking.groundName}

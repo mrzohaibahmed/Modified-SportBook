@@ -73,7 +73,7 @@ export default function AboutPage() {
       <main id="main" className="flex-1">
         {/* Hero Section */}
         <section className="bg-navy pb-20 pt-16 text-white sm:pb-24 sm:pt-24">
-          <div className="container mx-auto max-w-5xl px-6 py-6 text-center sm:px-10 sm:py-8">
+          <div className="app-container py-6 text-center sm:py-8">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">About SportBook</h1>
             <p className="text-xl md:text-2xl text-gray-200 max-w-4xl mx-auto">
               We're revolutionizing how people discover and book sports facilities, making it easier than ever to play
@@ -84,7 +84,7 @@ export default function AboutPage() {
 
         {/* Mission Section */}
         <section className="py-20 bg-white">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="max-w-4xl mx-auto text-center">
               <h2 className="text-3xl md:text-4xl font-bold text-navy mb-8">Our Mission</h2>
               <p className="text-lg text-gray-600 mb-12">
@@ -123,7 +123,7 @@ export default function AboutPage() {
 
         {/* Stats Section */}
         <section className="py-20 bg-muted-gray">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="text-center mb-16">
               <h2 className="text-3xl md:text-4xl font-bold text-navy mb-4">Our Impact</h2>
               <p className="text-xl text-gray-600">Numbers that showcase our growing community</p>
@@ -144,7 +144,7 @@ export default function AboutPage() {
 
         {/* Team Section */}
         <section className="py-20 bg-white">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="text-center mb-16">
               <h2 className="text-3xl md:text-4xl font-bold text-navy mb-4">Meet Our Team</h2>
               <p className="text-xl text-gray-600">The passionate people behind SportBook</p>
@@ -171,7 +171,7 @@ export default function AboutPage() {
 
         {/* CTA Section */}
         <section className="py-20 bg-navy text-white">
-          <div className="container mx-auto px-4 text-center">
+          <div className="app-container text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-6">Ready to Get Started?</h2>
             <p className="text-xl text-gray-200 mb-8 max-w-2xl mx-auto">
               Join thousands of players who have already discovered their perfect sports facilities through SportBook.

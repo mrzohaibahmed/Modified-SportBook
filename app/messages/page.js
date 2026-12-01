@@ -38,7 +38,7 @@ export default function MessagesPage() {
     <div className="flex flex-col bg-background md:min-h-screen">
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 md:pb-10 md:pt-7">
-        <div className="mx-auto w-full max-w-[1180px] md:px-10">
+        <div className="app-container max-md:px-0">
           <div className="h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] md:h-[min(640px,calc(100dvh-8rem))]">
             {ready ? (
               <MessengerWindow

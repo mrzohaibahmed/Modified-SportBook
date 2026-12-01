@@ -36,7 +36,7 @@ export default function PaymentCancelPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header user={user} onLogout={logout} />
-      <main id="main" className="container flex flex-1 items-center justify-center py-16">
+      <main id="main" className="app-container flex flex-1 items-center justify-center py-16">
         <div className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-lift">
           <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-secondary">
             <CircleX className="size-7 text-muted-foreground" aria-hidden />

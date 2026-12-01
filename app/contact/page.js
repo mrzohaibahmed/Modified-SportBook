@@ -121,7 +121,7 @@ export default function ContactPage() {
       <main id="main" className="flex-1">
         {/* Hero Section */}
         <section className="bg-navy pb-20 pt-16 text-white sm:pb-24 sm:pt-24">
-          <div className="container mx-auto max-w-5xl px-6 py-6 text-center sm:px-10 sm:py-8">
+          <div className="app-container py-6 text-center sm:py-8">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">Contact Us</h1>
             <p className="text-xl md:text-2xl text-gray-200 max-w-4xl mx-auto">
               Have questions? We're here to help. Reach out to us through any of the channels below.
@@ -131,7 +131,7 @@ export default function ContactPage() {
 
         {/* Contact Info Cards */}
         <section className="py-20 bg-muted-gray">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {contactInfo.map((info, index) => (
                 <Card key={index} className="text-center hover:shadow-lg transition-shadow">
@@ -149,7 +149,7 @@ export default function ContactPage() {
 
         {/* Contact Form & FAQ */}
         <section className="py-20 bg-white">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
               {/* Contact Form */}
               <div id="contact-form" className="scroll-mt-28">
@@ -302,7 +302,7 @@ export default function ContactPage() {
 
         {/* Map — headquarters location */}
         <section className="py-20 bg-muted-gray">
-          <div className="container mx-auto px-4">
+          <div className="app-container">
             <div className="text-center mb-12">
               <h2 className="text-3xl font-bold text-navy mb-4">Find Us</h2>
               <p className="text-xl text-gray-600 max-w-2xl mx-auto">

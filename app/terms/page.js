@@ -12,13 +12,13 @@ export default function TermsPage() {
     <div className="min-h-screen flex flex-col">
       <Header user={user} onLogout={logout} />
       <main id="main" className="flex-1 bg-surface pb-16 pt-8 sm:pt-12">
-        <div className="container mx-auto px-4 max-w-4xl">
+        <div className="app-container">
           <Card>
             <CardHeader className="px-6 pt-8 sm:px-8">
               <CardTitle className="text-3xl font-bold tracking-tight sm:text-4xl">Terms and Conditions</CardTitle>
               <p className="text-muted-foreground">Last updated: January 2024</p>
             </CardHeader>
-            <CardContent className="space-y-8 px-6 pb-8 pt-2 sm:px-8">
+            <CardContent className="space-y-8 px-6 pb-8 pt-2 sm:px-8 [&>*]:max-w-3xl">
               <section>
                 <h2 className="text-2xl font-bold text-navy mb-4">1. Acceptance of Terms</h2>
                 <p className="text-gray-600 leading-relaxed">
